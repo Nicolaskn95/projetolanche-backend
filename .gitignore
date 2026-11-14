@@ -10,6 +10,7 @@ dist/
 # Testes e ferramentas de qualidade
 coverage/
 .metrics/
+target/
 
 # Sistema e editor
 .DS_Store

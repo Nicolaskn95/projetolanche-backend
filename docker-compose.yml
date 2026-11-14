@@ -1,0 +1,160 @@
+# Ambiente local de desenvolvimento (RNF12).
+#
+# Uso, a partir de projetolanche-backend/:
+#   docker compose up -d                       sobe MongoDB, Redis, MinIO e Mailpit
+#   docker compose --profile whatsapp up -d    sobe tambem a Evolution API e o banco dela (so a partir da etapa 4)
+#   docker compose down                        para tudo (os dados ficam nos volumes)
+#
+# Portas publicadas no hospedeiro, todas apenas em 127.0.0.1:
+#   27018  MongoDB        (a 27017 do hospedeiro ja esta ocupada nesta maquina)
+#   6379   Redis
+#   9000   MinIO, API S3  (substitui o Cloudflare R2 localmente)
+#   9001   MinIO, painel web
+#   1025   Mailpit, SMTP
+#   8025   Mailpit, caixa de entrada web
+#   8085   Evolution API  (perfil whatsapp)
+# O PostgreSQL da Evolution API nao publica porta: a 5432 do hospedeiro ja esta ocupada
+# e ninguem alem da Evolution API precisa acessa-lo.
+#
+# As variaveis ${...} sao lidas do arquivo .env desta pasta (o mesmo da aplicacao);
+# sem .env valem os padroes escritos aqui, que sao os mesmos do .env.exemplo.
+# Nenhuma credencial deste arquivo serve para producao.
+
+name: projetolanche
+
+services:
+  # MongoDB como conjunto de replicas de um unico no, exigido para transacoes.
+  # O mongod escuta na 27018 tambem dentro do conteiner, para que o endereco anunciado
+  # pelo conjunto de replicas (localhost:27018) seja o mesmo visto pela aplicacao no hospedeiro.
+  # Sem isso o driver seria redirecionado para localhost:27017, que e outro MongoDB desta maquina.
+  mongodb:
+    image: mongo:8.0.4
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports:
+      - "127.0.0.1:27018:27018"
+    volumes:
+      - dados_mongodb:/data/db
+      - dados_mongodb_configuracao:/data/configdb
+    healthcheck:
+      # Inicia o conjunto de replicas na primeira execucao e depois apenas confere a situacao.
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --port 27018 --quiet --eval
+          "try { rs.status().ok } catch (erro) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27018' }] }).ok }"
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 5s
+
+  # Redis para as filas BullMQ. A politica noeviction e exigida pelo BullMQ.
+  redis:
+    image: redis:7.4.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - dados_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # MinIO: mesma API S3 do Cloudflare R2, para logos e fotos de produtos (RNF17).
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${ARMAZENAMENTO_CHAVE_ACESSO:-projetolanche}
+      MINIO_ROOT_PASSWORD: ${ARMAZENAMENTO_CHAVE_SECRETA:-projetolanche-local}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - dados_minio:/data
+
+  # Cria o bucket e libera a leitura publica dos arquivos (o cardapio exibe as imagens pela URL).
+  # Roda uma vez e termina.
+  minio-inicializacao:
+    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    restart: "no"
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${ARMAZENAMENTO_CHAVE_ACESSO:-projetolanche}
+      MINIO_ROOT_PASSWORD: ${ARMAZENAMENTO_CHAVE_SECRETA:-projetolanche-local}
+      ARMAZENAMENTO_BUCKET: ${ARMAZENAMENTO_BUCKET:-projetolanche}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do
+          sleep 1
+        done
+        mc mb --ignore-existing "local/$$ARMAZENAMENTO_BUCKET"
+        mc anonymous set download "local/$$ARMAZENAMENTO_BUCKET"
+
+  # Mailpit: captura os e-mails enviados em desenvolvimento (RNF20).
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  # ---------------------------------------------------------------------------
+  # Perfil whatsapp: so sobe com --profile whatsapp (etapa 4, RF30 e RNF04).
+  # Esboco inicial: as variaveis da Evolution API devem ser conferidas na documentacao
+  # oficial da versao fixada quando a etapa 4 comecar.
+  # ---------------------------------------------------------------------------
+
+  evolution-postgres:
+    image: postgres:16.6-alpine
+    profiles: ["whatsapp"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_BANCO_SENHA:-evolution-local}
+      POSTGRES_DB: evolution
+    volumes:
+      - dados_evolution_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  evolution-api:
+    image: atendai/evolution-api:v2.2.3
+    profiles: ["whatsapp"]
+    restart: unless-stopped
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+    environment:
+      SERVER_URL: http://localhost:8085
+      AUTHENTICATION_API_KEY: ${EVOLUTION_CHAVE_API:-chave-local-evolution}
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: "postgresql://evolution:${EVOLUTION_BANCO_SENHA:-evolution-local}@evolution-postgres:5432/evolution?schema=public"
+      DATABASE_CONNECTION_CLIENT_NAME: projetolanche
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - dados_evolution_instancias:/evolution/instances
+    # Permite a Evolution API chamar o back-end que roda no hospedeiro (webhooks de conexao).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  dados_mongodb:
+  dados_mongodb_configuracao:
+  dados_redis:
+  dados_minio:
+  dados_evolution_postgres:
+  dados_evolution_instancias:
