@@ -17,7 +17,7 @@
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "verificar-tipos": "tsc --noEmit -p tsconfig.json",
     "test": "jest --config jest.unidade.config.js",
-    "test:integracao": "jest --config jest.integracao.config.js --runInBand",
+    "test:integracao": "node --experimental-vm-modules --no-warnings=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.integracao.config.js --runInBand",
     "coverage": "jest --config jest.unidade.config.js --coverage"
   },
   "dependencies": {
