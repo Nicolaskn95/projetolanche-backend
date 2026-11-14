@@ -12,4 +12,6 @@ export const CONFIGURACAO_TESTE: Configuracao = {
   sessaoValidadeDias: 30,
   cookieDominio: null,
   cookieSeguro: false,
+  smtp: { host: 'nao-usado', porta: 1025, seguro: false, credenciais: null },
+  emailRemetente: 'nao-responda@projetolanche.local',
 };

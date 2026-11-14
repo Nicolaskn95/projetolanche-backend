@@ -11,6 +11,12 @@ const ambienteValido = {
   SESSAO_VALIDADE_DIAS: '30',
   COOKIE_DOMINIO: '',
   COOKIE_SEGURO: 'false',
+  SMTP_HOST: 'localhost',
+  SMTP_PORTA: '1025',
+  SMTP_USUARIO: '',
+  SMTP_SENHA: '',
+  SMTP_SEGURO: 'false',
+  EMAIL_REMETENTE: 'nao-responda@projetolanche.local',
 };
 
 describe('lerConfiguracao', () => {
@@ -26,8 +32,52 @@ describe('lerConfiguracao', () => {
       sessaoValidadeDias: 30,
       cookieDominio: null,
       cookieSeguro: false,
+      smtp: {
+        host: 'localhost',
+        porta: 1025,
+        seguro: false,
+        credenciais: null,
+      },
+      emailRemetente: 'nao-responda@projetolanche.local',
     });
   });
+
+  it('lê as credenciais do SMTP e a conexão TLS quando informadas', () => {
+    const { smtp } = lerConfiguracao({
+      ...ambienteValido,
+      SMTP_USUARIO: 'remetente',
+      SMTP_SENHA: 'senha-smtp',
+      SMTP_SEGURO: 'true',
+    });
+
+    expect(smtp.seguro).toBe(true);
+    expect(smtp.credenciais).toEqual({
+      usuario: 'remetente',
+      senha: 'senha-smtp',
+    });
+  });
+
+  it('trata SMTP_USUARIO e SMTP_SENHA ausentes como SMTP sem autenticação', () => {
+    const {
+      SMTP_USUARIO: _usuario,
+      SMTP_SENHA: _senha,
+      ...semCredenciais
+    } = ambienteValido;
+
+    expect(lerConfiguracao(semCredenciais).smtp.credenciais).toBeNull();
+  });
+
+  it.each([
+    ['SMTP_USUARIO', 'remetente'],
+    ['SMTP_SENHA', 'senha-smtp'],
+  ])(
+    'recusa %s informado sem o outro dado da credencial',
+    (variavel, valor) => {
+      expect(() =>
+        lerConfiguracao({ ...ambienteValido, [variavel]: valor }),
+      ).toThrow(/SMTP_USUARIO e SMTP_SENHA/);
+    },
+  );
 
   it('lê o domínio do cookie e o cookie seguro quando informados', () => {
     const configuracao = lerConfiguracao({
@@ -72,6 +122,11 @@ describe('lerConfiguracao', () => {
     ['SESSAO_VALIDADE_DIAS', '0'],
     ['SESSAO_VALIDADE_DIAS', '1.5'],
     ['COOKIE_SEGURO', 'sim'],
+    ['SMTP_HOST', ''],
+    ['SMTP_PORTA', '0'],
+    ['SMTP_PORTA', '65536'],
+    ['SMTP_SEGURO', 'sim'],
+    ['EMAIL_REMETENTE', 'sem-arroba'],
   ])('recusa %s com o valor %p', (variavel, valor) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),
@@ -89,6 +144,7 @@ describe('lerConfiguracao', () => {
     ['JWT_SEGREDO', '0123456789abcdef'],
     ['JWT_VALIDADE_SEGUNDOS', '1'],
     ['SESSAO_VALIDADE_DIAS', '1'],
+    ['SMTP_PORTA', '65535'],
   ])('aceita %s com o valor %p', (variavel, valor) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),

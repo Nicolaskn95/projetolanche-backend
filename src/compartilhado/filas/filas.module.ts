@@ -9,10 +9,12 @@ import type { Redis } from 'ioredis';
 
 import { CONFIGURACAO, type Configuracao } from '../configuracao/configuracao';
 import { CONEXAO_REDIS, criarConexaoRedis } from './conexao-redis';
+import { OPCOES_PADRAO_JOB } from './filas';
 
 /**
- * Conexões com o Redis: a configuração raiz do BullMQ (as filas são registradas pelos módulos,
- * a partir da etapa 1) e a conexão compartilhada CONEXAO_REDIS.
+ * Conexões com o Redis: a configuração raiz do BullMQ, com as novas tentativas de todo job (as
+ * filas são registradas pelos módulos, com os nomes de filas.ts) e a conexão compartilhada
+ * CONEXAO_REDIS.
  */
 @Global()
 @Module({
@@ -21,6 +23,7 @@ import { CONEXAO_REDIS, criarConexaoRedis } from './conexao-redis';
       inject: [CONFIGURACAO],
       useFactory: (configuracao: Configuracao) => ({
         connection: { url: configuracao.redisUrl },
+        defaultJobOptions: OPCOES_PADRAO_JOB,
       }),
     }),
   ],
