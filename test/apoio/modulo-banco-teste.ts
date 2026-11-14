@@ -5,13 +5,17 @@ import type { Model } from 'mongoose';
 
 import { BancoModule } from '../../src/compartilhado/banco/banco.module';
 import { ConfiguracaoModule } from '../../src/compartilhado/configuracao/configuracao.module';
+import { FilasModule } from '../../src/compartilhado/filas/filas.module';
 
-/** Compila os módulos pedidos contra o MongoDB de teste, como a aplicação faria. */
+/**
+ * Compila os módulos pedidos contra o MongoDB de teste, como a aplicação faria. O FilasModule
+ * aponta as filas que algum módulo registre para o Redis de teste.
+ */
 export async function compilarComBanco(
   ...modulos: (Type | DynamicModule)[]
 ): Promise<TestingModule> {
   return Test.createTestingModule({
-    imports: [ConfiguracaoModule, BancoModule, ...modulos],
+    imports: [ConfiguracaoModule, BancoModule, FilasModule, ...modulos],
   }).compile();
 }
 
