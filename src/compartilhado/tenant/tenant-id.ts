@@ -7,9 +7,10 @@ import { idSchema } from '../../contratos';
 export type TenantId = string & { readonly __marca: 'TenantId' };
 
 /** Só para valores já confiáveis: o `_id` vindo do banco ou o `tenantId` de um token validado. */
-export function tenantIdDe(texto: string): TenantId {
-  if (!idSchema.safeParse(texto).success) {
+export function tenantIdDe(texto: string | null | undefined): TenantId {
+  const resultado = idSchema.safeParse(texto);
+  if (!resultado.success) {
     throw new Error(`tenantId inválido: "${texto}"`);
   }
-  return texto as TenantId;
+  return resultado.data as TenantId;
 }

@@ -1,0 +1,108 @@
+import { Schema } from 'mongoose';
+
+import {
+  COR_PRINCIPAL_PADRAO,
+  DIAS_SEMANA,
+  type HorariosSemana,
+} from '../../../../contratos';
+import type { SituacaoLoja } from '../../dominio/loja';
+
+/** Coleção `lojas` (ARQUITETURA-BANCO.md, seção 4.2). O `_id` da loja é o tenantId. */
+export const MODELO_LOJAS = 'Loja';
+export const COLECAO_LOJAS = 'lojas';
+
+export interface DocumentoLoja {
+  nome: string;
+  slug: string;
+  logoChave: string | null;
+  corPrincipal: string;
+  telefone: string | null;
+  endereco: object | null;
+  horarios: HorariosSemana;
+  pausada: boolean;
+  pedidoMinimo: number;
+  tempoEstimadoEntregaMinutos: number | null;
+  tempoEstimadoRetiradaMinutos: number | null;
+  mercadoPago: object | null;
+  whatsapp: {
+    instancia: string | null;
+    situacao: 'desconectado' | 'conectando' | 'conectado';
+    numero: string | null;
+    atualizadoEm: Date;
+  };
+  situacao: SituacaoLoja;
+  motivoBloqueio: string | null;
+  criadoEm: Date;
+  atualizadoEm: Date;
+}
+
+const faixaHorarioEsquema = new Schema(
+  {
+    abertura: { type: String, required: true },
+    fechamento: { type: String, required: true },
+  },
+  { _id: false },
+);
+
+const horariosEsquema = new Schema(
+  Object.fromEntries(
+    DIAS_SEMANA.map((dia) => [
+      dia,
+      { type: [faixaHorarioEsquema], default: [] },
+    ]),
+  ),
+  { _id: false },
+);
+
+const textoOpcional = { type: String, default: null };
+const objetoOpcional = { type: Schema.Types.Mixed, default: null };
+const inteiroOpcional = { type: Number, default: null };
+
+export const lojasEsquema = new Schema<DocumentoLoja>(
+  {
+    nome: { type: String, required: true },
+    slug: { type: String, required: true },
+    logoChave: textoOpcional,
+    corPrincipal: {
+      type: String,
+      required: true,
+      default: COR_PRINCIPAL_PADRAO,
+    },
+    telefone: textoOpcional,
+    // Estrutura detalhada na fatia B5.
+    endereco: objetoOpcional,
+    horarios: { type: horariosEsquema, required: true },
+    pausada: { type: Boolean, required: true, default: false },
+    pedidoMinimo: { type: Number, required: true, default: 0 },
+    tempoEstimadoEntregaMinutos: inteiroOpcional,
+    tempoEstimadoRetiradaMinutos: inteiroOpcional,
+    // Provisório, etapa 3.
+    mercadoPago: objetoOpcional,
+    // Provisório, etapa 4.
+    whatsapp: {
+      instancia: textoOpcional,
+      situacao: {
+        type: String,
+        enum: ['desconectado', 'conectando', 'conectado'],
+        default: 'desconectado',
+      },
+      numero: textoOpcional,
+      atualizadoEm: { type: Date, default: Date.now },
+    },
+    situacao: {
+      type: String,
+      enum: ['teste', 'ativa', 'inadimplente', 'bloqueada'],
+      required: true,
+    },
+    // Provisório, etapa 6.
+    motivoBloqueio: textoOpcional,
+  },
+  {
+    collection: COLECAO_LOJAS,
+    timestamps: { createdAt: 'criadoEm', updatedAt: 'atualizadoEm' },
+    versionKey: false,
+  },
+);
+
+lojasEsquema.index({ slug: 1 }, { unique: true });
+lojasEsquema.index({ situacao: 1 });

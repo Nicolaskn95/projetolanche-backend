@@ -1,4 +1,9 @@
-import { RequestMapping, RequestMethod } from '@nestjs/common';
+import {
+  applyDecorators,
+  HttpCode,
+  RequestMapping,
+  RequestMethod,
+} from '@nestjs/common';
 
 import type { DefinicaoRota } from '../../contratos';
 
@@ -6,12 +11,16 @@ import type { DefinicaoRota } from '../../contratos';
 export const PREFIXO_API = 'api';
 
 /**
- * Liga o método do controlador à rota definida no contrato: mesmo método HTTP e mesmo caminho.
+ * Liga o método do controlador à rota definida no contrato: mesmo método HTTP, mesmo caminho
+ * e o status de sucesso de `saida.status`.
  * O caminho do contrato já traz `/api`, que o Nest acrescenta pelo prefixo global.
  */
 export function Rota(definicao: DefinicaoRota): MethodDecorator {
-  return RequestMapping({
-    path: definicao.caminho.slice(PREFIXO_API.length + 1),
-    method: RequestMethod[definicao.metodo],
-  });
+  return applyDecorators(
+    RequestMapping({
+      path: definicao.caminho.slice(PREFIXO_API.length + 1),
+      method: RequestMethod[definicao.metodo],
+    }),
+    HttpCode(definicao.saida.status),
+  );
 }
