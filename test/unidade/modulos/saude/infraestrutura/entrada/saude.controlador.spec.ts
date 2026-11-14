@@ -8,7 +8,6 @@ import {
   saudeSaidaSchema,
 } from '../../../../../../src/contratos';
 import { configurarAplicacao } from '../../../../../../src/compartilhado/configurar-aplicacao';
-import type { Configuracao } from '../../../../../../src/compartilhado/configuracao/configuracao';
 import {
   RELOGIO,
   type Relogio,
@@ -19,17 +18,12 @@ import {
   VERIFICADOR_REDIS,
 } from '../../../../../../src/modulos/saude/aplicacao/portas/verificador-componente.porta';
 import { SaudeModule } from '../../../../../../src/modulos/saude/saude.module';
+import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
 import { RegistroFalso } from '../../../../../apoio/registro.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import { VerificadorComponenteFalso } from '../../../../../apoio/verificador-componente.falso';
 
-const configuracao: Configuracao = {
-  ambiente: 'test',
-  porta: 0,
-  urlFrontend: 'http://localhost:3000',
-  mongodbUrl: 'mongodb://nao-usado:27018/teste',
-  redisUrl: 'redis://nao-usado:6379',
-};
+const configuracao = CONFIGURACAO_TESTE;
 
 class RelogioQuebrado implements Relogio {
   agora(): Date {

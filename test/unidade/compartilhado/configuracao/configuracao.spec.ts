@@ -6,6 +6,11 @@ const ambienteValido = {
   URL_FRONTEND: 'http://localhost:3000',
   MONGODB_URL: 'mongodb://localhost:27018/projetolanche?replicaSet=rs0',
   REDIS_URL: 'redis://localhost:6379',
+  JWT_SEGREDO: 'segredo-de-teste-com-32-caracteres',
+  JWT_VALIDADE_SEGUNDOS: '900',
+  SESSAO_VALIDADE_DIAS: '30',
+  COOKIE_DOMINIO: '',
+  COOKIE_SEGURO: 'false',
 };
 
 describe('lerConfiguracao', () => {
@@ -16,7 +21,29 @@ describe('lerConfiguracao', () => {
       urlFrontend: 'http://localhost:3000',
       mongodbUrl: 'mongodb://localhost:27018/projetolanche?replicaSet=rs0',
       redisUrl: 'redis://localhost:6379',
+      jwtSegredo: 'segredo-de-teste-com-32-caracteres',
+      jwtValidadeSegundos: 900,
+      sessaoValidadeDias: 30,
+      cookieDominio: null,
+      cookieSeguro: false,
     });
+  });
+
+  it('lê o domínio do cookie e o cookie seguro quando informados', () => {
+    const configuracao = lerConfiguracao({
+      ...ambienteValido,
+      COOKIE_DOMINIO: 'seusaas.com',
+      COOKIE_SEGURO: 'true',
+    });
+
+    expect(configuracao.cookieDominio).toBe('seusaas.com');
+    expect(configuracao.cookieSeguro).toBe(true);
+  });
+
+  it('trata COOKIE_DOMINIO ausente como sem domínio', () => {
+    const { COOKIE_DOMINIO: _ausente, ...semDominio } = ambienteValido;
+
+    expect(lerConfiguracao(semDominio).cookieDominio).toBeNull();
   });
 
   it('recusa a subida dizendo qual variável obrigatória falta', () => {
@@ -39,6 +66,12 @@ describe('lerConfiguracao', () => {
     ['URL_FRONTEND', 'localhost:3000'],
     ['MONGODB_URL', 'http://localhost:27018'],
     ['REDIS_URL', 'mongodb://localhost:6379'],
+    ['JWT_SEGREDO', 'curto-demais'],
+    ['JWT_VALIDADE_SEGUNDOS', '0'],
+    ['JWT_VALIDADE_SEGUNDOS', 'quinze'],
+    ['SESSAO_VALIDADE_DIAS', '0'],
+    ['SESSAO_VALIDADE_DIAS', '1.5'],
+    ['COOKIE_SEGURO', 'sim'],
   ])('recusa %s com o valor %p', (variavel, valor) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),
@@ -53,6 +86,9 @@ describe('lerConfiguracao', () => {
       'mongodb+srv://usuario:senha@cluster.exemplo.net/projetolanche',
     ],
     ['REDIS_URL', 'rediss://usuario:senha@redis.exemplo.net:6380/2'],
+    ['JWT_SEGREDO', '0123456789abcdef'],
+    ['JWT_VALIDADE_SEGUNDOS', '1'],
+    ['SESSAO_VALIDADE_DIAS', '1'],
   ])('aceita %s com o valor %p', (variavel, valor) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),
