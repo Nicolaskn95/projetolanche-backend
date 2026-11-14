@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ZodError } from 'zod';
 
 import {
@@ -7,6 +7,8 @@ import {
   type RespostaErro,
 } from '../../contratos';
 import { ErroAplicacao } from './erro-aplicacao';
+
+const MENSAGEM_VALIDACAO = 'Confira os campos informados.';
 
 export interface RespostaErroHttp {
   readonly status: number;
@@ -37,7 +39,11 @@ export function converterErro(erro: unknown): RespostaErroHttp {
       campo: problema.path.map(String).join('.'),
       mensagem: problema.message,
     }));
-    return resposta('VALIDACAO', 'Confira os campos informados.', detalhes);
+    return resposta('VALIDACAO', MENSAGEM_VALIDACAO, detalhes);
+  }
+  // Requisição que o Nest recusa antes da rota, como corpo JSON malformado.
+  if (erro instanceof BadRequestException) {
+    return resposta('VALIDACAO', MENSAGEM_VALIDACAO);
   }
   if (erro instanceof NotFoundException) {
     return resposta('ROTA_NAO_ENCONTRADA', 'Rota não encontrada.');

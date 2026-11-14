@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 
 import { respostaErroSchema } from '../../../../src/contratos';
@@ -68,6 +68,19 @@ describe('converterErro', () => {
     const erro = erroZod(z.object({}), 'texto');
 
     expect(converterErro(erro).corpo.detalhes[0]?.campo).toBe('');
+  });
+
+  it('converte a requisição ilegível recusada pelo Nest (ex: JSON malformado) em VALIDACAO', () => {
+    expect(
+      converterErro(new BadRequestException('Unexpected token in JSON')),
+    ).toEqual({
+      status: 400,
+      corpo: {
+        codigo: 'VALIDACAO',
+        mensagem: 'Confira os campos informados.',
+        detalhes: [],
+      },
+    });
   });
 
   it('converte a rota inexistente do Nest em ROTA_NAO_ENCONTRADA', () => {

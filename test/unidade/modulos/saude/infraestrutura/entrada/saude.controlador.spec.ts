@@ -113,6 +113,19 @@ describe('GET /api/saude (HTTP, com adaptadores falsos)', () => {
     },
   );
 
+  it('responde 400 VALIDACAO a um corpo JSON malformado, sem registrar erro', async () => {
+    await subir();
+
+    const resposta = await request(app.getHttpServer())
+      .post('/api/saude')
+      .set('Content-Type', 'application/json')
+      .send('{ruim');
+
+    expect(resposta.status).toBe(400);
+    expect(respostaErroSchema.parse(resposta.body).codigo).toBe('VALIDACAO');
+    expect(registro.erros).toEqual([]);
+  });
+
   it('responde 500 ERRO_INTERNO em falha inesperada, com o detalhe técnico só no log', async () => {
     await subir(new RelogioQuebrado());
 
