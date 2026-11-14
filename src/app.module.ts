@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AutenticacaoCompartilhadaModule } from './compartilhado/autenticacao/autenticacao-compartilhada.module';
 import { BancoModule } from './compartilhado/banco/banco.module';
 import { ConfiguracaoModule } from './compartilhado/configuracao/configuracao.module';
 import { FilasModule } from './compartilhado/filas/filas.module';
@@ -13,6 +14,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
     TempoModule,
     BancoModule,
     FilasModule,
+    AutenticacaoCompartilhadaModule,
     SaudeModule,
     AutenticacaoModule,
   ],
