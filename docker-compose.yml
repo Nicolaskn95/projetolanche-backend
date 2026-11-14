@@ -64,8 +64,10 @@ services:
       retries: 12
 
   # MinIO: mesma API S3 do Cloudflare R2, para logos e fotos de produtos (RNF17).
+  # As imagens oficiais minio/minio e minio/mc sairam do Docker Hub e do quay.io; a imagem
+  # coollabsio/minio traz a mesma versao do servidor e o cliente mc em /usr/bin/mc.
   minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    image: coollabsio/minio:RELEASE.2025-04-22T22-12-26Z
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
@@ -78,9 +80,12 @@ services:
       - dados_minio:/data
 
   # Cria o bucket e libera a leitura publica dos arquivos (o cardapio exibe as imagens pela URL).
-  # Roda uma vez e termina.
+  # Roda uma vez e termina. Usa a mesma imagem do servico minio so pelo cliente mc; o entrypoint
+  # abaixo e obrigatorio, porque o entrypoint padrao da imagem sobe o servidor.
+  # Com "anonymous set download" a listagem anonima do bucket tambem responde 200. Aceito apenas
+  # no ambiente local; em producao (Cloudflare R2) a listagem publica fica desligada.
   minio-inicializacao:
-    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
+    image: coollabsio/minio:RELEASE.2025-04-22T22-12-26Z
     restart: "no"
     depends_on:
       - minio
