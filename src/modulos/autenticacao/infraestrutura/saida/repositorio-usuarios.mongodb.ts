@@ -3,6 +3,7 @@ import type { HydratedDocument } from 'mongoose';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
+import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { RepositorioUsuarios } from '../../aplicacao/portas/repositorio-usuarios.porta';
 import { emailJaCadastrado } from '../../dominio/erros-autenticacao';
 import {
@@ -38,5 +39,14 @@ export class RepositorioUsuariosMongodb
 
   async buscarPorId(id: string): Promise<Usuario | null> {
     return converterSeExiste(await this.modelo.findById(id), paraUsuario);
+  }
+
+  /** `tenantId` null casa com o Super Admin, que não tem o campo. */
+  async atualizarSenha(
+    id: string,
+    tenantId: TenantId | null,
+    senhaHash: string,
+  ): Promise<void> {
+    await this.modelo.updateOne({ _id: id, tenantId }, { $set: { senhaHash } });
   }
 }

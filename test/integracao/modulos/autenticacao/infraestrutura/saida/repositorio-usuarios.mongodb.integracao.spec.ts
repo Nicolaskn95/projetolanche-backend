@@ -105,4 +105,46 @@ describe('RepositorioUsuariosMongodb (MongoDB de teste)', () => {
       await repositorio.buscarPorId('ffffffffffffffffffffffff'),
     ).toBeNull();
   });
+
+  describe('atualizarSenha', () => {
+    it('troca o hash da senha do lojista da loja informada', async () => {
+      const criado = await repositorio.inserirLojista(lojista);
+
+      await repositorio.atualizarSenha(criado.id, TENANT, '$argon2id$novo');
+
+      expect((await repositorio.buscarPorId(criado.id))?.senhaHash).toBe(
+        '$argon2id$novo',
+      );
+    });
+
+    it('isolamento (RNF14): com o tenantId de outra loja, não altera nada', async () => {
+      const criado = await repositorio.inserirLojista(lojista);
+
+      await repositorio.atualizarSenha(
+        criado.id,
+        tenantIdDe('65a1b2c3d4e5f60718293a4c'),
+        '$argon2id$novo',
+      );
+      await repositorio.atualizarSenha(criado.id, null, '$argon2id$novo');
+
+      expect((await repositorio.buscarPorId(criado.id))?.senhaHash).toBe(
+        lojista.senhaHash,
+      );
+    });
+
+    it('troca a senha do Super Admin, que não tem tenantId', async () => {
+      const root = await modelo.create({
+        nome: 'Root',
+        email: 'root@exemplo.com',
+        senhaHash: 'h',
+        papel: 'super_admin',
+      });
+
+      await repositorio.atualizarSenha(root.id, null, '$argon2id$novo');
+
+      expect((await repositorio.buscarPorId(root.id))?.senhaHash).toBe(
+        '$argon2id$novo',
+      );
+    });
+  });
 });

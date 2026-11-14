@@ -134,4 +134,22 @@ describe('RepositorioSessoesMongodb (MongoDB de teste)', () => {
     expect(await repositorio.buscarPorTokenHash(sessao.tokenHash)).toBeNull();
     expect(await modelo.countDocuments()).toBe(1);
   });
+
+  it('revoga todas as sessões do usuário, e só as dele', async () => {
+    const outroUsuario = {
+      ...sessao,
+      usuarioId: '0000000000000000000000bb',
+      tokenHash: 'c'.repeat(64),
+    };
+    await repositorio.criar(sessao);
+    await repositorio.criar({ ...sessao, tokenHash: 'b'.repeat(64) });
+    await repositorio.criar(outroUsuario);
+
+    await repositorio.revogarTodasDoUsuario(sessao.usuarioId);
+
+    expect(
+      await repositorio.buscarPorTokenHash(outroUsuario.tokenHash),
+    ).toEqual(outroUsuario);
+    expect(await modelo.countDocuments()).toBe(1);
+  });
 });

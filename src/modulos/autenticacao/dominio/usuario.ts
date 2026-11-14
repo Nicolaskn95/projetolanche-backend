@@ -60,3 +60,8 @@ export function reconstituirUsuario(registro: RegistroUsuario): Usuario {
     tenantId: tenantIdDe(registro.tenantId),
   };
 }
+
+/** A loja do usuário: a do lojista, ou null para o Super Admin. */
+export function tenantIdDoUsuario(usuario: Usuario): TenantId | null {
+  return usuario.papel === 'lojista' ? usuario.tenantId : null;
+}

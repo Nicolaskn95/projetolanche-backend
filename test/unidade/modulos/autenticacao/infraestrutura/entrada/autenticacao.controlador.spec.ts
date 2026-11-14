@@ -1,5 +1,4 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
@@ -9,17 +8,9 @@ import {
   sessaoSchema,
   type CadastrarLojistaEntrada,
 } from '../../../../../../src/contratos';
-import {
-  CONFIGURACAO,
-  type Configuracao,
-} from '../../../../../../src/compartilhado/configuracao/configuracao';
-import { configurarAplicacao } from '../../../../../../src/compartilhado/configurar-aplicacao';
-import { CadastrarLojista } from '../../../../../../src/modulos/autenticacao/aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
-import { Entrar } from '../../../../../../src/modulos/autenticacao/aplicacao/casos-de-uso/entrar.caso-de-uso';
-import { RenovarSessao } from '../../../../../../src/modulos/autenticacao/aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
-import { Sair } from '../../../../../../src/modulos/autenticacao/aplicacao/casos-de-uso/sair.caso-de-uso';
-import { AutenticacaoControlador } from '../../../../../../src/modulos/autenticacao/infraestrutura/entrada/autenticacao.controlador';
+import type { Configuracao } from '../../../../../../src/compartilhado/configuracao/configuracao';
 import { autenticacaoEmMemoria } from '../../../../../apoio/autenticacao-em-memoria';
+import { subirControladorAutenticacao } from '../../../../../apoio/controlador-autenticacao-teste';
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
 import { RegistroFalso } from '../../../../../apoio/registro.falso';
 
@@ -41,19 +32,7 @@ describe('rotas de cadastro e login (HTTP, com adaptadores em memória)', () => 
     mundo = autenticacaoEmMemoria();
     registro = new RegistroFalso();
     const configuracao = { ...CONFIGURACAO_TESTE, ...ajustes };
-    const modulo = await Test.createTestingModule({
-      controllers: [AutenticacaoControlador],
-      providers: [
-        { provide: CadastrarLojista, useValue: mundo.cadastrarLojista },
-        { provide: Entrar, useValue: mundo.entrar },
-        { provide: RenovarSessao, useValue: mundo.renovarSessao },
-        { provide: Sair, useValue: mundo.sair },
-        { provide: CONFIGURACAO, useValue: configuracao },
-      ],
-    }).compile();
-    app = modulo.createNestApplication({ logger: registro });
-    configurarAplicacao(app, configuracao);
-    await app.init();
+    app = await subirControladorAutenticacao(mundo, configuracao, registro);
   }
 
   const cadastrar = (corpo: object) =>
@@ -264,19 +243,11 @@ describe('rotas de renovação e saída (HTTP, com adaptadores em memória)', ()
       slug: 'lanche-da-ana',
     });
     const configuracao = { ...CONFIGURACAO_TESTE, ...ajustes };
-    const modulo = await Test.createTestingModule({
-      controllers: [AutenticacaoControlador],
-      providers: [
-        { provide: CadastrarLojista, useValue: mundo.cadastrarLojista },
-        { provide: Entrar, useValue: mundo.entrar },
-        { provide: RenovarSessao, useValue: mundo.renovarSessao },
-        { provide: Sair, useValue: mundo.sair },
-        { provide: CONFIGURACAO, useValue: configuracao },
-      ],
-    }).compile();
-    app = modulo.createNestApplication({ logger: new RegistroFalso() });
-    configurarAplicacao(app, configuracao);
-    await app.init();
+    app = await subirControladorAutenticacao(
+      mundo,
+      configuracao,
+      new RegistroFalso(),
+    );
   }
 
   function comCookie(caminho: string, cookie?: string) {

@@ -10,13 +10,20 @@ import {
   CONFIGURACAO,
   type Configuracao,
 } from '../../compartilhado/configuracao/configuracao';
+import { EmailModule } from '../../compartilhado/email/email.module';
+import {
+  FILA_EMAIL,
+  type FilaEmail,
+} from '../../compartilhado/email/fila-email.porta';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import { LOJAS, type Lojas } from '../lojas/aplicacao/portas/lojas.porta';
 import { LojasModule } from '../lojas/lojas.module';
 import { CadastrarLojista } from './aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { Entrar } from './aplicacao/casos-de-uso/entrar.caso-de-uso';
+import { RedefinirSenha } from './aplicacao/casos-de-uso/redefinir-senha.caso-de-uso';
 import { RenovarSessao } from './aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
 import { Sair } from './aplicacao/casos-de-uso/sair.caso-de-uso';
+import { SolicitarRecuperacaoSenha } from './aplicacao/casos-de-uso/solicitar-recuperacao-senha.caso-de-uso';
 import { IniciarSessao } from './aplicacao/iniciar-sessao';
 import {
   EMISSOR_TOKEN_ACESSO,
@@ -31,6 +38,10 @@ import {
   type RepositorioSessoes,
 } from './aplicacao/portas/repositorio-sessoes.porta';
 import {
+  REPOSITORIO_TOKENS_REDEFINICAO,
+  type RepositorioTokensRedefinicao,
+} from './aplicacao/portas/repositorio-tokens-redefinicao.porta';
+import {
   REPOSITORIO_USUARIOS,
   type RepositorioUsuarios,
 } from './aplicacao/portas/repositorio-usuarios.porta';
@@ -42,11 +53,16 @@ import { AutenticacaoControlador } from './infraestrutura/entrada/autenticacao.c
 import { EmissorTokenAcessoJwt } from './infraestrutura/saida/emissor-token-acesso.jwt';
 import { HashSenhaArgon2 } from './infraestrutura/saida/hash-senha.argon2';
 import { RepositorioSessoesMongodb } from './infraestrutura/saida/repositorio-sessoes.mongodb';
+import { RepositorioTokensRedefinicaoMongodb } from './infraestrutura/saida/repositorio-tokens-redefinicao.mongodb';
 import { RepositorioUsuariosMongodb } from './infraestrutura/saida/repositorio-usuarios.mongodb';
 import {
   MODELO_SESSOES,
   sessoesEsquema,
 } from './infraestrutura/saida/sessoes.esquema';
+import {
+  MODELO_TOKENS_REDEFINICAO,
+  tokensRedefinicaoEsquema,
+} from './infraestrutura/saida/tokens-redefinicao-senha.esquema';
 import { TokensOpacosCrypto } from './infraestrutura/saida/tokens-opacos.crypto';
 import {
   MODELO_USUARIOS,
@@ -56,9 +72,11 @@ import {
 @Module({
   imports: [
     LojasModule,
+    EmailModule,
     MongooseModule.forFeature([
       { name: MODELO_USUARIOS, schema: usuariosEsquema },
       { name: MODELO_SESSOES, schema: sessoesEsquema },
+      { name: MODELO_TOKENS_REDEFINICAO, schema: tokensRedefinicaoEsquema },
     ]),
   ],
   controllers: [AutenticacaoControlador],
@@ -72,6 +90,11 @@ import {
       REPOSITORIO_SESSOES,
       MODELO_SESSOES,
       RepositorioSessoesMongodb,
+    ),
+    provedorRepositorio(
+      REPOSITORIO_TOKENS_REDEFINICAO,
+      MODELO_TOKENS_REDEFINICAO,
+      RepositorioTokensRedefinicaoMongodb,
     ),
     { provide: HASH_SENHA, useClass: HashSenhaArgon2 },
     { provide: TOKENS_OPACOS, useClass: TokensOpacosCrypto },
@@ -177,6 +200,63 @@ import {
       inject: [REPOSITORIO_SESSOES, TOKENS_OPACOS],
       useFactory: (sessoes: RepositorioSessoes, tokens: TokensOpacos) =>
         new Sair(sessoes, tokens),
+    },
+    {
+      provide: SolicitarRecuperacaoSenha,
+      inject: [
+        REPOSITORIO_USUARIOS,
+        REPOSITORIO_TOKENS_REDEFINICAO,
+        TOKENS_OPACOS,
+        FILA_EMAIL,
+        RELOGIO,
+        CONFIGURACAO,
+      ],
+      useFactory: (
+        usuarios: RepositorioUsuarios,
+        tokensRedefinicao: RepositorioTokensRedefinicao,
+        tokens: TokensOpacos,
+        filaEmail: FilaEmail,
+        relogio: Relogio,
+        configuracao: Configuracao,
+      ) =>
+        new SolicitarRecuperacaoSenha(
+          usuarios,
+          tokensRedefinicao,
+          tokens,
+          filaEmail,
+          relogio,
+          configuracao.urlFrontend,
+        ),
+    },
+    {
+      provide: RedefinirSenha,
+      inject: [
+        UNIDADE_TRABALHO,
+        REPOSITORIO_TOKENS_REDEFINICAO,
+        REPOSITORIO_USUARIOS,
+        REPOSITORIO_SESSOES,
+        TOKENS_OPACOS,
+        HASH_SENHA,
+        RELOGIO,
+      ],
+      useFactory: (
+        unidade: UnidadeTrabalho,
+        tokensRedefinicao: RepositorioTokensRedefinicao,
+        usuarios: RepositorioUsuarios,
+        sessoes: RepositorioSessoes,
+        tokens: TokensOpacos,
+        hashSenha: HashSenha,
+        relogio: Relogio,
+      ) =>
+        new RedefinirSenha(
+          unidade,
+          tokensRedefinicao,
+          usuarios,
+          sessoes,
+          tokens,
+          hashSenha,
+          relogio,
+        ),
     },
   ],
 })

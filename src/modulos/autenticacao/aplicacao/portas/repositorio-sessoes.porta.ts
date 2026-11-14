@@ -10,6 +10,8 @@ export interface RepositorioSessoes {
   prorrogarPorTokenHash(tokenHash: string, prazo: PrazoSessao): Promise<void>;
   /** Encerra a sessão. Sem sessão com esse hash, não faz nada. */
   revogarPorTokenHash(tokenHash: string): Promise<void>;
+  /** Encerra todas as sessões do usuário (redefinição de senha, ARQUITETURA.md, 5.2). */
+  revogarTodasDoUsuario(usuarioId: string): Promise<void>;
 }
 
 export const REPOSITORIO_SESSOES = Symbol('REPOSITORIO_SESSOES');

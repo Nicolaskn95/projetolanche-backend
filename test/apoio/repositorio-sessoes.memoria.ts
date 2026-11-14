@@ -31,4 +31,11 @@ export class RepositorioSessoesMemoria implements RepositorioSessoes {
     );
     return Promise.resolve();
   }
+
+  revogarTodasDoUsuario(usuarioId: string): Promise<void> {
+    this.sessoes = this.sessoes.filter(
+      (sessao) => sessao.usuarioId !== usuarioId,
+    );
+    return Promise.resolve();
+  }
 }

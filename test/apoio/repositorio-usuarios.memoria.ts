@@ -1,10 +1,12 @@
 import type { RepositorioUsuarios } from '../../src/modulos/autenticacao/aplicacao/portas/repositorio-usuarios.porta';
 import { emailJaCadastrado } from '../../src/modulos/autenticacao/dominio/erros-autenticacao';
-import type {
-  EmailNormalizado,
-  Usuario,
-  UsuarioLojista,
-  UsuarioLojistaNovo,
+import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
+import {
+  tenantIdDoUsuario,
+  type EmailNormalizado,
+  type Usuario,
+  type UsuarioLojista,
+  type UsuarioLojistaNovo,
 } from '../../src/modulos/autenticacao/dominio/usuario';
 import { proximoId } from './ids';
 
@@ -35,5 +37,19 @@ export class RepositorioUsuariosMemoria implements RepositorioUsuarios {
     return Promise.resolve(
       this.usuarios.find((usuario) => usuario.id === id) ?? null,
     );
+  }
+
+  atualizarSenha(
+    id: string,
+    tenantId: TenantId | null,
+    senhaHash: string,
+  ): Promise<void> {
+    this.aoGravar();
+    this.usuarios = this.usuarios.map((usuario) =>
+      usuario.id === id && tenantIdDoUsuario(usuario) === tenantId
+        ? { ...usuario, senhaHash }
+        : usuario,
+    );
+    return Promise.resolve();
   }
 }

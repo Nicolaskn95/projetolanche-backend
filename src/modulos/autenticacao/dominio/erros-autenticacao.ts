@@ -19,3 +19,9 @@ export const emailJaCadastrado = fabricaErroDeCampo(
   'email',
   'Este e-mail já está cadastrado.',
 );
+
+/** Token de redefinição inexistente, vencido ou já usado: o mesmo erro nos três casos (RF22). */
+export const tokenRedefinicaoInvalido = fabricaErro(
+  'TOKEN_REDEFINICAO_INVALIDO',
+  'Este link de redefinição de senha é inválido ou expirou. Peça um novo.',
+);

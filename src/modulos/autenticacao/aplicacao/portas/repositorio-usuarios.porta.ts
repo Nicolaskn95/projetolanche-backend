@@ -1,3 +1,4 @@
+import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type {
   EmailNormalizado,
   Usuario,
@@ -15,6 +16,15 @@ export interface RepositorioUsuarios {
   buscarPorEmail(email: EmailNormalizado): Promise<Usuario | null>;
   /** Sem tenantId de propósito (exceção da 4.3): a renovação acha o usuário pela sessão. */
   buscarPorId(id: string): Promise<Usuario | null>;
+  /**
+   * Troca o hash da senha do usuário daquela loja (`tenantId` null: Super Admin). Usuário de
+   * outra loja não é alterado.
+   */
+  atualizarSenha(
+    id: string,
+    tenantId: TenantId | null,
+    senhaHash: string,
+  ): Promise<void>;
 }
 
 export const REPOSITORIO_USUARIOS = Symbol('REPOSITORIO_USUARIOS');
