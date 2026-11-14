@@ -7,4 +7,9 @@ export class RelogioFixo implements Relogio {
   agora(): Date {
     return new Date(this.instante.getTime());
   }
+
+  /** Faz o tempo passar, para o teste ver uma validade vencer. */
+  avancar(milissegundos: number): void {
+    this.instante = new Date(this.instante.getTime() + milissegundos);
+  }
 }

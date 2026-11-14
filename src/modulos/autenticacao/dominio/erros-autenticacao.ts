@@ -1,13 +1,17 @@
-import { ErroAplicacao } from '../../../compartilhado/erros/erro-aplicacao';
+import { fabricaErro } from '../../../compartilhado/erros/erro-aplicacao';
 import { fabricaErroDeCampo } from '../../../compartilhado/erros/erro-de-campo';
 
 /** O mesmo erro para e-mail inexistente e senha errada: não revela quem é cadastrado. */
-export function credenciaisInvalidas(): ErroAplicacao {
-  return new ErroAplicacao(
-    'CREDENCIAIS_INVALIDAS',
-    'E-mail ou senha incorretos.',
-  );
-}
+export const credenciaisInvalidas = fabricaErro(
+  'CREDENCIAIS_INVALIDAS',
+  'E-mail ou senha incorretos.',
+);
+
+/** Cookie de renovação ausente, expirado ou revogado: o front-end leva ao login. */
+export const sessaoInvalida = fabricaErro(
+  'SESSAO_INVALIDA',
+  'Sua sessão terminou. Entre de novo.',
+);
 
 export const emailJaCadastrado = fabricaErroDeCampo(
   'EMAIL_JA_CADASTRADO',

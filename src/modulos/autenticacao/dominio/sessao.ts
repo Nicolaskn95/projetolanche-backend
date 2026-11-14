@@ -13,14 +13,18 @@ export type Titular =
   | { readonly usuario: UsuarioLojista; readonly loja: LojaSessao }
   | { readonly usuario: UsuarioSuperAdmin; readonly loja: null };
 
-/** Sessão a gravar na coleção `sessoes` (ARQUITETURA-BANCO.md, 4.15). */
-export interface SessaoNova {
+/** Último uso e fim da validade deslizante da sessão (ARQUITETURA.md, 5.2). */
+export interface PrazoSessao {
+  readonly ultimoUsoEm: Date;
+  readonly expiraEm: Date;
+}
+
+/** Sessão como fica na coleção `sessoes` (ARQUITETURA-BANCO.md, 4.15). */
+export interface SessaoGravada extends PrazoSessao {
   readonly usuarioId: string;
   readonly tenantId: TenantId | null;
   /** SHA-256 do token de renovação; o token em si nunca é gravado. */
   readonly tokenHash: string;
-  readonly ultimoUsoEm: Date;
-  readonly expiraEm: Date;
 }
 
 export interface TokenAcessoEmitido {
@@ -33,14 +37,32 @@ export function novaSessao(
   tokenHash: string,
   agora: Date,
   validadeDias: number,
-): SessaoNova {
+): SessaoGravada {
   return {
     usuarioId: titular.usuario.id,
     tenantId: titular.loja === null ? null : titular.usuario.tenantId,
     tokenHash,
+    ...prazoSessao(agora, validadeDias),
+  };
+}
+
+/** Cada uso empurra o fim da sessão para mais `validadeDias` dias a partir de agora. */
+export function prazoSessao(agora: Date, validadeDias: number): PrazoSessao {
+  return {
     ultimoUsoEm: agora,
     expiraEm: new Date(agora.getTime() + validadeDias * MILISSEGUNDOS_POR_DIA),
   };
+}
+
+/**
+ * O índice TTL do MongoDB apaga a sessão vencida só de tempos em tempos; por isso a validade
+ * é conferida aqui também.
+ */
+export function sessaoVigente(
+  sessao: Pick<SessaoGravada, 'expiraEm'>,
+  agora: Date,
+): boolean {
+  return agora.getTime() < sessao.expiraEm.getTime();
 }
 
 /** O tenantId do lojista vai no token de acesso e de nenhum outro lugar (RNF08). */

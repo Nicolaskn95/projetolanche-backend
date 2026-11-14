@@ -37,12 +37,20 @@ export class IniciarSessao {
         this.validadeSessaoDias,
       ),
     );
-    const tokenAcesso = this.emissorTokenAcesso.emitir(
-      conteudoTokenAcesso(titular),
-    );
     return {
-      sessao: montarSessao(titular, tokenAcesso),
+      sessao: emitirSessao(this.emissorTokenAcesso, titular),
       tokenRenovacao: renovacao.token,
     };
   }
+}
+
+/** Token de acesso novo, com os dados atuais do titular, e o corpo da sessão (sessaoSchema). */
+export function emitirSessao(
+  emissorTokenAcesso: EmissorTokenAcesso,
+  titular: Titular,
+): Sessao {
+  return montarSessao(
+    titular,
+    emissorTokenAcesso.emitir(conteudoTokenAcesso(titular)),
+  );
 }

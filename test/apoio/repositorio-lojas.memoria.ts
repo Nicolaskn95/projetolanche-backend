@@ -9,7 +9,7 @@ import { proximoId } from './ids';
 
 /** Repositório de lojas em memória, com o slug único como o índice do MongoDB. */
 export class RepositorioLojasMemoria implements RepositorioLojas {
-  readonly lojas: Loja[] = [];
+  lojas: Loja[] = [];
 
   /** Chamado antes de cada gravação; o teste o usa para ver se ela ocorre dentro da transação. */
   aoGravar: () => void = () => undefined;

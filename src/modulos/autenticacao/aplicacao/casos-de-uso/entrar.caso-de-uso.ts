@@ -1,11 +1,11 @@
 import type { EntrarEntrada } from '../../../../contratos';
 import type { Lojas } from '../../../lojas/aplicacao/portas/lojas.porta';
 import { credenciaisInvalidas } from '../../dominio/erros-autenticacao';
-import type { Titular } from '../../dominio/sessao';
-import { normalizarEmail, type Usuario } from '../../dominio/usuario';
+import { normalizarEmail } from '../../dominio/usuario';
 import type { IniciarSessao, SessaoIniciada } from '../iniciar-sessao';
 import type { HashSenha } from '../portas/hash-senha.porta';
 import type { RepositorioUsuarios } from '../portas/repositorio-usuarios.porta';
+import { titularDe } from '../titular';
 
 /**
  * RF21: login por e-mail e senha, para lojista e Super Admin. E-mail inexistente, senha errada
@@ -28,13 +28,8 @@ export class Entrar {
       usuario === null ? null : usuario.senhaHash,
     );
     if (usuario === null || !senhaConfere) throw credenciaisInvalidas();
-    return this.iniciarSessao.executar(await this.titularDe(usuario));
-  }
-
-  private async titularDe(usuario: Usuario): Promise<Titular> {
-    if (usuario.papel === 'super_admin') return { usuario, loja: null };
-    const loja = await this.lojas.obterResumo(usuario.tenantId);
-    if (loja === null) throw credenciaisInvalidas();
-    return { usuario, loja };
+    const titular = await titularDe(usuario, this.lojas);
+    if (titular === null) throw credenciaisInvalidas();
+    return this.iniciarSessao.executar(titular);
   }
 }

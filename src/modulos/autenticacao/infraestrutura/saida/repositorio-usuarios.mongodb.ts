@@ -35,4 +35,8 @@ export class RepositorioUsuariosMongodb
   async buscarPorEmail(email: EmailNormalizado): Promise<Usuario | null> {
     return converterSeExiste(await this.modelo.findOne({ email }), paraUsuario);
   }
+
+  async buscarPorId(id: string): Promise<Usuario | null> {
+    return converterSeExiste(await this.modelo.findById(id), paraUsuario);
+  }
 }

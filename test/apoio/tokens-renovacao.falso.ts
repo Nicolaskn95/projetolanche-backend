@@ -9,6 +9,10 @@ export class TokensRenovacaoFalso implements TokensRenovacao {
   gerar(): TokenRenovacaoGerado {
     this.gerados += 1;
     const token = `token-renovacao-${this.gerados}`;
-    return { token, hash: `sha256(${token})` };
+    return { token, hash: this.hashDe(token) };
+  }
+
+  hashDe(token: string): string {
+    return `sha256(${token})`;
   }
 }

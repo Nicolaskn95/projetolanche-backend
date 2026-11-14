@@ -1,11 +1,34 @@
 import type { RepositorioSessoes } from '../../src/modulos/autenticacao/aplicacao/portas/repositorio-sessoes.porta';
-import type { SessaoNova } from '../../src/modulos/autenticacao/dominio/sessao';
+import type {
+  PrazoSessao,
+  SessaoGravada,
+} from '../../src/modulos/autenticacao/dominio/sessao';
 
 export class RepositorioSessoesMemoria implements RepositorioSessoes {
-  readonly sessoes: SessaoNova[] = [];
+  sessoes: SessaoGravada[] = [];
 
-  criar(sessao: SessaoNova): Promise<void> {
+  criar(sessao: SessaoGravada): Promise<void> {
     this.sessoes.push(sessao);
+    return Promise.resolve();
+  }
+
+  buscarPorTokenHash(tokenHash: string): Promise<SessaoGravada | null> {
+    return Promise.resolve(
+      this.sessoes.find((sessao) => sessao.tokenHash === tokenHash) ?? null,
+    );
+  }
+
+  prorrogarPorTokenHash(tokenHash: string, prazo: PrazoSessao): Promise<void> {
+    this.sessoes = this.sessoes.map((sessao) =>
+      sessao.tokenHash === tokenHash ? { ...sessao, ...prazo } : sessao,
+    );
+    return Promise.resolve();
+  }
+
+  revogarPorTokenHash(tokenHash: string): Promise<void> {
+    this.sessoes = this.sessoes.filter(
+      (sessao) => sessao.tokenHash !== tokenHash,
+    );
     return Promise.resolve();
   }
 }

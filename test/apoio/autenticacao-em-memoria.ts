@@ -1,5 +1,7 @@
 import { CadastrarLojista } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { Entrar } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/entrar.caso-de-uso';
+import { RenovarSessao } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
+import { Sair } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/sair.caso-de-uso';
 import { IniciarSessao } from '../../src/modulos/autenticacao/aplicacao/iniciar-sessao';
 import { ServicoLojas } from '../../src/modulos/lojas/aplicacao/servico-lojas';
 import { EmissorTokenAcessoFalso } from './emissor-token-acesso.falso';
@@ -21,9 +23,11 @@ export function autenticacaoEmMemoria() {
   const hashSenha = new HashSenhaFalso();
   const unidade = new UnidadeTrabalhoFalsa();
   const relogio = new RelogioFixo();
+  const emissor = new EmissorTokenAcessoFalso();
+  const tokens = new TokensRenovacaoFalso();
   const iniciarSessao = new IniciarSessao(
-    new EmissorTokenAcessoFalso(),
-    new TokensRenovacaoFalso(),
+    emissor,
+    tokens,
     sessoes,
     relogio,
     VALIDADE_SESSAO_DIAS_TESTE,
@@ -44,5 +48,15 @@ export function autenticacaoEmMemoria() {
       iniciarSessao,
     ),
     entrar: new Entrar(usuarios, servicoLojas, hashSenha, iniciarSessao),
+    renovarSessao: new RenovarSessao(
+      sessoes,
+      usuarios,
+      servicoLojas,
+      tokens,
+      emissor,
+      relogio,
+      VALIDADE_SESSAO_DIAS_TESTE,
+    ),
+    sair: new Sair(sessoes, tokens),
   };
 }

@@ -13,6 +13,8 @@ export interface RepositorioUsuarios {
    * e-mail e senha, sem informar a loja, e o e-mail é único em toda a plataforma.
    */
   buscarPorEmail(email: EmailNormalizado): Promise<Usuario | null>;
+  /** Sem tenantId de propósito (exceção da 4.3): a renovação acha o usuário pela sessão. */
+  buscarPorId(id: string): Promise<Usuario | null>;
 }
 
 export const REPOSITORIO_USUARIOS = Symbol('REPOSITORIO_USUARIOS');

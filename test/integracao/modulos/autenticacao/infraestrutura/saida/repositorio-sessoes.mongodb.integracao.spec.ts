@@ -82,4 +82,56 @@ describe('RepositorioSessoesMongodb (MongoDB de teste)', () => {
       code: 11000,
     });
   });
+
+  it('encontra a sessão pelo hash do token, com os identificadores em texto', async () => {
+    await repositorio.criar(sessao);
+    await repositorio.criar({ ...sessao, tokenHash: 'b'.repeat(64) });
+
+    expect(await repositorio.buscarPorTokenHash(sessao.tokenHash)).toEqual(
+      sessao,
+    );
+  });
+
+  it('lê a sessão do Super Admin com tenantId null', async () => {
+    await repositorio.criar({ ...sessao, tenantId: null });
+
+    expect(
+      (await repositorio.buscarPorTokenHash(sessao.tokenHash))?.tenantId,
+    ).toBeNull();
+  });
+
+  it('devolve null ao hash sem sessão', async () => {
+    expect(await repositorio.buscarPorTokenHash('c'.repeat(64))).toBeNull();
+  });
+
+  it('prorroga só a sessão do hash informado', async () => {
+    const outra = { ...sessao, tokenHash: 'b'.repeat(64) };
+    await repositorio.criar(sessao);
+    await repositorio.criar(outra);
+    const prazo = {
+      ultimoUsoEm: new Date('2026-11-20T10:00:00.000Z'),
+      expiraEm: new Date('2026-12-20T10:00:00.000Z'),
+    };
+
+    await repositorio.prorrogarPorTokenHash(sessao.tokenHash, prazo);
+
+    expect(await repositorio.buscarPorTokenHash(sessao.tokenHash)).toEqual({
+      ...sessao,
+      ...prazo,
+    });
+    expect(await repositorio.buscarPorTokenHash(outra.tokenHash)).toEqual(
+      outra,
+    );
+  });
+
+  it('revoga só a sessão do hash informado, e não falha sem sessão', async () => {
+    await repositorio.criar(sessao);
+    await repositorio.criar({ ...sessao, tokenHash: 'b'.repeat(64) });
+
+    await repositorio.revogarPorTokenHash(sessao.tokenHash);
+    await repositorio.revogarPorTokenHash('c'.repeat(64));
+
+    expect(await repositorio.buscarPorTokenHash(sessao.tokenHash)).toBeNull();
+    expect(await modelo.countDocuments()).toBe(1);
+  });
 });

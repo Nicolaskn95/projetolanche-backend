@@ -15,3 +15,12 @@ export class ErroAplicacao extends Error {
     this.name = 'ErroAplicacao';
   }
 }
+
+/** Fábrica de um erro esperado: cada chamada cria um erro novo, com a pilha de quem o lançou. */
+export function fabricaErro(
+  codigo: CodigoErro,
+  mensagem: string,
+  detalhes: readonly DetalheErro[] = [],
+): () => ErroAplicacao {
+  return () => new ErroAplicacao(codigo, mensagem, detalhes);
+}

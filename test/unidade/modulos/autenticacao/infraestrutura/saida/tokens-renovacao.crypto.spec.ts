@@ -16,4 +16,13 @@ describe('TokensRenovacaoCrypto', () => {
   it('nunca repete o token', () => {
     expect(adaptador.gerar().token).not.toBe(adaptador.gerar().token);
   });
+
+  it('calcula do token recebido no cookie o mesmo hash gravado na geração', () => {
+    const { token, hash } = adaptador.gerar();
+
+    expect(adaptador.hashDe(token)).toBe(hash);
+    expect(adaptador.hashDe('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
 });

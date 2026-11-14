@@ -3,6 +3,8 @@ import {
   conteudoTokenAcesso,
   montarSessao,
   novaSessao,
+  prazoSessao,
+  sessaoVigente,
   type Titular,
 } from '../../../../../src/modulos/autenticacao/dominio/sessao';
 import { normalizarEmail } from '../../../../../src/modulos/autenticacao/dominio/usuario';
@@ -98,5 +100,31 @@ describe('montarSessao', () => {
         email: 'root@exemplo.com',
       },
     });
+  });
+});
+
+describe('prazoSessao', () => {
+  it('marca o uso agora e empurra expiraEm para mais SESSAO_VALIDADE_DIAS dias (validade deslizante)', () => {
+    expect(prazoSessao(new Date('2026-11-14T22:30:00.000Z'), 30)).toEqual({
+      ultimoUsoEm: new Date('2026-11-14T22:30:00.000Z'),
+      expiraEm: new Date('2026-12-14T22:30:00.000Z'),
+    });
+  });
+});
+
+describe('sessaoVigente', () => {
+  const expiraEm = new Date('2026-12-14T22:30:00.000Z');
+
+  it('vale até um instante antes de expiraEm', () => {
+    expect(
+      sessaoVigente({ expiraEm }, new Date('2026-12-14T22:29:59.999Z')),
+    ).toBe(true);
+  });
+
+  it('não vale mais no próprio instante de expiraEm nem depois', () => {
+    expect(sessaoVigente({ expiraEm }, expiraEm)).toBe(false);
+    expect(
+      sessaoVigente({ expiraEm }, new Date('2026-12-15T00:00:00.000Z')),
+    ).toBe(false);
   });
 });

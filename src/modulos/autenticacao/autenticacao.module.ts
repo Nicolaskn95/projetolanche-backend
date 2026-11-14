@@ -15,6 +15,8 @@ import { LOJAS, type Lojas } from '../lojas/aplicacao/portas/lojas.porta';
 import { LojasModule } from '../lojas/lojas.module';
 import { CadastrarLojista } from './aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { Entrar } from './aplicacao/casos-de-uso/entrar.caso-de-uso';
+import { RenovarSessao } from './aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
+import { Sair } from './aplicacao/casos-de-uso/sair.caso-de-uso';
 import { IniciarSessao } from './aplicacao/iniciar-sessao';
 import {
   EMISSOR_TOKEN_ACESSO,
@@ -139,6 +141,42 @@ import {
         hashSenha: HashSenha,
         iniciarSessao: IniciarSessao,
       ) => new Entrar(usuarios, lojas, hashSenha, iniciarSessao),
+    },
+    {
+      provide: RenovarSessao,
+      inject: [
+        REPOSITORIO_SESSOES,
+        REPOSITORIO_USUARIOS,
+        LOJAS,
+        TOKENS_RENOVACAO,
+        EMISSOR_TOKEN_ACESSO,
+        RELOGIO,
+        CONFIGURACAO,
+      ],
+      useFactory: (
+        sessoes: RepositorioSessoes,
+        usuarios: RepositorioUsuarios,
+        lojas: Lojas,
+        tokens: TokensRenovacao,
+        emissor: EmissorTokenAcesso,
+        relogio: Relogio,
+        configuracao: Configuracao,
+      ) =>
+        new RenovarSessao(
+          sessoes,
+          usuarios,
+          lojas,
+          tokens,
+          emissor,
+          relogio,
+          configuracao.sessaoValidadeDias,
+        ),
+    },
+    {
+      provide: Sair,
+      inject: [REPOSITORIO_SESSOES, TOKENS_RENOVACAO],
+      useFactory: (sessoes: RepositorioSessoes, tokens: TokensRenovacao) =>
+        new Sair(sessoes, tokens),
     },
   ],
 })

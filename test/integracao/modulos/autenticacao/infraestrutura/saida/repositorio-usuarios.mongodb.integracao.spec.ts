@@ -93,4 +93,16 @@ describe('RepositorioUsuariosMongodb (MongoDB de teste)', () => {
       await repositorio.buscarPorEmail(normalizarEmail('ninguem@exemplo.com')),
     ).toBeNull();
   });
+
+  it('encontra o usuário pelo _id, como a renovação da sessão faz', async () => {
+    const criado = await repositorio.inserirLojista(lojista);
+
+    expect(await repositorio.buscarPorId(criado.id)).toEqual(criado);
+  });
+
+  it('devolve null ao _id sem usuário', async () => {
+    expect(
+      await repositorio.buscarPorId('ffffffffffffffffffffffff'),
+    ).toBeNull();
+  });
 });
