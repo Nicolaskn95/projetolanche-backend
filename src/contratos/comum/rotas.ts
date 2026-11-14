@@ -1,0 +1,60 @@
+/**
+ * Formato com que cada contrato descreve uma rota HTTP.
+ *
+ * Cada rota é uma constante `rotaXxx` declarada com `as const satisfies DefinicaoRota`.
+ * O back-end usa `caminho` e `metodo` nos controladores e os esquemas para validar a entrada;
+ * o front-end usa os mesmos dados nas funções de serviço e valida a resposta com `saida.corpo`.
+ */
+import type { ZodType } from 'zod';
+
+import type { CodigoErro } from './erros';
+
+export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/**
+ * Quem pode chamar a rota.
+ * - `publico`: qualquer pessoa, sem credencial (cliente final, formulários de login e cadastro).
+ * - `lojista`: token de acesso de um usuário com papel lojista; o `tenantId` vem do token.
+ * - `super_admin`: token de acesso de um usuário com papel Super Admin.
+ * - `cookie_renovacao`: apenas o cookie de renovação da sessão, sem token de acesso.
+ */
+export type Acesso = 'publico' | 'lojista' | 'super_admin' | 'cookie_renovacao';
+
+export interface EntradaRota {
+  /** Parâmetros do caminho (os trechos `:nome`). */
+  readonly parametros?: ZodType;
+  /** Parâmetros da query string. */
+  readonly consulta?: ZodType;
+  /** Corpo JSON. */
+  readonly corpo?: ZodType;
+  /**
+   * Quando presente, a rota recebe `multipart/form-data` com um único arquivo
+   * no campo indicado, em vez de corpo JSON.
+   */
+  readonly arquivo?: { readonly campo: string };
+}
+
+export interface SaidaRota {
+  /** Status de sucesso. Com 204 não há corpo. */
+  readonly status: 200 | 201 | 204;
+  readonly corpo?: ZodType;
+}
+
+export interface DefinicaoRota {
+  readonly metodo: MetodoHttp;
+  /** Caminho completo, já com o prefixo `/api`. Parâmetros no formato `:nome`. */
+  readonly caminho: `/api/${string}`;
+  readonly acesso: Acesso;
+  /** O que a rota faz e as regras que não cabem no esquema. */
+  readonly descricao: string;
+  readonly entrada: EntradaRota;
+  readonly saida: SaidaRota;
+  /**
+   * Erros de negócio e de acesso que a rota pode devolver.
+   * `ERRO_INTERNO` e `ROTA_NAO_ENCONTRADA` valem para qualquer rota e não são repetidos.
+   */
+  readonly erros: readonly CodigoErro[];
+}
+
+/** Erros comuns a toda rota com acesso `lojista` ou `super_admin`. */
+export const ERROS_ROTA_AUTENTICADA = ['NAO_AUTENTICADO', 'ACESSO_NEGADO'] as const;

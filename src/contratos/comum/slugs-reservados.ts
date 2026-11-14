@@ -1,0 +1,91 @@
+/**
+ * Palavras que não podem ser usadas como slug de loja (RF21).
+ *
+ * Como a loja é acessada em `seusaas.com/<slug>`, o slug não pode coincidir com
+ * rotas do próprio sistema, atuais ou previsíveis. O slug não muda depois de criado,
+ * por isso a lista é ampla: é mais barato reservar agora do que liberar uma rota depois.
+ *
+ * Esta é a fonte única da lista. O back-end a usa no cadastro (via `slugSchema`) e o
+ * front-end a usa no formulário de cadastro e no arquivo de proxy/middleware.
+ */
+export const SLUGS_RESERVADOS: readonly string[] = [
+  // Áreas e rotas do sistema
+  'painel',
+  'admin',
+  'api',
+  'login',
+  'logout',
+  'entrar',
+  'sair',
+  'cadastro',
+  'cadastrar',
+  'conta',
+  'senha',
+  'recuperar-senha',
+  'redefinir-senha',
+  'autenticacao',
+  'publico',
+  'saude',
+  'status',
+  'webhook',
+  'webhooks',
+  'socket',
+  'ws',
+  // Administração
+  'administrador',
+  'administracao',
+  'superadmin',
+  'super-admin',
+  'root',
+  'suporte',
+  'ajuda',
+  // Páginas institucionais previsíveis
+  'inicio',
+  'home',
+  'sobre',
+  'contato',
+  'termos',
+  'privacidade',
+  'politica-de-privacidade',
+  'planos',
+  'precos',
+  'assinatura',
+  'assinaturas',
+  'blog',
+  'docs',
+  // Termos do domínio que podem virar rota
+  'loja',
+  'lojas',
+  'cardapio',
+  'carrinho',
+  'checkout',
+  'finalizar',
+  'pedido',
+  'pedidos',
+  'acompanhar',
+  'acompanhamento',
+  'cupom',
+  'cupons',
+  // Infraestrutura e arquivos estáticos
+  'app',
+  'www',
+  'cdn',
+  'mail',
+  'email',
+  'static',
+  'assets',
+  'public',
+  'imagens',
+  'arquivos',
+  'uploads',
+  'next',
+  'favicon',
+  'robots',
+  'sitemap',
+  'manifest',
+  // Valores que costumam aparecer por engano em URLs
+  'null',
+  'undefined',
+  'teste',
+  'demo',
+];

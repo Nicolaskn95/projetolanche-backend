@@ -1,0 +1,97 @@
+/**
+ * Padrão único de resposta de erro da API.
+ *
+ * Toda resposta com status 4xx ou 5xx tem este corpo (única exceção: a rota de saúde,
+ * que responde 503 com o próprio corpo de saúde). O front-end decide o que fazer pelo
+ * `codigo`, nunca pelo texto de `mensagem`.
+ */
+import { z } from 'zod';
+
+/** Códigos de erro das etapas 0 e 1. Novos códigos são acrescentados aqui a cada etapa. */
+export const CODIGOS_ERRO = [
+  // Genéricos
+  'VALIDACAO',
+  'NAO_AUTENTICADO',
+  'ACESSO_NEGADO',
+  'ROTA_NAO_ENCONTRADA',
+  'LIMITE_REQUISICOES',
+  'ERRO_INTERNO',
+  // Autenticação (RF21, RF22)
+  'CREDENCIAIS_INVALIDAS',
+  'SESSAO_INVALIDA',
+  'EMAIL_JA_CADASTRADO',
+  'SLUG_INDISPONIVEL',
+  'TOKEN_REDEFINICAO_INVALIDO',
+  // Loja (RF23, RF12)
+  'LOJA_NAO_ENCONTRADA',
+  'HORARIOS_SOBREPOSTOS',
+  // Cardápio (RF08)
+  'CATEGORIA_NAO_ENCONTRADA',
+  'PRODUTO_NAO_ENCONTRADO',
+  'GRUPO_OPCOES_NAO_ENCONTRADO',
+  'OPCAO_NAO_ENCONTRADA',
+  'CATEGORIA_COM_PRODUTOS',
+  'ORDEM_INVALIDA',
+  // Imagens (RNF17)
+  'IMAGEM_MUITO_GRANDE',
+  'FORMATO_IMAGEM_INVALIDO',
+] as const;
+
+export const codigoErroSchema = z.enum(CODIGOS_ERRO);
+export type CodigoErro = z.infer<typeof codigoErroSchema>;
+
+/**
+ * Status HTTP de cada código. Cada código tem um único status.
+ *
+ * - 400: entrada mal formada (falhou no esquema Zod).
+ * - 401: sem sessão válida. `NAO_AUTENTICADO` pede renovação do token de acesso;
+ *        `SESSAO_INVALIDA` pede novo login.
+ * - 403: sessão válida, mas sem permissão para a rota.
+ * - 404: recurso inexistente ou de outra loja (nunca se revela que existe em outra loja).
+ * - 409: conflito com o estado atual (unicidade, recurso em uso).
+ * - 422: entrada bem formada que viola uma regra de negócio.
+ */
+export const STATUS_HTTP_POR_CODIGO_ERRO = {
+  VALIDACAO: 400,
+  NAO_AUTENTICADO: 401,
+  ACESSO_NEGADO: 403,
+  ROTA_NAO_ENCONTRADA: 404,
+  LIMITE_REQUISICOES: 429,
+  ERRO_INTERNO: 500,
+  CREDENCIAIS_INVALIDAS: 401,
+  SESSAO_INVALIDA: 401,
+  EMAIL_JA_CADASTRADO: 409,
+  SLUG_INDISPONIVEL: 409,
+  TOKEN_REDEFINICAO_INVALIDO: 422,
+  LOJA_NAO_ENCONTRADA: 404,
+  HORARIOS_SOBREPOSTOS: 422,
+  CATEGORIA_NAO_ENCONTRADA: 404,
+  PRODUTO_NAO_ENCONTRADO: 404,
+  GRUPO_OPCOES_NAO_ENCONTRADO: 404,
+  OPCAO_NAO_ENCONTRADA: 404,
+  CATEGORIA_COM_PRODUTOS: 409,
+  ORDEM_INVALIDA: 422,
+  IMAGEM_MUITO_GRANDE: 413,
+  FORMATO_IMAGEM_INVALIDO: 415,
+} as const satisfies Record<CodigoErro, number>;
+
+/**
+ * Detalhe de um erro, usado principalmente em `VALIDACAO`.
+ * `campo` é o caminho do campo na entrada, com ponto como separador
+ * (ex: `slug`, `horarios.sexta.0.fechamento`, `opcoes.2.nome`). Vazio quando o erro é do corpo inteiro.
+ */
+export const detalheErroSchema = z.object({
+  campo: z.string(),
+  mensagem: z.string(),
+});
+export type DetalheErro = z.infer<typeof detalheErroSchema>;
+
+export const respostaErroSchema = z.object({
+  /** Identificador estável do erro, para o código do front-end. */
+  codigo: codigoErroSchema,
+  /** Texto em português pronto para ser exibido ao usuário. */
+  mensagem: z.string(),
+  /** Sempre presente; lista vazia quando não há detalhe por campo. */
+  detalhes: z.array(detalheErroSchema),
+});
+export type RespostaErro = z.infer<typeof respostaErroSchema>;

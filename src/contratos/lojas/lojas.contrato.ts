@@ -1,0 +1,240 @@
+/**
+ * Etapa 1 - RF23 (dados e horário da loja) e RF12 (logo e cor principal).
+ *
+ * Todas as rotas daqui são do painel: a loja é sempre a da sessão (`tenantId` do token de acesso).
+ * Nenhuma rota recebe identificador de loja.
+ */
+import { z } from 'zod';
+
+import { CAMPO_ARQUIVO_IMAGEM } from '../comum/imagens';
+import {
+  cepSchema,
+  corHexSchema,
+  horaSchema,
+  idSchema,
+  telefoneSchema,
+  ufSchema,
+} from '../comum/primitivos';
+import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import type { DefinicaoRota } from '../comum/rotas';
+
+// ---------------------------------------------------------------------------
+// Horário de funcionamento (RF23)
+// ---------------------------------------------------------------------------
+
+/** Dias da semana, na ordem de `Date.prototype.getDay()` (0 = domingo). */
+export const DIAS_SEMANA = [
+  'domingo',
+  'segunda',
+  'terca',
+  'quarta',
+  'quinta',
+  'sexta',
+  'sabado',
+] as const;
+export type DiaSemana = (typeof DIAS_SEMANA)[number];
+
+/** Quantidade máxima de faixas de horário em um mesmo dia (suposição registrada). */
+export const MAXIMO_FAIXAS_POR_DIA = 4;
+
+/**
+ * Uma faixa de funcionamento. Pertence ao dia em que abre.
+ *
+ * - `fechamento` maior que `abertura`: abre e fecha no mesmo dia (ex: 11:00 a 14:00).
+ * - `fechamento` menor que `abertura`: atravessa a meia-noite e fecha no dia seguinte
+ *   (ex: sexta 18:00 a 02:00 fecha no sábado às 02:00).
+ * - `fechamento` igual a `abertura` não é aceito. Loja aberta 24 horas usa duas faixas
+ *   emendadas (ex: 00:00 a 12:00 e 12:00 a 00:00).
+ *
+ * O instante de `fechamento` já é fechado: 18:00 a 22:00 atende até 21:59.
+ */
+export const faixaHorarioSchema = z
+  .object({
+    abertura: horaSchema,
+    fechamento: horaSchema,
+  })
+  .refine((faixa) => faixa.abertura !== faixa.fechamento, {
+    error: 'A hora de fechamento deve ser diferente da hora de abertura.',
+    path: ['fechamento'],
+  });
+export type FaixaHorario = z.infer<typeof faixaHorarioSchema>;
+
+const faixasDoDiaSchema = z
+  .array(faixaHorarioSchema)
+  .max(MAXIMO_FAIXAS_POR_DIA, 'Cada dia aceita no máximo 4 faixas de horário.');
+
+/**
+ * Horário de funcionamento da semana. Os sete dias estão sempre presentes;
+ * lista vazia significa que a loja não abre naquele dia.
+ *
+ * Sobreposição de faixas (no mesmo dia ou com a faixa do dia anterior que atravessa a meia-noite)
+ * é regra de negócio verificada no servidor: erro HORARIOS_SOBREPOSTOS.
+ */
+export const horariosSemanaSchema = z.object({
+  domingo: faixasDoDiaSchema,
+  segunda: faixasDoDiaSchema,
+  terca: faixasDoDiaSchema,
+  quarta: faixasDoDiaSchema,
+  quinta: faixasDoDiaSchema,
+  sexta: faixasDoDiaSchema,
+  sabado: faixasDoDiaSchema,
+});
+export type HorariosSemana = z.infer<typeof horariosSemanaSchema>;
+
+// ---------------------------------------------------------------------------
+// Endereço da loja
+// ---------------------------------------------------------------------------
+
+export const enderecoLojaSchema = z.object({
+  cep: cepSchema,
+  logradouro: z
+    .string()
+    .trim()
+    .min(1, 'Informe a rua.')
+    .max(120, 'A rua deve ter no máximo 120 caracteres.'),
+  numero: z
+    .string()
+    .trim()
+    .min(1, 'Informe o número.')
+    .max(10, 'O número deve ter no máximo 10 caracteres.'),
+  complemento: z
+    .string()
+    .trim()
+    .min(1, 'Deixe o complemento sem valor quando não houver.')
+    .max(60, 'O complemento deve ter no máximo 60 caracteres.')
+    .nullable(),
+  bairro: z
+    .string()
+    .trim()
+    .min(1, 'Informe o bairro.')
+    .max(80, 'O bairro deve ter no máximo 80 caracteres.'),
+  cidade: z
+    .string()
+    .trim()
+    .min(1, 'Informe a cidade.')
+    .max(80, 'A cidade deve ter no máximo 80 caracteres.'),
+  uf: ufSchema,
+});
+export type EnderecoLoja = z.infer<typeof enderecoLojaSchema>;
+
+// ---------------------------------------------------------------------------
+// Loja vista pelo painel
+// ---------------------------------------------------------------------------
+
+export const lojaPainelSchema = z.object({
+  /** É o `tenantId`. */
+  id: idSchema,
+  nome: z.string(),
+  /** Não muda depois do cadastro (RF21). */
+  slug: z.string(),
+  /** URL pública do logo em WebP, ou `null` se a loja ainda não enviou. */
+  logoUrl: z.url().nullable(),
+  corPrincipal: corHexSchema,
+  /** `null` até o lojista preencher os dados da loja. */
+  telefone: telefoneSchema.nullable(),
+  /** `null` até o lojista preencher os dados da loja. */
+  endereco: enderecoLojaSchema.nullable(),
+  horarios: horariosSemanaSchema,
+});
+export type LojaPainel = z.infer<typeof lojaPainelSchema>;
+
+// ---------------------------------------------------------------------------
+// Entradas
+// ---------------------------------------------------------------------------
+
+export const atualizarDadosLojaEntradaSchema = z.object({
+  nome: z
+    .string()
+    .trim()
+    .min(2, 'Informe o nome da loja.')
+    .max(80, 'O nome da loja deve ter no máximo 80 caracteres.'),
+  telefone: telefoneSchema,
+  endereco: enderecoLojaSchema,
+});
+export type AtualizarDadosLojaEntrada = z.infer<typeof atualizarDadosLojaEntradaSchema>;
+
+export const atualizarHorariosLojaEntradaSchema = z.object({
+  horarios: horariosSemanaSchema,
+});
+export type AtualizarHorariosLojaEntrada = z.infer<typeof atualizarHorariosLojaEntradaSchema>;
+
+export const atualizarCorPrincipalEntradaSchema = z.object({
+  corPrincipal: corHexSchema,
+});
+export type AtualizarCorPrincipalEntrada = z.infer<typeof atualizarCorPrincipalEntradaSchema>;
+
+// ---------------------------------------------------------------------------
+// Rotas
+// ---------------------------------------------------------------------------
+
+export const rotaObterLoja = {
+  metodo: 'GET',
+  caminho: '/api/painel/loja',
+  acesso: 'lojista',
+  descricao: 'Devolve os dados da loja da sessão.',
+  entrada: {},
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA],
+} as const satisfies DefinicaoRota;
+
+export const rotaAtualizarDadosLoja = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/dados',
+  acesso: 'lojista',
+  descricao:
+    'Substitui nome, telefone e endereço da loja (RF23). O slug não é alterável.',
+  entrada: { corpo: atualizarDadosLojaEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
+export const rotaAtualizarHorariosLoja = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/horarios',
+  acesso: 'lojista',
+  descricao:
+    'Substitui o horário de funcionamento da semana inteira (RF23). ' +
+    'Faixas que se sobrepõem, no mesmo dia ou com a faixa do dia anterior que atravessa a meia-noite ' +
+    '(incluindo sábado para domingo), devolvem HORARIOS_SOBREPOSTOS, com um detalhe por faixa em conflito.',
+  entrada: { corpo: atualizarHorariosLojaEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'HORARIOS_SOBREPOSTOS'],
+} as const satisfies DefinicaoRota;
+
+export const rotaAtualizarCorPrincipal = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/cor-principal',
+  acesso: 'lojista',
+  descricao: 'Define a cor principal do cardápio da loja (RF12).',
+  entrada: { corpo: atualizarCorPrincipalEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
+export const rotaEnviarLogo = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/logo',
+  acesso: 'lojista',
+  descricao:
+    'Envia ou troca o logo da loja (RF12), em multipart/form-data. Regras de imagem em comum/imagens.ts (RNF17). ' +
+    'O arquivo anterior é removido do armazenamento. Requisição sem o arquivo é VALIDACAO com campo `arquivo`.',
+  entrada: { arquivo: { campo: CAMPO_ARQUIVO_IMAGEM } },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [
+    ...ERROS_ROTA_AUTENTICADA,
+    'VALIDACAO',
+    'IMAGEM_MUITO_GRANDE',
+    'FORMATO_IMAGEM_INVALIDO',
+  ],
+} as const satisfies DefinicaoRota;
+
+export const rotaRemoverLogo = {
+  metodo: 'DELETE',
+  caminho: '/api/painel/loja/logo',
+  acesso: 'lojista',
+  descricao:
+    'Remove o logo da loja e o arquivo do armazenamento. Responde 204 mesmo que a loja não tenha logo.',
+  entrada: {},
+  saida: { status: 204 },
+  erros: [...ERROS_ROTA_AUTENTICADA],
+} as const satisfies DefinicaoRota;
