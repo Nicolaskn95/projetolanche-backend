@@ -35,9 +35,9 @@ import {
   type RepositorioUsuarios,
 } from './aplicacao/portas/repositorio-usuarios.porta';
 import {
-  TOKENS_RENOVACAO,
-  type TokensRenovacao,
-} from './aplicacao/portas/tokens-renovacao.porta';
+  TOKENS_OPACOS,
+  type TokensOpacos,
+} from './aplicacao/portas/tokens-opacos.porta';
 import { AutenticacaoControlador } from './infraestrutura/entrada/autenticacao.controlador';
 import { EmissorTokenAcessoJwt } from './infraestrutura/saida/emissor-token-acesso.jwt';
 import { HashSenhaArgon2 } from './infraestrutura/saida/hash-senha.argon2';
@@ -47,7 +47,7 @@ import {
   MODELO_SESSOES,
   sessoesEsquema,
 } from './infraestrutura/saida/sessoes.esquema';
-import { TokensRenovacaoCrypto } from './infraestrutura/saida/tokens-renovacao.crypto';
+import { TokensOpacosCrypto } from './infraestrutura/saida/tokens-opacos.crypto';
 import {
   MODELO_USUARIOS,
   usuariosEsquema,
@@ -74,7 +74,7 @@ import {
       RepositorioSessoesMongodb,
     ),
     { provide: HASH_SENHA, useClass: HashSenhaArgon2 },
-    { provide: TOKENS_RENOVACAO, useClass: TokensRenovacaoCrypto },
+    { provide: TOKENS_OPACOS, useClass: TokensOpacosCrypto },
     {
       provide: EMISSOR_TOKEN_ACESSO,
       inject: [CONFIGURACAO],
@@ -88,14 +88,14 @@ import {
       provide: IniciarSessao,
       inject: [
         EMISSOR_TOKEN_ACESSO,
-        TOKENS_RENOVACAO,
+        TOKENS_OPACOS,
         REPOSITORIO_SESSOES,
         RELOGIO,
         CONFIGURACAO,
       ],
       useFactory: (
         emissor: EmissorTokenAcesso,
-        tokens: TokensRenovacao,
+        tokens: TokensOpacos,
         sessoes: RepositorioSessoes,
         relogio: Relogio,
         configuracao: Configuracao,
@@ -148,7 +148,7 @@ import {
         REPOSITORIO_SESSOES,
         REPOSITORIO_USUARIOS,
         LOJAS,
-        TOKENS_RENOVACAO,
+        TOKENS_OPACOS,
         EMISSOR_TOKEN_ACESSO,
         RELOGIO,
         CONFIGURACAO,
@@ -157,7 +157,7 @@ import {
         sessoes: RepositorioSessoes,
         usuarios: RepositorioUsuarios,
         lojas: Lojas,
-        tokens: TokensRenovacao,
+        tokens: TokensOpacos,
         emissor: EmissorTokenAcesso,
         relogio: Relogio,
         configuracao: Configuracao,
@@ -174,8 +174,8 @@ import {
     },
     {
       provide: Sair,
-      inject: [REPOSITORIO_SESSOES, TOKENS_RENOVACAO],
-      useFactory: (sessoes: RepositorioSessoes, tokens: TokensRenovacao) =>
+      inject: [REPOSITORIO_SESSOES, TOKENS_OPACOS],
+      useFactory: (sessoes: RepositorioSessoes, tokens: TokensOpacos) =>
         new Sair(sessoes, tokens),
     },
   ],

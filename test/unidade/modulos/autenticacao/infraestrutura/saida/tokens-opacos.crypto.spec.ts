@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 
-import { TokensRenovacaoCrypto } from '../../../../../../src/modulos/autenticacao/infraestrutura/saida/tokens-renovacao.crypto';
+import { TokensOpacosCrypto } from '../../../../../../src/modulos/autenticacao/infraestrutura/saida/tokens-opacos.crypto';
 
-describe('TokensRenovacaoCrypto', () => {
-  const adaptador = new TokensRenovacaoCrypto();
+describe('TokensOpacosCrypto', () => {
+  const adaptador = new TokensOpacosCrypto();
 
   it('gera 32 bytes aleatórios em base64url e o SHA-256 em hexadecimal', () => {
     const { token, hash } = adaptador.gerar();

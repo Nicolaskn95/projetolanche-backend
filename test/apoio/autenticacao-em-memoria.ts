@@ -10,7 +10,7 @@ import { RelogioFixo } from './relogio.fixo';
 import { RepositorioLojasMemoria } from './repositorio-lojas.memoria';
 import { RepositorioSessoesMemoria } from './repositorio-sessoes.memoria';
 import { RepositorioUsuariosMemoria } from './repositorio-usuarios.memoria';
-import { TokensRenovacaoFalso } from './tokens-renovacao.falso';
+import { TokensOpacosFalso } from './tokens-opacos.falso';
 import { UnidadeTrabalhoFalsa } from './unidade-trabalho.falsa';
 
 export const VALIDADE_SESSAO_DIAS_TESTE = 30;
@@ -24,7 +24,7 @@ export function autenticacaoEmMemoria() {
   const unidade = new UnidadeTrabalhoFalsa();
   const relogio = new RelogioFixo();
   const emissor = new EmissorTokenAcessoFalso();
-  const tokens = new TokensRenovacaoFalso();
+  const tokens = new TokensOpacosFalso('token-renovacao');
   const iniciarSessao = new IniciarSessao(
     emissor,
     tokens,

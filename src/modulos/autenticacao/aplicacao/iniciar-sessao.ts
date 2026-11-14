@@ -8,7 +8,7 @@ import {
 } from '../dominio/sessao';
 import type { EmissorTokenAcesso } from './portas/emissor-token-acesso.porta';
 import type { RepositorioSessoes } from './portas/repositorio-sessoes.porta';
-import type { TokensRenovacao } from './portas/tokens-renovacao.porta';
+import type { TokensOpacos } from './portas/tokens-opacos.porta';
 
 export interface SessaoIniciada {
   /** Corpo da resposta (sessaoSchema). */
@@ -21,7 +21,7 @@ export interface SessaoIniciada {
 export class IniciarSessao {
   constructor(
     private readonly emissorTokenAcesso: EmissorTokenAcesso,
-    private readonly tokensRenovacao: TokensRenovacao,
+    private readonly tokensRenovacao: TokensOpacos,
     private readonly sessoes: RepositorioSessoes,
     private readonly relogio: Relogio,
     private readonly validadeSessaoDias: number,

@@ -6,7 +6,7 @@ import { emitirSessao, type SessaoIniciada } from '../iniciar-sessao';
 import type { EmissorTokenAcesso } from '../portas/emissor-token-acesso.porta';
 import type { RepositorioSessoes } from '../portas/repositorio-sessoes.porta';
 import type { RepositorioUsuarios } from '../portas/repositorio-usuarios.porta';
-import type { TokensRenovacao } from '../portas/tokens-renovacao.porta';
+import type { TokensOpacos } from '../portas/tokens-opacos.porta';
 import { titularDe } from '../titular';
 
 /**
@@ -19,7 +19,7 @@ export class RenovarSessao {
     private readonly sessoes: RepositorioSessoes,
     private readonly usuarios: RepositorioUsuarios,
     private readonly lojas: Lojas,
-    private readonly tokensRenovacao: TokensRenovacao,
+    private readonly tokensRenovacao: TokensOpacos,
     private readonly emissorTokenAcesso: EmissorTokenAcesso,
     private readonly relogio: Relogio,
     private readonly validadeSessaoDias: number,
