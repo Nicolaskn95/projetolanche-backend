@@ -9,5 +9,6 @@ module.exports = {
   testRegex: '\\.integracao\\.spec\\.ts$',
   transform: { '^.+\\.ts$': 'ts-jest' },
   setupFiles: ['<rootDir>/test/integracao/preparar-ambiente.ts'],
+  setupFilesAfterEnv: ['<rootDir>/test/integracao/zerar-limite-requisicoes.ts'],
   testTimeout: 20000,
 };

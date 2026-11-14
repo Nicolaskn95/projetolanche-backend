@@ -7,6 +7,7 @@ import {
   type Configuracao,
 } from '../../src/compartilhado/configuracao/configuracao';
 import { configurarAplicacao } from '../../src/compartilhado/configurar-aplicacao';
+import { CONTADOR_REQUISICOES } from '../../src/compartilhado/limite-requisicoes/contador-requisicoes.porta';
 import { CadastrarLojista } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { Entrar } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/entrar.caso-de-uso';
 import { RedefinirSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/redefinir-senha.caso-de-uso';
@@ -15,6 +16,7 @@ import { Sair } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/sair
 import { SolicitarRecuperacaoSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/solicitar-recuperacao-senha.caso-de-uso';
 import { AutenticacaoControlador } from '../../src/modulos/autenticacao/infraestrutura/entrada/autenticacao.controlador';
 import type { autenticacaoEmMemoria } from './autenticacao-em-memoria';
+import { ContadorRequisicoesMemoria } from './contador-requisicoes.memoria';
 
 /** Sobe só a camada HTTP do módulo autenticacao, com os casos de uso ligados a adaptadores em memória. */
 export async function subirControladorAutenticacao(
@@ -35,6 +37,10 @@ export async function subirControladorAutenticacao(
       },
       { provide: RedefinirSenha, useValue: mundo.redefinirSenha },
       { provide: CONFIGURACAO, useValue: configuracao },
+      {
+        provide: CONTADOR_REQUISICOES,
+        useValue: new ContadorRequisicoesMemoria(),
+      },
     ],
   }).compile();
   const app = modulo.createNestApplication<INestApplication<App>>({ logger });

@@ -6,16 +6,24 @@ import type { Model } from 'mongoose';
 import { BancoModule } from '../../src/compartilhado/banco/banco.module';
 import { ConfiguracaoModule } from '../../src/compartilhado/configuracao/configuracao.module';
 import { FilasModule } from '../../src/compartilhado/filas/filas.module';
+import { LimiteRequisicoesModule } from '../../src/compartilhado/limite-requisicoes/limite-requisicoes.module';
 
 /**
  * Compila os módulos pedidos contra o MongoDB de teste, como a aplicação faria. O FilasModule
- * aponta as filas que algum módulo registre para o Redis de teste.
+ * aponta as filas que algum módulo registre para o Redis de teste; o LimiteRequisicoesModule dá às
+ * rotas com limite o contador no mesmo Redis.
  */
 export async function compilarComBanco(
   ...modulos: (Type | DynamicModule)[]
 ): Promise<TestingModule> {
   return Test.createTestingModule({
-    imports: [ConfiguracaoModule, BancoModule, FilasModule, ...modulos],
+    imports: [
+      ConfiguracaoModule,
+      BancoModule,
+      FilasModule,
+      LimiteRequisicoesModule,
+      ...modulos,
+    ],
   }).compile();
 }
 
