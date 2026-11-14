@@ -1,0 +1,16 @@
+# Dependencias e build
+node_modules/
+dist/
+
+# Segredos: nunca versionar (.env.exemplo e versionado)
+.env
+.env.*
+!.env.exemplo
+
+# Testes e ferramentas de qualidade
+coverage/
+.metrics/
+
+# Sistema e editor
+.DS_Store
+*.log
