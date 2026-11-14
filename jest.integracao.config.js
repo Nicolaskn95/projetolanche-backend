@@ -1,0 +1,13 @@
+// Testes de integracao (npm run test:integracao): usam o MongoDB e o Redis do docker-compose,
+// sempre pelas variaveis MONGODB_URL_TESTE e REDIS_URL_TESTE (ver test/integracao/preparar-ambiente.ts).
+/** @type {import('jest').Config} */
+module.exports = {
+  rootDir: '.',
+  testEnvironment: 'node',
+  moduleFileExtensions: ['ts', 'js', 'json'],
+  roots: ['<rootDir>/test/integracao'],
+  testRegex: '\\.integracao\\.spec\\.ts$',
+  transform: { '^.+\\.ts$': 'ts-jest' },
+  setupFiles: ['<rootDir>/test/integracao/preparar-ambiente.ts'],
+  testTimeout: 20000,
+};

@@ -15,3 +15,7 @@ target/
 # Sistema e editor
 .DS_Store
 *.log
+
+# Saidas do TypeScript e do Nest
+build/
+*.tsbuildinfo
