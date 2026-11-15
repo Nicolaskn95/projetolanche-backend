@@ -25,6 +25,7 @@ import {
 import { CardapioControlador } from './infraestrutura/entrada/cardapio.controlador';
 import { CategoriasControlador } from './infraestrutura/entrada/categorias.controlador';
 import { GruposOpcoesControlador } from './infraestrutura/entrada/grupos-opcoes.controlador';
+import { ProdutosControlador } from './infraestrutura/entrada/produtos.controlador';
 import {
   categoriasEsquema,
   MODELO_CATEGORIAS,
@@ -54,6 +55,7 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
     CardapioControlador,
     CategoriasControlador,
     GruposOpcoesControlador,
+    ProdutosControlador,
   ],
   providers: [
     provedorRepositorio(
