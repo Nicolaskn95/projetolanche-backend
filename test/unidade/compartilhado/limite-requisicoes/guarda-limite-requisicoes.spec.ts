@@ -1,4 +1,5 @@
 import { Controller, type INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -45,7 +46,10 @@ describe('limite de requisições por IP (HTTP, com contador em memória)', () =
   let relogio: RelogioFixo;
   let registro: RegistroFalso;
 
-  async function subir(contador: ContadorRequisicoes): Promise<void> {
+  async function subir(
+    contador: ContadorRequisicoes,
+    configuracao = CONFIGURACAO_TESTE,
+  ): Promise<void> {
     registro = new RegistroFalso();
     const modulo = await Test.createTestingModule({
       controllers: [ControladorLimiteTeste],
@@ -54,10 +58,11 @@ describe('limite de requisições por IP (HTTP, com contador em memória)', () =
         { provide: TEMPO_LIMITE_CONTADOR_MS, useValue: 20 },
       ],
     }).compile();
-    app = modulo.createNestApplication<INestApplication<App>>({
+    const aplicacao = modulo.createNestApplication<NestExpressApplication>({
       logger: registro,
     });
-    configurarAplicacao(app, CONFIGURACAO_TESTE);
+    configurarAplicacao(aplicacao, configuracao);
+    app = aplicacao;
     await app.init();
   }
 
@@ -125,6 +130,39 @@ describe('limite de requisições por IP (HTTP, com contador em memória)', () =
 
   it('não limita a rota cujo contrato não prevê LIMITE_REQUISICOES', async () => {
     expect(await chamarVezes(semLimite, 11)).toEqual(Array(11).fill(200));
+  });
+
+  describe('IP do cliente atrás de proxy (QUANTIDADE_PROXIES_CONFIAVEIS)', () => {
+    const entrarDe = (ip: string) => entrar().set('X-Forwarded-For', ip);
+
+    it('com 0 proxies vale o IP da conexão: X-Forwarded-For não escapa do limite', async () => {
+      await chamarVezes(() => entrarDe('10.0.0.1'), 10);
+
+      expect((await entrarDe('10.0.0.2')).status).toBe(429);
+    });
+
+    it('com 1 proxy vale o IP que ele repassa: cada cliente tem o seu limite', async () => {
+      await app.close();
+      await subir(new ContadorRequisicoesMemoria(relogio), {
+        ...CONFIGURACAO_TESTE,
+        quantidadeProxiesConfiaveis: 1,
+      });
+
+      await chamarVezes(() => entrarDe('10.0.0.1'), 10);
+      expect((await entrarDe('10.0.0.1')).status).toBe(429);
+      expect((await entrarDe('10.0.0.2')).status).toBe(200);
+    });
+
+    it('com 1 proxy só confia no último salto: o IP que o cliente escreve antes não conta', async () => {
+      await app.close();
+      await subir(new ContadorRequisicoesMemoria(relogio), {
+        ...CONFIGURACAO_TESTE,
+        quantidadeProxiesConfiaveis: 1,
+      });
+
+      await chamarVezes(() => entrarDe('1.1.1.1, 10.0.0.1'), 10);
+      expect((await entrarDe('2.2.2.2, 10.0.0.1')).status).toBe(429);
+    });
   });
 
   describe('com o contador fora do ar (falha aberta, seção 5.2)', () => {

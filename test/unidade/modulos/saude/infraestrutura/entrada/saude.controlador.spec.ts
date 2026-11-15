@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -51,8 +52,11 @@ describe('GET /api/saude (HTTP, com adaptadores falsos)', () => {
       .overrideProvider(RELOGIO)
       .useValue(relogio)
       .compile();
-    app = modulo.createNestApplication({ logger: registro });
-    configurarAplicacao(app, configuracao);
+    const aplicacao = modulo.createNestApplication<NestExpressApplication>({
+      logger: registro,
+    });
+    configurarAplicacao(aplicacao, configuracao);
+    app = aplicacao;
     await app.init();
   }
 

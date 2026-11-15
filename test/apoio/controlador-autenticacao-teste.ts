@@ -1,4 +1,5 @@
 import type { INestApplication, LoggerService } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { App } from 'supertest/types';
 
@@ -47,7 +48,7 @@ export async function subirControladorAutenticacao(
       { provide: TEMPO_LIMITE_CONTADOR_MS, useValue: 1000 },
     ],
   }).compile();
-  const app = modulo.createNestApplication<INestApplication<App>>({ logger });
+  const app = modulo.createNestApplication<NestExpressApplication>({ logger });
   configurarAplicacao(app, configuracao);
   await app.init();
   return app;

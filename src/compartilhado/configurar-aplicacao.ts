@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 
 import type { Configuracao } from './configuracao/configuracao';
@@ -7,12 +7,15 @@ import { PREFIXO_API } from './rotas/rota.decorator';
 
 /**
  * Configuração HTTP comum a main.ts e aos testes que sobem a aplicação:
- * prefixo /api, CORS para o front-end com credenciais, leitura de cookies e filtro global de erros.
+ * prefixo /api, CORS para o front-end com credenciais, leitura de cookies, filtro global de erros e
+ * o número de proxies em que se confia para ler o IP do cliente (seção 5.2). Nunca `true`: com ele
+ * o cliente escolheria o próprio IP pelo X-Forwarded-For e escaparia do limite de requisições.
  */
 export function configurarAplicacao(
-  app: INestApplication,
+  app: NestExpressApplication,
   configuracao: Configuracao,
 ): void {
+  app.set('trust proxy', configuracao.quantidadeProxiesConfiaveis);
   app.setGlobalPrefix(PREFIXO_API);
   app.enableCors({ origin: configuracao.urlFrontend, credentials: true });
   app.use(cookieParser());

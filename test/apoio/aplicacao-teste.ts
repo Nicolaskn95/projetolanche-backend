@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { App } from 'supertest/types';
 
@@ -31,7 +32,7 @@ export async function subirAplicacao(
     construtor.overrideProvider(RELOGIO).useValue(relogio);
   }
   const modulo = await construtor.compile();
-  const app = modulo.createNestApplication<INestApplication<App>>({
+  const app = modulo.createNestApplication<NestExpressApplication>({
     logger: ['error'],
   });
   configurarAplicacao(app, configuracao);

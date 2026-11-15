@@ -3,6 +3,7 @@ import {
   UploadedFile,
   type INestApplication,
 } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -44,8 +45,11 @@ describe('ReceberImagem (multipart/form-data, seção 10)', () => {
     const modulo = await Test.createTestingModule({
       controllers: [ControladorImagemTeste],
     }).compile();
-    app = modulo.createNestApplication({ logger: false });
-    configurarAplicacao(app, CONFIGURACAO_TESTE);
+    const aplicacao = modulo.createNestApplication<NestExpressApplication>({
+      logger: false,
+    });
+    configurarAplicacao(aplicacao, CONFIGURACAO_TESTE);
+    app = aplicacao;
     await app.init();
   });
 

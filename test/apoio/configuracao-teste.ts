@@ -5,6 +5,7 @@ export const CONFIGURACAO_TESTE: Configuracao = {
   ambiente: 'test',
   porta: 0,
   urlFrontend: 'http://localhost:3000',
+  quantidadeProxiesConfiaveis: 0,
   mongodbUrl: 'mongodb://nao-usado:27018/teste',
   redisUrl: 'redis://nao-usado:6379',
   jwtSegredo: 'segredo-de-teste-com-32-caracteres',

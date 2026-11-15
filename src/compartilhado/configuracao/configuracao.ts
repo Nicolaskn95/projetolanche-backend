@@ -32,6 +32,7 @@ const ambienteSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']),
     PORTA: portaSchema,
     URL_FRONTEND: urlHttpSchema,
+    QUANTIDADE_PROXIES_CONFIAVEIS: inteiroSchema,
     MONGODB_URL: z.url({ protocol: /^mongodb(\+srv)?$/ }),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     JWT_SEGREDO: z.string().min(16, 'Use pelo menos 16 caracteres.'),
@@ -105,6 +106,8 @@ export interface Configuracao {
   readonly ambiente: 'development' | 'test' | 'production';
   readonly porta: number;
   readonly urlFrontend: string;
+  /** Saltos de proxy em que a API confia para ler o IP do cliente (`trust proxy`, seção 5.2). */
+  readonly quantidadeProxiesConfiaveis: number;
   readonly mongodbUrl: string;
   readonly redisUrl: string;
   /** Segredo HS256 do token de acesso (ARQUITETURA.md, seção 5.2). */
@@ -140,6 +143,7 @@ export function lerConfiguracao(
     ambiente: variaveis.NODE_ENV,
     porta: variaveis.PORTA,
     urlFrontend: variaveis.URL_FRONTEND,
+    quantidadeProxiesConfiaveis: variaveis.QUANTIDADE_PROXIES_CONFIAVEIS,
     mongodbUrl: variaveis.MONGODB_URL,
     redisUrl: variaveis.REDIS_URL,
     jwtSegredo: variaveis.JWT_SEGREDO,

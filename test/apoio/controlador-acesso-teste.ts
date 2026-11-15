@@ -1,4 +1,5 @@
 import { Controller, type INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { sign } from 'jsonwebtoken';
 import type { App } from 'supertest/types';
@@ -95,7 +96,7 @@ export async function subirAplicacaoAcesso(): Promise<INestApplication<App>> {
     .overrideProvider(RELOGIO)
     .useValue(new RelogioFixo())
     .compile();
-  const app = modulo.createNestApplication<INestApplication<App>>({
+  const app = modulo.createNestApplication<NestExpressApplication>({
     logger: new RegistroFalso(),
   });
   configurarAplicacao(app, CONFIGURACAO_TESTE);

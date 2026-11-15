@@ -1,4 +1,5 @@
 import { Controller, Req, type INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { Request } from 'express';
 import request from 'supertest';
@@ -57,8 +58,11 @@ describe('Entrada (validação da entrada das rotas com o esquema do contrato)',
     const modulo = await Test.createTestingModule({
       controllers: [ControladorDeTeste],
     }).compile();
-    app = modulo.createNestApplication({ logger: false });
-    configurarAplicacao(app, CONFIGURACAO_TESTE);
+    const aplicacao = modulo.createNestApplication<NestExpressApplication>({
+      logger: false,
+    });
+    configurarAplicacao(aplicacao, CONFIGURACAO_TESTE);
+    app = aplicacao;
     await app.init();
   });
 

@@ -4,6 +4,7 @@ const ambienteValido = {
   NODE_ENV: 'development',
   PORTA: '3001',
   URL_FRONTEND: 'http://localhost:3000',
+  QUANTIDADE_PROXIES_CONFIAVEIS: '0',
   MONGODB_URL: 'mongodb://localhost:27018/projetolanche?replicaSet=rs0',
   REDIS_URL: 'redis://localhost:6379',
   JWT_SEGREDO: 'segredo-de-teste-com-32-caracteres',
@@ -32,6 +33,7 @@ describe('lerConfiguracao', () => {
       ambiente: 'development',
       porta: 3001,
       urlFrontend: 'http://localhost:3000',
+      quantidadeProxiesConfiaveis: 0,
       mongodbUrl: 'mongodb://localhost:27018/projetolanche?replicaSet=rs0',
       redisUrl: 'redis://localhost:6379',
       jwtSegredo: 'segredo-de-teste-com-32-caracteres',
@@ -156,6 +158,14 @@ describe('lerConfiguracao', () => {
     expect(() => lerConfiguracao(semMongo)).toThrow(/MONGODB_URL/);
   });
 
+  it('recusa a subida sem QUANTIDADE_PROXIES_CONFIAVEIS, que não tem padrão (seção 5.2)', () => {
+    const { QUANTIDADE_PROXIES_CONFIAVEIS: _ausente, ...semProxies } =
+      ambienteValido;
+    expect(() => lerConfiguracao(semProxies)).toThrow(
+      /QUANTIDADE_PROXIES_CONFIAVEIS/,
+    );
+  });
+
   it('lista todas as variáveis com problema de uma vez', () => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, PORTA: 'tres mil', REDIS_URL: '' }),
@@ -168,6 +178,10 @@ describe('lerConfiguracao', () => {
     ['PORTA', '65536'],
     ['PORTA', '3001.5'],
     ['URL_FRONTEND', 'localhost:3000'],
+    ['QUANTIDADE_PROXIES_CONFIAVEIS', ''],
+    ['QUANTIDADE_PROXIES_CONFIAVEIS', '-1'],
+    ['QUANTIDADE_PROXIES_CONFIAVEIS', '1.5'],
+    ['QUANTIDADE_PROXIES_CONFIAVEIS', 'true'],
     ['MONGODB_URL', 'http://localhost:27018'],
     ['REDIS_URL', 'mongodb://localhost:6379'],
     ['JWT_SEGREDO', 'curto-demais'],
@@ -190,6 +204,7 @@ describe('lerConfiguracao', () => {
   it.each([
     ['PORTA', '1'],
     ['PORTA', '65535'],
+    ['QUANTIDADE_PROXIES_CONFIAVEIS', '2'],
     [
       'MONGODB_URL',
       'mongodb+srv://usuario:senha@cluster.exemplo.net/projetolanche',
