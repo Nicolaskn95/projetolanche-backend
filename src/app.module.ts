@@ -7,6 +7,7 @@ import { FilasModule } from './compartilhado/filas/filas.module';
 import { LimiteRequisicoesModule } from './compartilhado/limite-requisicoes/limite-requisicoes.module';
 import { TempoModule } from './compartilhado/tempo/tempo.module';
 import { AutenticacaoModule } from './modulos/autenticacao/autenticacao.module';
+import { LojasModule } from './modulos/lojas/lojas.module';
 import { SaudeModule } from './modulos/saude/saude.module';
 
 @Module({
@@ -19,6 +20,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
     AutenticacaoCompartilhadaModule,
     SaudeModule,
     AutenticacaoModule,
+    LojasModule,
   ],
 })
 export class AppModule {}
