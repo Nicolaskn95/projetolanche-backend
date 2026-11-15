@@ -1,68 +1,29 @@
 import type { INestApplication } from '@nestjs/common';
-import { getModelToken } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
-import request from 'supertest';
 import type { App } from 'supertest/types';
 
 import {
-  cardapioPainelSchema,
   categoriaSchema,
-  respostaErroSchema,
-  sessaoLojistaSchema,
-  type CardapioPainel,
   type Categoria,
 } from '../../../../../../src/contratos';
-import { lerConfiguracao } from '../../../../../../src/compartilhado/configuracao/configuracao';
-import { MODELO_SESSOES } from '../../../../../../src/modulos/autenticacao/infraestrutura/saida/sessoes.esquema';
-import { MODELO_USUARIOS } from '../../../../../../src/modulos/autenticacao/infraestrutura/saida/usuarios.esquema';
 import { MODELO_CATEGORIAS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/categorias.esquema';
-import { MODELO_LOJAS } from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
 import { subirAplicacao } from '../../../../../apoio/aplicacao-teste';
-import { assinarToken } from '../../../../../apoio/controlador-acesso-teste';
-
-type Metodo = 'get' | 'post' | 'put' | 'patch' | 'delete';
-
-const BASE = '/api/painel/cardapio';
-const INEXISTENTE = 'ffffffffffffffffffffffff';
+import {
+  clientePainel,
+  erroDa,
+  INEXISTENTE,
+  tokenSuperAdmin,
+  type Metodo,
+} from '../../../../../apoio/painel-http-teste';
 
 describe('rotas de categorias do cardápio do painel (aplicação inteira, contra o MongoDB de teste)', () => {
   let app: INestApplication<App>;
+  let painel: ReturnType<typeof clientePainel>;
   let ana: string;
   let beto: string;
 
-  async function cadastrar(prefixo: string): Promise<string> {
-    const resposta = await request(app.getHttpServer())
-      .post('/api/autenticacao/cadastro')
-      .send({
-        nome: `Dono ${prefixo}`,
-        email: `${prefixo}@exemplo.com`,
-        senha: 'senha-forte-123',
-        nomeLoja: `Lanche ${prefixo}`,
-        slug: `lanche-${prefixo}`,
-      })
-      .expect(201);
-    return sessaoLojistaSchema.parse(resposta.body).tokenAcesso;
-  }
-
-  function chamar(
-    metodo: Metodo,
-    caminho: string,
-    token?: string,
-    corpo?: object,
-  ) {
-    let requisicao = request(app.getHttpServer())[metodo](`${BASE}${caminho}`);
-    if (token !== undefined) {
-      requisicao = requisicao.set('Authorization', `Bearer ${token}`);
-    }
-    return corpo === undefined ? requisicao : requisicao.send(corpo);
-  }
-
-  function erroDa(resposta: request.Response, status: number, codigo: string) {
-    expect(resposta.status).toBe(status);
-    const erro = respostaErroSchema.parse(resposta.body);
-    expect(erro.codigo).toBe(codigo);
-    return erro;
-  }
+  const chamar: ReturnType<typeof clientePainel>['chamar'] = (...argumentos) =>
+    painel.chamar(...argumentos);
+  const cardapio = (token: string) => painel.cardapio(token);
 
   async function criar(token: string, nome: string): Promise<Categoria> {
     const resposta = await chamar('post', '/categorias', token, { nome });
@@ -70,34 +31,18 @@ describe('rotas de categorias do cardápio do painel (aplicação inteira, contr
     return categoriaSchema.parse(resposta.body);
   }
 
-  async function cardapio(token: string): Promise<CardapioPainel> {
-    const resposta = await chamar('get', '', token);
-    expect(resposta.status).toBe(200);
-    return cardapioPainelSchema.parse(resposta.body);
-  }
-
   const nomes = async (token: string) =>
     (await cardapio(token)).categorias.map(({ nome }) => nome);
 
   beforeAll(async () => {
     app = await subirAplicacao();
+    painel = clientePainel(app);
   });
 
   beforeEach(async () => {
-    for (const nome of [
-      MODELO_LOJAS,
-      MODELO_USUARIOS,
-      MODELO_SESSOES,
-      MODELO_CATEGORIAS,
-    ]) {
-      const modelo = app.get<Model<unknown>>(getModelToken(nome), {
-        strict: false,
-      });
-      await modelo.init();
-      await modelo.deleteMany({});
-    }
-    ana = await cadastrar('ana');
-    beto = await cadastrar('beto');
+    await painel.limpar(MODELO_CATEGORIAS);
+    ana = await painel.cadastrar('ana');
+    beto = await painel.cadastrar('beto');
   });
 
   afterAll(async () => {
@@ -124,13 +69,11 @@ describe('rotas de categorias do cardápio do painel (aplicação inteira, contr
     it.each(rotas)(
       '%s %s responde 403 ACESSO_NEGADO para o Super Admin',
       async (metodo, caminho) => {
-        const { jwtSegredo } = lerConfiguracao(process.env);
-        const token = assinarToken(
-          { sub: 'aaaaaaaaaaaaaaaaaaaaaaaa', papel: 'super_admin' },
-          { segredo: jwtSegredo, iat: Math.floor(Date.now() / 1000) },
+        erroDa(
+          await chamar(metodo, caminho, tokenSuperAdmin()),
+          403,
+          'ACESSO_NEGADO',
         );
-
-        erroDa(await chamar(metodo, caminho, token), 403, 'ACESSO_NEGADO');
       },
     );
   });

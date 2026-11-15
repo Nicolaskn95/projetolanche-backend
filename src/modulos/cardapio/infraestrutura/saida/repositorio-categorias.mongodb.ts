@@ -1,7 +1,7 @@
 import type { HydratedDocument } from 'mongoose';
 
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
-import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
+import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { RepositorioCategorias } from '../../aplicacao/portas/repositorio-categorias.porta';
 import type {
@@ -23,9 +23,11 @@ function paraCategoria(
 
 /** Toda consulta filtra por tenantId: categoria de outra loja é como se não existisse. */
 export class RepositorioCategoriasMongodb
-  extends RepositorioMongoose<DocumentoCategoria>
+  extends RepositorioDaLoja<DocumentoCategoria, Categoria>
   implements RepositorioCategorias
 {
+  protected readonly paraEntidade = paraCategoria;
+
   async listar(tenantId: TenantId): Promise<Categoria[]> {
     return (await this.modelo.find({ tenantId })).map(paraCategoria);
   }
@@ -49,16 +51,6 @@ export class RepositorioCategoriasMongodb
         { $set: alteracoes },
         { returnDocument: 'after' },
       ),
-      paraCategoria,
-    );
-  }
-
-  async excluir(
-    tenantId: TenantId,
-    categoriaId: string,
-  ): Promise<Categoria | null> {
-    return converterSeExiste(
-      await this.modelo.findOneAndDelete({ _id: categoriaId, tenantId }),
       paraCategoria,
     );
   }
