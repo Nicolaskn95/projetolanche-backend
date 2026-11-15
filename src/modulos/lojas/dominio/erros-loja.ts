@@ -1,4 +1,5 @@
 import { fabricaErroDeCampo } from '../../../compartilhado/erros/erro-de-campo';
+import { ErroAplicacao } from '../../../compartilhado/erros/erro-aplicacao';
 
 export const slugIndisponivel = fabricaErroDeCampo(
   'SLUG_INDISPONIVEL',
@@ -6,3 +7,17 @@ export const slugIndisponivel = fabricaErroDeCampo(
   'slug',
   'Este endereço já está em uso.',
 );
+
+/** Um detalhe por faixa em conflito, com o caminho da faixa na entrada (`horarios.sexta.0`). */
+export function horariosSobrepostos(
+  faixas: readonly { readonly dia: string; readonly indice: number }[],
+): ErroAplicacao {
+  return new ErroAplicacao(
+    'HORARIOS_SOBREPOSTOS',
+    'Há faixas de horário que se sobrepõem. Ajuste as faixas destacadas.',
+    faixas.map(({ dia, indice }) => ({
+      campo: `horarios.${dia}.${indice}`,
+      mensagem: 'Esta faixa se sobrepõe a outra faixa.',
+    })),
+  );
+}
