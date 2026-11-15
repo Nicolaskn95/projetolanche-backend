@@ -7,8 +7,6 @@ import type { RepositorioGruposOpcoes } from '../../aplicacao/portas/repositorio
 import type { DadosGrupoOpcoes, GrupoOpcoes } from '../../dominio/grupo-opcoes';
 import type { DocumentoGrupoOpcoes } from './grupos-opcoes.esquema';
 
-const DEPOIS = { returnDocument: 'after' } as const;
-
 function paraGrupo(
   documento: HydratedDocument<DocumentoGrupoOpcoes>,
 ): GrupoOpcoes {
@@ -44,20 +42,6 @@ export class RepositorioGruposOpcoesMongodb
 {
   protected readonly paraEntidade = paraGrupo;
 
-  async listar(tenantId: TenantId): Promise<GrupoOpcoes[]> {
-    return (await this.modelo.find({ tenantId })).map(paraGrupo);
-  }
-
-  async buscar(
-    tenantId: TenantId,
-    grupoId: string,
-  ): Promise<GrupoOpcoes | null> {
-    return converterSeExiste(
-      await this.modelo.findOne({ _id: grupoId, tenantId }),
-      paraGrupo,
-    );
-  }
-
   async inserir(
     tenantId: TenantId,
     dados: DadosGrupoOpcoes,
@@ -68,19 +52,12 @@ export class RepositorioGruposOpcoesMongodb
     return paraGrupo(criado);
   }
 
-  async substituir(
+  substituir(
     tenantId: TenantId,
     grupoId: string,
     dados: DadosGrupoOpcoes,
   ): Promise<GrupoOpcoes | null> {
-    return converterSeExiste(
-      await this.modelo.findOneAndUpdate(
-        { _id: grupoId, tenantId },
-        { $set: paraDocumento(dados) },
-        DEPOIS,
-      ),
-      paraGrupo,
-    );
+    return this.gravarCampos(tenantId, grupoId, paraDocumento(dados));
   }
 
   async definirOpcaoEsgotada(
@@ -93,7 +70,7 @@ export class RepositorioGruposOpcoesMongodb
       await this.modelo.findOneAndUpdate(
         { _id: grupoId, tenantId, 'opcoes._id': opcaoId },
         { $set: { 'opcoes.$.esgotada': esgotada } },
-        DEPOIS,
+        { returnDocument: 'after' },
       ),
       paraGrupo,
     );

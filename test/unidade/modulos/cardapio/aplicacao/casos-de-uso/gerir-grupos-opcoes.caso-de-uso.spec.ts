@@ -5,6 +5,8 @@ import {
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { GerirGruposOpcoes } from '../../../../../../src/modulos/cardapio/aplicacao/casos-de-uso/gerir-grupos-opcoes.caso-de-uso';
 import { RepositorioGruposOpcoesMemoria } from '../../../../../apoio/repositorio-grupos-opcoes.memoria';
+import { RepositorioProdutosMemoria } from '../../../../../apoio/repositorio-produtos.memoria';
+import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
 
 const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
 const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
@@ -22,12 +24,28 @@ const adicionais: CriarGrupoOpcoesEntrada = {
 
 describe('GerirGruposOpcoes (grupos de opções do cardápio, RF08)', () => {
   let repositorio: RepositorioGruposOpcoesMemoria;
+  let produtos: RepositorioProdutosMemoria;
+  let unidade: UnidadeTrabalhoFalsa;
   let gerir: GerirGruposOpcoes;
 
   beforeEach(() => {
     repositorio = new RepositorioGruposOpcoesMemoria();
-    gerir = new GerirGruposOpcoes(repositorio);
+    produtos = new RepositorioProdutosMemoria();
+    unidade = new UnidadeTrabalhoFalsa();
+    gerir = new GerirGruposOpcoes(repositorio, produtos, unidade);
   });
+
+  /** Produto da loja usando os grupos indicados, gravado direto no repositório. */
+  const produtoCom = (tenantId: typeof ANA, ...gruposOpcoesIds: string[]) =>
+    produtos.inserir(tenantId, {
+      categoriaId: INEXISTENTE,
+      nome: 'X-Burger',
+      descricao: '',
+      preco: 2500,
+      esgotado: false,
+      ordem: 0,
+      gruposOpcoesIds,
+    });
 
   const naoEncontrado = { codigo: 'GRUPO_OPCOES_NAO_ENCONTRADO' };
   const gruposDe = (tenantId = BETO) => repositorio.listar(tenantId);
@@ -153,6 +171,29 @@ describe('GerirGruposOpcoes (grupos de opções do cardápio, RF08)', () => {
     });
   });
 
+  describe('quantidadeProdutos nas respostas de edição', () => {
+    it('conta os produtos da loja que usam o grupo', async () => {
+      const criado = await gerir.criar(ANA, adicionais);
+      const outro = await gerir.criar(ANA, { ...adicionais, nome: 'Molhos' });
+      await produtoCom(ANA, outro.id, criado.id);
+      await produtoCom(ANA, criado.id);
+      await produtoCom(ANA, outro.id);
+      await produtoCom(BETO, criado.id);
+
+      expect(
+        await gerir.atualizar(ANA, criado.id, {
+          ...adicionais,
+          nome: 'Extras',
+        }),
+      ).toMatchObject({ quantidadeProdutos: 2 });
+      expect(
+        await gerir.definirOpcaoEsgotada(ANA, outro.id, outro.opcoes[0].id, {
+          esgotada: true,
+        }),
+      ).toMatchObject({ quantidadeProdutos: 2 });
+    });
+  });
+
   describe('definirOpcaoEsgotada', () => {
     it('marca e desmarca só a opção indicada e devolve o grupo inteiro', async () => {
       const criado = await gerir.criar(ANA, adicionais);
@@ -224,8 +265,29 @@ describe('GerirGruposOpcoes (grupos de opções do cardápio, RF08)', () => {
       expect((await gruposDe(ANA)).map(({ id }) => id)).toEqual([mantido.id]);
     });
 
+    it('tira o grupo de gruposOpcoesIds de todos os produtos da loja, dentro da mesma unidade de trabalho', async () => {
+      const criado = await gerir.criar(ANA, adicionais);
+      const mantido = await gerir.criar(ANA, { ...adicionais, nome: 'Molhos' });
+      const usandoOsDois = await produtoCom(ANA, mantido.id, criado.id);
+      const usandoUm = await produtoCom(ANA, criado.id);
+      const deBeto = await produtoCom(BETO, criado.id);
+      const dentroDaUnidade: boolean[] = [];
+      produtos.aoDesvincular = () => dentroDaUnidade.push(unidade.emAndamento);
+
+      await gerir.excluir(ANA, criado.id);
+
+      expect(await produtos.listar(ANA)).toEqual([
+        { ...usandoOsDois, gruposOpcoesIds: [mantido.id] },
+        { ...usandoUm, gruposOpcoesIds: [] },
+      ]);
+      expect(await produtos.listar(BETO)).toEqual([deBeto]);
+      expect(dentroDaUnidade).toEqual([true]);
+    });
+
     it('responde GRUPO_OPCOES_NAO_ENCONTRADO para grupo inexistente ou de outra loja', async () => {
       const deBeto = await gerir.criar(BETO, adicionais);
+
+      const deAna = await produtoCom(ANA, deBeto.id);
 
       for (const id of [deBeto.id, INEXISTENTE]) {
         await expect(gerir.excluir(ANA, id)).rejects.toMatchObject(
@@ -233,6 +295,7 @@ describe('GerirGruposOpcoes (grupos de opções do cardápio, RF08)', () => {
         );
       }
       expect(await gruposDe(BETO)).toHaveLength(1);
+      expect(await produtos.listar(ANA)).toEqual([deAna]);
     });
   });
 });

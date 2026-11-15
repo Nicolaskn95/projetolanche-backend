@@ -3,6 +3,7 @@ import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id
 import { ObterCardapioPainel } from '../../../../../../src/modulos/cardapio/aplicacao/casos-de-uso/obter-cardapio-painel.caso-de-uso';
 import { RepositorioCategoriasMemoria } from '../../../../../apoio/repositorio-categorias.memoria';
 import { RepositorioGruposOpcoesMemoria } from '../../../../../apoio/repositorio-grupos-opcoes.memoria';
+import { RepositorioProdutosMemoria } from '../../../../../apoio/repositorio-produtos.memoria';
 
 const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
 const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
@@ -10,6 +11,7 @@ const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
 describe('ObterCardapioPainel (tela de gestão do cardápio, RF08)', () => {
   let repositorio: RepositorioCategoriasMemoria;
   let grupos: RepositorioGruposOpcoesMemoria;
+  let produtos: RepositorioProdutosMemoria;
   let cardapioDe: (
     tenantId: typeof ANA,
   ) => ReturnType<ObterCardapioPainel['obter']>;
@@ -17,11 +19,12 @@ describe('ObterCardapioPainel (tela de gestão do cardápio, RF08)', () => {
   beforeEach(() => {
     repositorio = new RepositorioCategoriasMemoria();
     grupos = new RepositorioGruposOpcoesMemoria();
-    const obter = new ObterCardapioPainel(repositorio, grupos);
+    produtos = new RepositorioProdutosMemoria();
+    const obter = new ObterCardapioPainel(repositorio, grupos, produtos);
     cardapioDe = (tenantId) => obter.obter(tenantId);
   });
 
-  it('devolve as categorias da loja, ativas e inativas, por ordem; produtos vazios até B9', async () => {
+  it('devolve as categorias da loja, ativas e inativas, por ordem', async () => {
     await repositorio.inserir(ANA, { nome: 'Bebidas', ordem: 2, ativa: true });
     const lanches = await repositorio.inserir(ANA, {
       nome: 'Lanches',
@@ -49,7 +52,45 @@ describe('ObterCardapioPainel (tela de gestão do cardápio, RF08)', () => {
     expect(cardapio.gruposOpcoes).toEqual([]);
   });
 
-  it('devolve os grupos de opções da loja por nome, com quantidadeProdutos 0 até B9', async () => {
+  const produto = (
+    categoriaId: string,
+    ordem: number,
+    gruposOpcoesIds: string[] = [],
+  ) => ({
+    categoriaId,
+    nome: `Produto ${ordem}`,
+    descricao: '',
+    preco: 1000,
+    esgotado: false,
+    ordem,
+    gruposOpcoesIds,
+  });
+
+  it('devolve os produtos da loja pela ordem da categoria e depois por ordem, sem foto', async () => {
+    const bebidas = await repositorio.inserir(ANA, {
+      nome: 'Bebidas',
+      ordem: 1,
+      ativa: true,
+    });
+    const lanches = await repositorio.inserir(ANA, {
+      nome: 'Lanches',
+      ordem: 0,
+      ativa: false,
+    });
+    const suco = await produtos.inserir(ANA, produto(bebidas.id, 0));
+    const salada = await produtos.inserir(ANA, produto(lanches.id, 1));
+    await produtos.inserir(BETO, produto(lanches.id, 0));
+    const burger = await produtos.inserir(ANA, produto(lanches.id, 0));
+
+    const cardapio = await cardapioDe(ANA);
+
+    expect(cardapioPainelSchema.parse(cardapio)).toEqual(cardapio);
+    expect(cardapio.produtos).toEqual(
+      [burger, salada, suco].map((p) => ({ ...p, fotoUrl: null })),
+    );
+  });
+
+  it('devolve os grupos de opções da loja por nome, com quantos produtos da loja usam cada um', async () => {
     const dados = (nome: string) => ({
       nome,
       minimo: 0,
@@ -66,6 +107,27 @@ describe('ObterCardapioPainel (tela de gestão do cardápio, RF08)', () => {
     expect(cardapio.gruposOpcoes).toEqual([
       { ...adicionais, quantidadeProdutos: 0 },
       { ...molhos, quantidadeProdutos: 0 },
+    ]);
+
+    const lanches = await repositorio.inserir(ANA, {
+      nome: 'Lanches',
+      ordem: 0,
+      ativa: true,
+    });
+    await produtos.inserir(
+      ANA,
+      produto(lanches.id, 0, [molhos.id, adicionais.id]),
+    );
+    await produtos.inserir(ANA, produto(lanches.id, 1, [molhos.id]));
+    await produtos.inserir(BETO, produto(lanches.id, 0, [adicionais.id]));
+
+    expect(
+      (await cardapioDe(ANA)).gruposOpcoes.map(
+        ({ nome, quantidadeProdutos }) => [nome, quantidadeProdutos],
+      ),
+    ).toEqual([
+      ['Adicionais', 1],
+      ['Molhos', 2],
     ]);
   });
 });

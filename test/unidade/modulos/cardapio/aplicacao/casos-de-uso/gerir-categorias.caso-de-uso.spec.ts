@@ -2,18 +2,32 @@ import { categoriaSchema } from '../../../../../../src/contratos';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { GerirCategorias } from '../../../../../../src/modulos/cardapio/aplicacao/casos-de-uso/gerir-categorias.caso-de-uso';
 import { RepositorioCategoriasMemoria } from '../../../../../apoio/repositorio-categorias.memoria';
+import { RepositorioProdutosMemoria } from '../../../../../apoio/repositorio-produtos.memoria';
 
 const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
 const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
 
 describe('GerirCategorias (categorias do cardápio, RF08)', () => {
   let repositorio: RepositorioCategoriasMemoria;
+  let produtos: RepositorioProdutosMemoria;
   let gerir: GerirCategorias;
 
   beforeEach(() => {
     repositorio = new RepositorioCategoriasMemoria();
-    gerir = new GerirCategorias(repositorio);
+    produtos = new RepositorioProdutosMemoria();
+    gerir = new GerirCategorias(repositorio, produtos);
   });
+
+  const produtoEm = (tenantId: typeof ANA, categoriaId: string) =>
+    produtos.inserir(tenantId, {
+      categoriaId,
+      nome: 'X-Burger',
+      descricao: '',
+      preco: 2500,
+      esgotado: false,
+      ordem: 0,
+      gruposOpcoesIds: [],
+    });
 
   const nomesEOrdens = async (tenantId = ANA) =>
     (await repositorio.listar(tenantId)).map(({ nome, ordem }) => [
@@ -87,6 +101,21 @@ describe('GerirCategorias (categorias do cardápio, RF08)', () => {
 
       await expect(gerir.excluir(ANA, lanches.id)).resolves.toBeUndefined();
       expect(await nomesEOrdens()).toEqual([['Bebidas', 1]]);
+    });
+
+    it('responde CATEGORIA_COM_PRODUTOS quando a categoria tem produtos, sem excluí-la', async () => {
+      const lanches = await gerir.criar(ANA, { nome: 'Lanches' });
+      const bebidas = await gerir.criar(ANA, { nome: 'Bebidas' });
+      await produtoEm(ANA, lanches.id);
+      await produtoEm(BETO, bebidas.id);
+
+      await expect(gerir.excluir(ANA, lanches.id)).rejects.toMatchObject({
+        codigo: 'CATEGORIA_COM_PRODUTOS',
+        message:
+          'A categoria ainda tem produtos. Exclua os produtos ou mude-os de categoria antes.',
+      });
+      await gerir.excluir(ANA, bebidas.id);
+      expect(await nomesEOrdens()).toEqual([['Lanches', 0]]);
     });
 
     it('responde CATEGORIA_NAO_ENCONTRADA para categoria de outra loja, sem excluí-la', async () => {

@@ -4,6 +4,7 @@ import type {
 } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import {
+  categoriaComProdutos,
   categoriaNaoEncontrada,
   novaCategoria,
   type AlteracoesCategoria,
@@ -11,13 +12,17 @@ import {
 } from '../../dominio/categoria';
 import { novaOrdem } from '../../dominio/ordenacao';
 import type { RepositorioCategorias } from '../portas/repositorio-categorias.porta';
+import type { RepositorioProdutos } from '../portas/repositorio-produtos.porta';
 
 /**
  * Criar, editar, pausar, excluir e reordenar as categorias da loja da sessão (RF08).
  * Categoria de outra loja é tratada como inexistente: CATEGORIA_NAO_ENCONTRADA.
  */
 export class GerirCategorias {
-  constructor(private readonly repositorio: RepositorioCategorias) {}
+  constructor(
+    private readonly repositorio: RepositorioCategorias,
+    private readonly produtos: RepositorioProdutos,
+  ) {}
 
   async criar(
     tenantId: TenantId,
@@ -42,8 +47,13 @@ export class GerirCategorias {
     return alterada;
   }
 
-  /** A recusa da categoria com produtos (CATEGORIA_COM_PRODUTOS) entra com os produtos, na B9. */
+  /** Categoria com produtos não é excluída: CATEGORIA_COM_PRODUTOS (ARQUITETURA.md, seção 12.1). */
   async excluir(tenantId: TenantId, categoriaId: string): Promise<void> {
+    const produtos = await this.produtos.listarDaCategoria(
+      tenantId,
+      categoriaId,
+    );
+    if (produtos.length > 0) throw categoriaComProdutos();
     if ((await this.repositorio.excluir(tenantId, categoriaId)) === null) {
       throw categoriaNaoEncontrada();
     }

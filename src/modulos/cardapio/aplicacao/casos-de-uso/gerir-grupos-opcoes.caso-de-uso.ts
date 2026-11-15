@@ -3,6 +3,7 @@ import type {
   CriarGrupoOpcoesEntrada,
   DefinirOpcaoEsgotadaEntrada,
 } from '../../../../contratos';
+import type { UnidadeTrabalho } from '../../../../compartilhado/banco/unidade-trabalho.porta';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import {
   conferirOpcoesEnviadas,
@@ -13,6 +14,7 @@ import {
   type GrupoOpcoesNoPainel,
 } from '../../dominio/grupo-opcoes';
 import type { RepositorioGruposOpcoes } from '../portas/repositorio-grupos-opcoes.porta';
+import type { RepositorioProdutos } from '../portas/repositorio-produtos.porta';
 
 /** Grupo inexistente e grupo de outra loja: GRUPO_OPCOES_NAO_ENCONTRADO. */
 function existente(grupo: GrupoOpcoes | null): GrupoOpcoes {
@@ -22,16 +24,21 @@ function existente(grupo: GrupoOpcoes | null): GrupoOpcoes {
 
 /**
  * Criar, editar (com a lista de opções), esgotar opção e excluir os grupos de opções da loja da
- * sessão (RF08). A desvinculação dos produtos ao excluir o grupo entra com os produtos, na B9.
+ * sessão (RF08). Excluir o grupo o desvincula de todos os produtos da loja, na mesma transação.
  */
 export class GerirGruposOpcoes {
-  constructor(private readonly repositorio: RepositorioGruposOpcoes) {}
+  constructor(
+    private readonly repositorio: RepositorioGruposOpcoes,
+    private readonly produtos: RepositorioProdutos,
+    private readonly unidade: UnidadeTrabalho,
+  ) {}
 
+  /** Grupo recém-criado ainda não está em produto algum. */
   async criar(
     tenantId: TenantId,
     entrada: CriarGrupoOpcoesEntrada,
   ): Promise<GrupoOpcoesNoPainel> {
-    return noPainel(await this.repositorio.inserir(tenantId, entrada));
+    return noPainel(await this.repositorio.inserir(tenantId, entrada), []);
   }
 
   /** A lista `opcoes` substitui a atual; `id` que não é do grupo responde OPCAO_NAO_ENCONTRADA. */
@@ -42,7 +49,8 @@ export class GerirGruposOpcoes {
   ): Promise<GrupoOpcoesNoPainel> {
     const atual = existente(await this.repositorio.buscar(tenantId, grupoId));
     conferirOpcoesEnviadas(atual.opcoes, entrada.opcoes);
-    return noPainel(
+    return this.noPainel(
+      tenantId,
       existente(await this.repositorio.substituir(tenantId, grupoId, entrada)),
     );
   }
@@ -59,12 +67,22 @@ export class GerirGruposOpcoes {
       opcaoId,
       esgotada,
     );
-    if (alterado !== null) return noPainel(alterado);
+    if (alterado !== null) return this.noPainel(tenantId, alterado);
     existente(await this.repositorio.buscar(tenantId, grupoId));
     throw opcaoNaoEncontrada();
   }
 
   async excluir(tenantId: TenantId, grupoId: string): Promise<void> {
-    existente(await this.repositorio.excluir(tenantId, grupoId));
+    await this.unidade.executar(async () => {
+      existente(await this.repositorio.excluir(tenantId, grupoId));
+      await this.produtos.desvincularGrupo(tenantId, grupoId);
+    });
+  }
+
+  private async noPainel(
+    tenantId: TenantId,
+    grupo: GrupoOpcoes,
+  ): Promise<GrupoOpcoesNoPainel> {
+    return noPainel(grupo, await this.produtos.listar(tenantId));
   }
 }

@@ -77,7 +77,18 @@ export function emOrdemDeNome(grupos: readonly GrupoOpcoes[]): GrupoOpcoes[] {
   return [...grupos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-/** A contagem de produtos que usam o grupo entra com os produtos, na fatia B9; até lá, 0. */
-export function noPainel(grupo: GrupoOpcoes): GrupoOpcoesNoPainel {
-  return { ...grupo, quantidadeProdutos: 0 };
+/** O que a contagem precisa de um produto: os grupos que ele usa. */
+export interface UsoDeGrupos {
+  readonly gruposOpcoesIds: readonly string[];
+}
+
+/** Grupo com `quantidadeProdutos`: quantos dos produtos recebidos (os da loja) usam o grupo. */
+export function noPainel(
+  grupo: GrupoOpcoes,
+  produtos: readonly UsoDeGrupos[],
+): GrupoOpcoesNoPainel {
+  const quantidadeProdutos = produtos.filter(({ gruposOpcoesIds }) =>
+    gruposOpcoesIds.includes(grupo.id),
+  ).length;
+  return { ...grupo, quantidadeProdutos };
 }

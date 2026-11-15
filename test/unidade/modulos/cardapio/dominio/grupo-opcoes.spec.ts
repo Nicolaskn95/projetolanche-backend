@@ -103,7 +103,7 @@ describe('emOrdemDeNome (grupos na tela de gestão)', () => {
 });
 
 describe('noPainel (grupo como a tela de gestão o recebe)', () => {
-  it('acrescenta quantidadeProdutos 0, que passa a contar na fatia B9', () => {
+  it('acrescenta quantidadeProdutos: quantos dos produtos recebidos usam o grupo', () => {
     const grupo: GrupoOpcoes = {
       id: 'g',
       nome: 'Adicionais',
@@ -111,7 +111,11 @@ describe('noPainel (grupo como a tela de gestão o recebe)', () => {
       maximo: 2,
       opcoes: [opcao('a')],
     };
+    const usando = (...gruposOpcoesIds: string[]) => ({ gruposOpcoesIds });
 
-    expect(noPainel(grupo)).toEqual({ ...grupo, quantidadeProdutos: 0 });
+    expect(noPainel(grupo, [])).toEqual({ ...grupo, quantidadeProdutos: 0 });
+    expect(
+      noPainel(grupo, [usando('x', 'g'), usando(), usando('g'), usando('x')]),
+    ).toEqual({ ...grupo, quantidadeProdutos: 2 });
   });
 });

@@ -27,3 +27,17 @@ export const categoriaNaoEncontrada = fabricaErro(
   'CATEGORIA_NAO_ENCONTRADA',
   'Categoria não encontrada.',
 );
+
+/** A categoria indicada precisa ser uma das da loja; senão CATEGORIA_NAO_ENCONTRADA. */
+export function conferirCategoria(
+  categoriaId: string,
+  categoriasDaLoja: readonly string[],
+): void {
+  if (!categoriasDaLoja.includes(categoriaId)) throw categoriaNaoEncontrada();
+}
+
+/** Categoria com produtos não é excluída (ARQUITETURA.md, seção 12.1). */
+export const categoriaComProdutos = fabricaErro(
+  'CATEGORIA_COM_PRODUTOS',
+  'A categoria ainda tem produtos. Exclua os produtos ou mude-os de categoria antes.',
+);
