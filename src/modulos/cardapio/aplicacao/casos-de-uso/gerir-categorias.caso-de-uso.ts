@@ -44,7 +44,7 @@ export class GerirCategorias {
 
   /** A recusa da categoria com produtos (CATEGORIA_COM_PRODUTOS) entra com os produtos, na B9. */
   async excluir(tenantId: TenantId, categoriaId: string): Promise<void> {
-    if (!(await this.repositorio.excluir(tenantId, categoriaId))) {
+    if ((await this.repositorio.excluir(tenantId, categoriaId)) === null) {
       throw categoriaNaoEncontrada();
     }
   }

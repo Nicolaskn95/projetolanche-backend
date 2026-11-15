@@ -38,10 +38,10 @@ export class RepositorioCategoriasMemoria implements RepositorioCategorias {
     return Promise.resolve(this.alterar(tenantId, categoriaId, alteracoes));
   }
 
-  excluir(tenantId: TenantId, categoriaId: string): Promise<boolean> {
+  excluir(tenantId: TenantId, categoriaId: string): Promise<Categoria | null> {
     const registro = this.buscar(tenantId, categoriaId);
     this.registros = this.registros.filter((r) => r !== registro);
-    return Promise.resolve(registro !== undefined);
+    return Promise.resolve(registro?.categoria ?? null);
   }
 
   regravarOrdem(

@@ -17,8 +17,8 @@ export interface RepositorioCategorias {
     categoriaId: string,
     alteracoes: AlteracoesCategoria,
   ): Promise<Categoria | null>;
-  /** `false` se a categoria não existe nessa loja. */
-  excluir(tenantId: TenantId, categoriaId: string): Promise<boolean>;
+  /** Devolve a categoria excluída; `null` se ela não existe nessa loja. */
+  excluir(tenantId: TenantId, categoriaId: string): Promise<Categoria | null>;
   /** Grava a ordem de cada categoria indicada, só entre as da loja. */
   regravarOrdem(
     tenantId: TenantId,
