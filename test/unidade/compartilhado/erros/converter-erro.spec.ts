@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { z } from 'zod';
 
 import { respostaErroSchema } from '../../../../src/contratos';
@@ -78,6 +82,19 @@ describe('converterErro', () => {
       corpo: {
         codigo: 'VALIDACAO',
         mensagem: 'Confira os campos informados.',
+        detalhes: [],
+      },
+    });
+  });
+
+  it('converte o arquivo acima do limite, recusado na leitura do multipart, em IMAGEM_MUITO_GRANDE', () => {
+    expect(
+      converterErro(new PayloadTooLargeException('File too large')),
+    ).toEqual({
+      status: 413,
+      corpo: {
+        codigo: 'IMAGEM_MUITO_GRANDE',
+        mensagem: 'A imagem deve ter no máximo 10 MB.',
         detalhes: [],
       },
     });

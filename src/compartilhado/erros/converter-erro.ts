@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { ZodError } from 'zod';
 
 import {
@@ -6,6 +10,7 @@ import {
   type CodigoErro,
   type RespostaErro,
 } from '../../contratos';
+import { imagemMuitoGrande } from '../imagens/erros-imagem';
 import { ErroAplicacao } from './erro-aplicacao';
 
 const MENSAGEM_VALIDACAO = 'Confira os campos informados.';
@@ -31,6 +36,10 @@ function resposta(
  * Erro desconhecido vira ERRO_INTERNO com mensagem genérica; o detalhe técnico fica só no log.
  */
 export function converterErro(erro: unknown): RespostaErroHttp {
+  // O único corpo com limite de tamanho é o arquivo de imagem, cortado na leitura do multipart.
+  if (erro instanceof PayloadTooLargeException) {
+    return converterErro(imagemMuitoGrande());
+  }
   if (erro instanceof ErroAplicacao) {
     return resposta(erro.codigo, erro.message, [...erro.detalhes]);
   }
