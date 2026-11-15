@@ -56,5 +56,10 @@ export interface DefinicaoRota {
   readonly erros: readonly CodigoErro[];
 }
 
-/** Erros comuns a toda rota com acesso `lojista` ou `super_admin`. */
+/**
+ * Erros comuns a toda rota com acesso `lojista` ou `super_admin`.
+ *
+ * `NAO_AUTENTICADO` também cobre o token de acesso ainda válido cuja loja (`tenantId`) não existe
+ * mais: o front-end renova, a renovação responde `SESSAO_INVALIDA` e o lojista vai para o login.
+ */
 export const ERROS_ROTA_AUTENTICADA = ['NAO_AUTENTICADO', 'ACESSO_NEGADO'] as const;

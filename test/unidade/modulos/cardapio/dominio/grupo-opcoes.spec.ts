@@ -54,23 +54,6 @@ describe('conferirOpcoesEnviadas (edição da lista de opções do grupo)', () =
     expect(erro.message).toBe('Opção não encontrada.');
     expect(erro.detalhes).toEqual([]);
   });
-
-  it('responde VALIDACAO apontando o campo quando o mesmo id vem duas vezes', () => {
-    const erro = erroDe(() =>
-      conferirOpcoesEnviadas(atuais, [
-        enviada('a'),
-        enviada(),
-        enviada('b'),
-        enviada('a'),
-      ]),
-    );
-
-    expect(erro.codigo).toBe('VALIDACAO');
-    expect(erro.message).toBe('Confira os campos informados.');
-    expect(erro.detalhes).toEqual([
-      { campo: 'opcoes.3.id', mensagem: 'Há opção repetida no grupo.' },
-    ]);
-  });
 });
 
 describe('emOrdemDeNome (grupos na tela de gestão)', () => {

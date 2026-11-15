@@ -218,7 +218,7 @@ describe('rotas de grupos de opções do cardápio do painel (aplicação inteir
         'VALIDACAO',
       );
       expect(erro.detalhes).toEqual([
-        { campo: 'opcoes.2.id', mensagem: 'Há opção repetida no grupo.' },
+        { campo: 'opcoes', mensagem: 'Há opção repetida no grupo.' },
       ]);
       expect(await grupos(ana)).toEqual([criado]);
     });

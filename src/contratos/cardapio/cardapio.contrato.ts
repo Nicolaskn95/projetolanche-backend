@@ -187,6 +187,7 @@ export type CriarGrupoOpcoesEntrada = z.infer<typeof criarGrupoOpcoesEntradaSche
 /**
  * Edição do grupo: a lista `opcoes` enviada substitui a atual.
  * Opção com `id` é mantida e atualizada; sem `id` é criada; opção existente que não vier na lista é excluída.
+ * O mesmo `id` em duas opções é recusado aqui (VALIDACAO no campo `opcoes`); opções sem `id` não entram na conta.
  */
 export const atualizarGrupoOpcoesEntradaSchema = z
   .object({
@@ -194,7 +195,11 @@ export const atualizarGrupoOpcoesEntradaSchema = z
     opcoes: z
       .array(opcaoSalvaEntradaSchema)
       .min(1, 'O grupo precisa de pelo menos uma opção.')
-      .max(MAXIMO_OPCOES_POR_GRUPO, 'O grupo aceita no máximo 50 opções.'),
+      .max(MAXIMO_OPCOES_POR_GRUPO, 'O grupo aceita no máximo 50 opções.')
+      .refine((opcoes) => {
+        const ids = opcoes.flatMap((opcao) => opcao.id ?? []);
+        return new Set(ids).size === ids.length;
+      }, 'Há opção repetida no grupo.'),
   })
   .refine((grupo) => grupo.maximo >= grupo.minimo, {
     error: 'O máximo de escolhas não pode ser menor que o mínimo.',

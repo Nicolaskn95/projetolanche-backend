@@ -142,21 +142,6 @@ describe('GerirGruposOpcoes (grupos de opções do cardápio, RF08)', () => {
       });
     });
 
-    it('responde VALIDACAO para id de opção repetido, sem gravar nada', async () => {
-      const criado = await gerir.criar(ANA, adicionais);
-      const [bacon] = criado.opcoes;
-
-      await expect(
-        gerir.atualizar(ANA, criado.id, {
-          ...adicionais,
-          opcoes: [bacon, bacon],
-        }),
-      ).rejects.toMatchObject({ codigo: 'VALIDACAO' });
-      expect(await repositorio.buscar(ANA, criado.id)).toMatchObject({
-        opcoes: criado.opcoes,
-      });
-    });
-
     it('responde GRUPO_OPCOES_NAO_ENCONTRADO para grupo inexistente ou de outra loja', async () => {
       const deBeto = await gerir.criar(BETO, adicionais);
 

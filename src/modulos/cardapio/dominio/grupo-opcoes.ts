@@ -1,5 +1,4 @@
 import { fabricaErro } from '../../../compartilhado/erros/erro-aplicacao';
-import { fabricaErroDeCampo } from '../../../compartilhado/erros/erro-de-campo';
 
 /** Opção de um grupo: adicional ou variação (ARQUITETURA-BANCO.md, seção 4.6). */
 export interface Opcao {
@@ -46,29 +45,17 @@ export const opcaoNaoEncontrada = fabricaErro(
   'Opção não encontrada.',
 );
 
-const opcaoRepetida = (indice: number) =>
-  fabricaErroDeCampo(
-    'VALIDACAO',
-    'Confira os campos informados.',
-    `opcoes.${indice}.id`,
-    'Há opção repetida no grupo.',
-  )();
-
 /**
- * Na edição do grupo, cada `id` enviado precisa ser de uma opção atual do grupo
- * (senão OPCAO_NAO_ENCONTRADA) e aparecer uma vez só (senão VALIDACAO, no campo repetido).
+ * Na edição do grupo, cada `id` enviado precisa ser de uma opção atual do grupo (senão
+ * OPCAO_NAO_ENCONTRADA). O `id` repetido o contrato já recusa (ARQUITETURA.md, seção 11.7).
  */
 export function conferirOpcoesEnviadas(
   atuais: readonly Opcao[],
   enviadas: readonly OpcaoSalva[],
 ): void {
   const doGrupo = new Set(atuais.map(({ id }) => id));
-  const vistos = new Set<string>();
-  enviadas.forEach(({ id }, indice) => {
-    if (id === undefined) return;
-    if (!doGrupo.has(id)) throw opcaoNaoEncontrada();
-    if (vistos.has(id)) throw opcaoRepetida(indice);
-    vistos.add(id);
+  enviadas.forEach(({ id }) => {
+    if (id !== undefined && !doGrupo.has(id)) throw opcaoNaoEncontrada();
   });
 }
 
