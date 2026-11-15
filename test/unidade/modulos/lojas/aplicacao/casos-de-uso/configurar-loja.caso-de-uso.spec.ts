@@ -27,6 +27,13 @@ const DADOS: AtualizarDadosLojaEntrada = {
   },
 };
 
+const INEXISTENTE = tenantIdDe('ffffffffffffffffffffffff');
+/** Token válido de loja que não existe mais: o front-end renova e vai para o login (seção 5.2). */
+const NAO_AUTENTICADO = {
+  codigo: 'NAO_AUTENTICADO',
+  message: 'Entre de novo para continuar.',
+};
+
 function horarios(sexta: HorariosSemana['sexta']): HorariosSemana {
   return { ...novaLoja({ nome: 'x', slug: 'x' }).horarios, sexta };
 }
@@ -77,13 +84,10 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
       expect((await configurar.obter(outra.id)).logoUrl).toBeNull();
     });
 
-    it('falha como erro interno, não de negócio, quando a loja da sessão não existe', async () => {
-      const erro: unknown = await configurar
-        .obter(tenantIdDe('ffffffffffffffffffffffff'))
-        .catch((e: unknown) => e);
-
-      expect(erro).toBeInstanceOf(Error);
-      expect(erro).not.toBeInstanceOf(ErroAplicacao);
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(configurar.obter(INEXISTENTE)).rejects.toMatchObject(
+        NAO_AUTENTICADO,
+      );
     });
   });
 
@@ -115,10 +119,10 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
       });
     });
 
-    it('falha como erro interno quando a loja da sessão não existe', async () => {
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
       await expect(
-        configurar.atualizar(tenantIdDe('ffffffffffffffffffffffff'), DADOS),
-      ).rejects.not.toBeInstanceOf(ErroAplicacao);
+        configurar.atualizar(INEXISTENTE, DADOS),
+      ).rejects.toMatchObject(NAO_AUTENTICADO);
     });
   });
 
@@ -160,6 +164,12 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
       });
       expect((await configurar.obter(ana.id)).horarios).toEqual(ana.horarios);
     });
+
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(
+        configurar.atualizarHorarios(INEXISTENTE, { horarios: ana.horarios }),
+      ).rejects.toMatchObject(NAO_AUTENTICADO);
+    });
   });
 
   describe('atualizar com a cor principal', () => {
@@ -174,6 +184,12 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
       });
       expect(loja.nome).toBe('Lanche da Ana');
       expect((await configurar.obter(outra.id)).corPrincipal).toBe('#C2410C');
+    });
+
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(
+        configurar.atualizar(INEXISTENTE, { corPrincipal: '#1D4ED8' }),
+      ).rejects.toMatchObject(NAO_AUTENTICADO);
     });
   });
 });

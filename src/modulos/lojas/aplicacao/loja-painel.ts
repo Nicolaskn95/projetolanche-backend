@@ -1,15 +1,14 @@
 import type { LojaPainel } from '../../../contratos';
+import { naoAutenticado } from '../../../compartilhado/autenticacao/erros-acesso';
 import type { UrlsImagens } from '../../../compartilhado/imagens/gravacao-imagens';
 import type { Loja } from '../dominio/loja';
 
 /**
- * O tenant vem do token validado, então a loja da sessão sempre existe. Se não existir, o estado
- * está inconsistente: erro interno, não erro de negócio (as rotas não preveem LOJA_NAO_ENCONTRADA).
+ * Token ainda válido de loja que não existe mais: NAO_AUTENTICADO, para o front-end renovar e,
+ * com SESSAO_INVALIDA, ir para o login (ARQUITETURA.md, seção 5.2).
  */
 export function daSessao(loja: Loja | null): Loja {
-  if (loja === null) {
-    throw new Error('A loja do tenantId da sessão não existe.');
-  }
+  if (loja === null) throw naoAutenticado();
   return loja;
 }
 

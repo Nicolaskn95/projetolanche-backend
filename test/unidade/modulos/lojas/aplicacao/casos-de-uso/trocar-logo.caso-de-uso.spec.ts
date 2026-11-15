@@ -1,5 +1,4 @@
 import { lojaPainelSchema } from '../../../../../../src/contratos';
-import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-aplicacao';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { ConfigurarLoja } from '../../../../../../src/modulos/lojas/aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
 import { TrocarLogo } from '../../../../../../src/modulos/lojas/aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
@@ -15,6 +14,11 @@ const PNG = {
 };
 const URL_BASE = 'http://imagens.teste/projetolanche';
 const INEXISTENTE = tenantIdDe('ffffffffffffffffffffffff');
+/** Token válido de loja que não existe mais: o front-end renova e vai para o login (seção 5.2). */
+const NAO_AUTENTICADO = {
+  codigo: 'NAO_AUTENTICADO',
+  message: 'Entre de novo para continuar.',
+};
 
 describe('TrocarLogo (RF12, RNF17)', () => {
   let repositorio: RepositorioLojasMemoria;
@@ -78,10 +82,11 @@ describe('TrocarLogo (RF12, RNF17)', () => {
       );
     });
 
-    it('falha como erro interno quando a loja da sessão não existe', async () => {
-      await expect(trocar.enviar(INEXISTENTE, PNG)).rejects.not.toBeInstanceOf(
-        ErroAplicacao,
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais, sem deixar arquivo', async () => {
+      await expect(trocar.enviar(INEXISTENTE, PNG)).rejects.toMatchObject(
+        NAO_AUTENTICADO,
       );
+      expect(chaves()).toEqual([]);
     });
   });
 
@@ -104,9 +109,9 @@ describe('TrocarLogo (RF12, RNF17)', () => {
       expect(chaves()).toEqual([`${outra.id}/logo/id1.webp`]);
     });
 
-    it('falha como erro interno quando a loja da sessão não existe', async () => {
-      await expect(trocar.remover(INEXISTENTE)).rejects.not.toBeInstanceOf(
-        ErroAplicacao,
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(trocar.remover(INEXISTENTE)).rejects.toMatchObject(
+        NAO_AUTENTICADO,
       );
     });
   });

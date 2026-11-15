@@ -150,6 +150,21 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
 
       erroDa(await obter(token), 403, 'ACESSO_NEGADO');
     });
+
+    it('responde 401 NAO_AUTENTICADO, não 500, com token válido de loja que não existe mais', async () => {
+      await app
+        .get<Model<unknown>>(getModelToken(MODELO_LOJAS), { strict: false })
+        .deleteOne({ _id: ana.lojaId });
+
+      const erro = erroDa(await obter(ana.token), 401, 'NAO_AUTENTICADO');
+      expect(erro.mensagem).toBe('Entre de novo para continuar.');
+      erroDa(
+        await atualizar('dados', ana.token, DADOS),
+        401,
+        'NAO_AUTENTICADO',
+      );
+      lojaDa(await obter(beto.token));
+    });
   });
 
   describe('PUT /api/painel/loja/dados', () => {
