@@ -25,7 +25,20 @@ export const limiteExcedido = fabricaErro(
   'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
 );
 
-/** Recusa a requisição que passou do máximo da janela. */
-export function conferirContagem(contagem: number): void {
-  if (contagem > LIMITE_REQUISICOES.maximo) throw limiteExcedido();
+/** O contador não respondeu (Redis fora do ar ou lento). */
+export const CONTAGEM_INDISPONIVEL = null;
+
+/**
+ * Recusa a requisição que passou do máximo da janela. Sem contagem, deixa passar (falha aberta,
+ * ARQUITETURA.md seção 5.2): o argon2id já encarece cada tentativa, e recusar tudo derrubaria o
+ * login de todas as lojas enquanto o Redis estiver fora.
+ */
+export function conferirContagem(
+  contagem: number | typeof CONTAGEM_INDISPONIVEL,
+): void {
+  if (
+    contagem !== CONTAGEM_INDISPONIVEL &&
+    contagem > LIMITE_REQUISICOES.maximo
+  )
+    throw limiteExcedido();
 }

@@ -1,10 +1,8 @@
 import { Module } from '@nestjs/common';
 
+import { TEMPO_LIMITE_CURTO_MS } from '../../compartilhado/tempo/com-tempo-limite';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
-import {
-  ConsultarSaude,
-  TEMPO_LIMITE_VERIFICACAO_MS,
-} from './aplicacao/casos-de-uso/consultar-saude.caso-de-uso';
+import { ConsultarSaude } from './aplicacao/casos-de-uso/consultar-saude.caso-de-uso';
 import {
   VERIFICADOR_MONGODB,
   VERIFICADOR_REDIS,
@@ -27,11 +25,7 @@ import { VerificadorRedis } from './infraestrutura/saida/verificador-componente.
         redis: VerificadorComponente,
         relogio: Relogio,
       ) =>
-        new ConsultarSaude(
-          { mongodb, redis },
-          relogio,
-          TEMPO_LIMITE_VERIFICACAO_MS,
-        ),
+        new ConsultarSaude({ mongodb, redis }, relogio, TEMPO_LIMITE_CURTO_MS),
     },
   ],
 })

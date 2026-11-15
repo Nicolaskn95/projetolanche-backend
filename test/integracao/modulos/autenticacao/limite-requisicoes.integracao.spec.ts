@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
@@ -10,6 +11,7 @@ import {
   rotaSolicitarRecuperacaoSenha,
   type DefinicaoRota,
 } from '../../../../src/contratos';
+import { CONEXAO_REDIS } from '../../../../src/compartilhado/filas/conexao-redis';
 import { subirAplicacao } from '../../../apoio/aplicacao-teste';
 
 const ROTAS_LIMITADAS: [string, DefinicaoRota][] = [
@@ -64,6 +66,29 @@ describe('limite de requisições nas rotas públicas de autenticação (aplica�
 
     for (const [, rota] of ROTAS_LIMITADAS.slice(1)) {
       expect((await chamar(rota)).status).toBe(400);
+    }
+  });
+});
+
+describe('limite de requisições com o Redis fora do ar (aplicação inteira)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    app = await subirAplicacao();
+    // Conexão encerrada: todo comando do contador falha na hora, como com o Redis fora do ar.
+    app.get<Redis>(CONEXAO_REDIS).disconnect();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('deixa a requisição seguir (falha aberta), em vez de responder 500', async () => {
+    for (let vez = 0; vez < 11; vez += 1) {
+      const resposta = await request(app.getHttpServer())
+        .post(rotaEntrar.caminho)
+        .send({});
+      expect(resposta.status).toBe(400);
     }
   });
 });

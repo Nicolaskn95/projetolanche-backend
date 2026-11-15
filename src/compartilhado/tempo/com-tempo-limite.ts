@@ -1,3 +1,6 @@
+/** Espera curta por uma dependência (saúde, contador do limite), para nada ficar pendurado. */
+export const TEMPO_LIMITE_CURTO_MS = 1000;
+
 /**
  * Espera a promessa por no máximo `milissegundos`; depois disso rejeita.
  * O temporizador é sempre cancelado, para não segurar o processo aberto.

@@ -1,6 +1,8 @@
 import { rotaEntrar, rotaSair } from '../../../../src/contratos';
 import {
   chaveContador,
+  CONTAGEM_INDISPONIVEL,
+  conferirContagem,
   rotaTemLimite,
 } from '../../../../src/compartilhado/limite-requisicoes/limite-requisicoes';
 
@@ -20,5 +22,18 @@ describe('chaves e rotas do limite de requisições', () => {
   it('só limita a rota cujo contrato prevê LIMITE_REQUISICOES', () => {
     expect(rotaTemLimite(rotaEntrar)).toBe(true);
     expect(rotaTemLimite(rotaSair)).toBe(false);
+  });
+});
+
+describe('conferirContagem (passa ou não passa)', () => {
+  it('deixa passar até o máximo da janela e recusa a seguinte com LIMITE_REQUISICOES', () => {
+    expect(() => conferirContagem(10)).not.toThrow();
+    expect(() => conferirContagem(11)).toThrow(
+      'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
+    );
+  });
+
+  it('deixa passar quando a contagem está indisponível (falha aberta, seção 5.2)', () => {
+    expect(() => conferirContagem(CONTAGEM_INDISPONIVEL)).not.toThrow();
   });
 });

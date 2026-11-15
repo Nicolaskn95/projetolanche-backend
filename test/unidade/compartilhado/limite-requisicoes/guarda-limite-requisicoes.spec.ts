@@ -9,7 +9,11 @@ import {
   rotaEntrar,
 } from '../../../../src/contratos';
 import { configurarAplicacao } from '../../../../src/compartilhado/configurar-aplicacao';
-import { CONTADOR_REQUISICOES } from '../../../../src/compartilhado/limite-requisicoes/contador-requisicoes.porta';
+import {
+  CONTADOR_REQUISICOES,
+  TEMPO_LIMITE_CONTADOR_MS,
+  type ContadorRequisicoes,
+} from '../../../../src/compartilhado/limite-requisicoes/contador-requisicoes.porta';
 import { Rota } from '../../../../src/compartilhado/rotas/rota.decorator';
 import { CONFIGURACAO_TESTE } from '../../../apoio/configuracao-teste';
 import { ContadorRequisicoesMemoria } from '../../../apoio/contador-requisicoes.memoria';
@@ -39,23 +43,27 @@ class ControladorLimiteTeste {
 describe('limite de requisições por IP (HTTP, com contador em memória)', () => {
   let app: INestApplication<App>;
   let relogio: RelogioFixo;
+  let registro: RegistroFalso;
 
-  beforeEach(async () => {
-    relogio = new RelogioFixo();
+  async function subir(contador: ContadorRequisicoes): Promise<void> {
+    registro = new RegistroFalso();
     const modulo = await Test.createTestingModule({
       controllers: [ControladorLimiteTeste],
       providers: [
-        {
-          provide: CONTADOR_REQUISICOES,
-          useValue: new ContadorRequisicoesMemoria(relogio),
-        },
+        { provide: CONTADOR_REQUISICOES, useValue: contador },
+        { provide: TEMPO_LIMITE_CONTADOR_MS, useValue: 20 },
       ],
     }).compile();
     app = modulo.createNestApplication<INestApplication<App>>({
-      logger: new RegistroFalso(),
+      logger: registro,
     });
     configurarAplicacao(app, CONFIGURACAO_TESTE);
     await app.init();
+  }
+
+  beforeEach(async () => {
+    relogio = new RelogioFixo();
+    await subir(new ContadorRequisicoesMemoria(relogio));
   });
 
   afterEach(async () => {
@@ -117,5 +125,32 @@ describe('limite de requisições por IP (HTTP, com contador em memória)', () =
 
   it('não limita a rota cujo contrato não prevê LIMITE_REQUISICOES', async () => {
     expect(await chamarVezes(semLimite, 11)).toEqual(Array(11).fill(200));
+  });
+
+  describe('com o contador fora do ar (falha aberta, seção 5.2)', () => {
+    // A chave leva o IP: se a mensagem do erro fosse para o log, o IP iria junto.
+    const contadorQueFalha: ContadorRequisicoes = {
+      contar: (chave) => Promise.reject(new Error(`Redis caiu em ${chave}`)),
+    };
+    const contadorQueNaoResponde: ContadorRequisicoes = {
+      contar: () => new Promise<number>(() => {}),
+    };
+
+    for (const [caso, contador] of [
+      ['com erro', contadorQueFalha],
+      ['sem resposta dentro do tempo limite', contadorQueNaoResponde],
+    ] as const) {
+      it(`deixa passar ${caso} e registra um erro sem o IP`, async () => {
+        await app.close();
+        await subir(contador);
+
+        expect(await chamarVezes(entrar, 11)).toEqual(Array(11).fill(200));
+        expect(registro.erros).toHaveLength(11);
+        for (const erro of registro.erros) {
+          expect(erro).toContain('limite de requisições');
+          expect(erro).not.toContain('127.0.0.1');
+        }
+      });
+    }
   });
 });

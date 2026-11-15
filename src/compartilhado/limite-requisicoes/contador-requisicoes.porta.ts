@@ -8,3 +8,6 @@ export interface ContadorRequisicoes {
 }
 
 export const CONTADOR_REQUISICOES = Symbol('CONTADOR_REQUISICOES');
+
+/** Quanto a guarda espera pelo contador antes de deixar a requisição seguir sem limite. */
+export const TEMPO_LIMITE_CONTADOR_MS = Symbol('TEMPO_LIMITE_CONTADOR_MS');

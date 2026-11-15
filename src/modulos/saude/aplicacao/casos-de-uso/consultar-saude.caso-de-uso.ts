@@ -9,9 +9,6 @@ export interface VerificadoresSaude {
   readonly redis: VerificadorComponente;
 }
 
-/** Tempo máximo de cada verificação, para a rota de saúde nunca ficar pendurada. */
-export const TEMPO_LIMITE_VERIFICACAO_MS = 1000;
-
 /** Consulta a situação da aplicação e das dependências, verificadas em paralelo. */
 export class ConsultarSaude {
   constructor(

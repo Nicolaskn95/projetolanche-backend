@@ -7,7 +7,10 @@ import {
   type Configuracao,
 } from '../../src/compartilhado/configuracao/configuracao';
 import { configurarAplicacao } from '../../src/compartilhado/configurar-aplicacao';
-import { CONTADOR_REQUISICOES } from '../../src/compartilhado/limite-requisicoes/contador-requisicoes.porta';
+import {
+  CONTADOR_REQUISICOES,
+  TEMPO_LIMITE_CONTADOR_MS,
+} from '../../src/compartilhado/limite-requisicoes/contador-requisicoes.porta';
 import { CadastrarLojista } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { Entrar } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/entrar.caso-de-uso';
 import { RedefinirSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/redefinir-senha.caso-de-uso';
@@ -41,6 +44,7 @@ export async function subirControladorAutenticacao(
         provide: CONTADOR_REQUISICOES,
         useValue: new ContadorRequisicoesMemoria(),
       },
+      { provide: TEMPO_LIMITE_CONTADOR_MS, useValue: 1000 },
     ],
   }).compile();
   const app = modulo.createNestApplication<INestApplication<App>>({ logger });
