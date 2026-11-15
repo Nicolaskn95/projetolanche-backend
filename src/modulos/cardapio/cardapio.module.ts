@@ -8,6 +8,8 @@ import {
   REPOSITORIO_CATEGORIAS,
   type RepositorioCategorias,
 } from './aplicacao/portas/repositorio-categorias.porta';
+import { CardapioControlador } from './infraestrutura/entrada/cardapio.controlador';
+import { CategoriasControlador } from './infraestrutura/entrada/categorias.controlador';
 import {
   categoriasEsquema,
   MODELO_CATEGORIAS,
@@ -21,6 +23,7 @@ import { RepositorioCategoriasMongodb } from './infraestrutura/saida/repositorio
       { name: MODELO_CATEGORIAS, schema: categoriasEsquema },
     ]),
   ],
+  controllers: [CardapioControlador, CategoriasControlador],
   providers: [
     provedorRepositorio(
       REPOSITORIO_CATEGORIAS,
