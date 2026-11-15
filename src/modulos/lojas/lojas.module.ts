@@ -6,12 +6,16 @@ import { GravacaoImagens } from '../../compartilhado/imagens/gravacao-imagens';
 import { ImagensModule } from '../../compartilhado/imagens/imagens.module';
 import { ConfigurarLoja } from './aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
 import { TrocarLogo } from './aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
+import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
+import { RESOLUCAO_TENANT } from '../../compartilhado/tenant/resolucao-tenant.porta';
+import { LOJAS_PUBLICAS } from './aplicacao/portas/lojas-publicas.porta';
 import { LOJAS } from './aplicacao/portas/lojas.porta';
 import {
   REPOSITORIO_LOJAS,
   type RepositorioLojas,
 } from './aplicacao/portas/repositorio-lojas.porta';
 import { ServicoLojas } from './aplicacao/servico-lojas';
+import { ServicoLojasPublicas } from './aplicacao/servico-lojas-publicas';
 import { LojaControlador } from './infraestrutura/entrada/loja.controlador';
 import {
   lojasEsquema,
@@ -21,7 +25,8 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
 
 /**
  * Loja: a porta LOJAS para os outros módulos (o cadastro cria a loja por ela) e as rotas do painel
- * de dados, horários e cor (fatia B5) e do logo (fatia B6).
+ * de dados, horários e cor (fatia B5) e do logo (fatia B6). Para o cardápio público (fatia B11),
+ * a resolução do tenant pelo slug (RESOLUCAO_TENANT) e os dados públicos da loja (LOJAS_PUBLICAS).
  */
 @Module({
   imports: [
@@ -41,6 +46,17 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       useFactory: (repositorio: RepositorioLojas) =>
         new ServicoLojas(repositorio),
     },
+    {
+      provide: ServicoLojasPublicas,
+      inject: [REPOSITORIO_LOJAS, GravacaoImagens, RELOGIO],
+      useFactory: (
+        repositorio: RepositorioLojas,
+        imagens: GravacaoImagens,
+        relogio: Relogio,
+      ) => new ServicoLojasPublicas(repositorio, imagens, relogio),
+    },
+    { provide: RESOLUCAO_TENANT, useExisting: ServicoLojasPublicas },
+    { provide: LOJAS_PUBLICAS, useExisting: ServicoLojasPublicas },
     ...[ConfigurarLoja, TrocarLogo].map((CasoDeUso) => ({
       provide: CasoDeUso,
       inject: [REPOSITORIO_LOJAS, GravacaoImagens],
@@ -48,6 +64,6 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
         new CasoDeUso(repositorio, imagens),
     })),
   ],
-  exports: [LOJAS],
+  exports: [LOJAS, RESOLUCAO_TENANT, LOJAS_PUBLICAS],
 })
 export class LojasModule {}

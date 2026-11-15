@@ -6,6 +6,17 @@ import {
   UNIDADE_TRABALHO,
   type UnidadeTrabalho,
 } from '../../compartilhado/banco/unidade-trabalho.porta';
+import {
+  RESOLUCAO_TENANT,
+  type ResolucaoTenant,
+} from '../../compartilhado/tenant/resolucao-tenant.porta';
+import {
+  LOJAS_PUBLICAS,
+  type LojasPublicas,
+} from '../lojas/aplicacao/portas/lojas-publicas.porta';
+import { LojasModule } from '../lojas/lojas.module';
+import { ObterCardapioPublico } from './aplicacao/casos-de-uso/obter-cardapio-publico.caso-de-uso';
+import { CardapioPublicoControlador } from './infraestrutura/entrada/cardapio-publico.controlador';
 import { GerirCategorias } from './aplicacao/casos-de-uso/gerir-categorias.caso-de-uso';
 import { GerirGruposOpcoes } from './aplicacao/casos-de-uso/gerir-grupos-opcoes.caso-de-uso';
 import { GravacaoImagens } from '../../compartilhado/imagens/gravacao-imagens';
@@ -47,7 +58,7 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
 
 /**
  * Cardápio do painel (RF08): categorias (B7), grupos de opções (B8), produtos (B9) e foto do
- * produto (B10).
+ * produto (B10). Cardápio público do cliente final pelo slug (B11, RF01 e RF02).
  */
 @Module({
   imports: [
@@ -57,9 +68,11 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
       { name: MODELO_PRODUTOS, schema: produtosEsquema },
     ]),
     ImagensModule,
+    LojasModule,
   ],
   controllers: [
     CardapioControlador,
+    CardapioPublicoControlador,
     CategoriasControlador,
     GruposOpcoesControlador,
     ProdutosControlador,
@@ -136,6 +149,33 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
         produtos: RepositorioProdutos,
         imagens: GravacaoImagens,
       ) => new ObterCardapioPainel(categorias, grupos, produtos, imagens),
+    },
+    {
+      provide: ObterCardapioPublico,
+      inject: [
+        RESOLUCAO_TENANT,
+        LOJAS_PUBLICAS,
+        REPOSITORIO_CATEGORIAS,
+        REPOSITORIO_GRUPOS_OPCOES,
+        REPOSITORIO_PRODUTOS,
+        GravacaoImagens,
+      ],
+      useFactory: (
+        resolucao: ResolucaoTenant,
+        lojas: LojasPublicas,
+        categorias: RepositorioCategorias,
+        grupos: RepositorioGruposOpcoes,
+        produtos: RepositorioProdutos,
+        imagens: GravacaoImagens,
+      ) =>
+        new ObterCardapioPublico(
+          resolucao,
+          lojas,
+          categorias,
+          grupos,
+          produtos,
+          imagens,
+        ),
     },
   ],
 })
