@@ -1,3 +1,4 @@
+import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import type { RepositorioTokensRedefinicao } from '../../aplicacao/portas/repositorio-tokens-redefinicao.porta';
 import type {
   TokenRedefinicao,
@@ -24,10 +25,11 @@ export class RepositorioTokensRedefinicaoMongodb
 
   /** Atualização condicional: só um dos pedidos concorrentes encontra `usadoEm` ainda nulo. */
   async registrarUso(token: TokenRedefinicaoUsado): Promise<boolean> {
-    const resultado = await this.modelo.updateOne(
-      { tokenHash: token.tokenHash, usadoEm: null },
-      { $set: { usadoEm: token.usadoEm } },
+    return atualizouUmDocumento(
+      await this.modelo.updateOne(
+        { tokenHash: token.tokenHash, usadoEm: null },
+        { $set: { usadoEm: token.usadoEm } },
+      ),
     );
-    return resultado.modifiedCount === 1;
   }
 }
