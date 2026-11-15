@@ -11,6 +11,14 @@ export interface RepositorioLojas {
     tenantId: TenantId,
     alteracoes: AlteracoesLoja,
   ): Promise<Loja | null>;
+  /**
+   * Grava a chave do logo (ou `null`) em uma única operação e devolve a loja como estava antes,
+   * para quem chama remover o arquivo anterior; `null` se a loja não existe.
+   */
+  substituirLogo(
+    tenantId: TenantId,
+    logoChave: string | null,
+  ): Promise<Loja | null>;
 }
 
 export const REPOSITORIO_LOJAS = Symbol('REPOSITORIO_LOJAS');

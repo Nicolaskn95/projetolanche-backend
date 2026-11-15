@@ -1,20 +1,25 @@
-import { Controller } from '@nestjs/common';
+import { Controller, UploadedFile } from '@nestjs/common';
 
 import {
   rotaAtualizarCorPrincipal,
   rotaAtualizarDadosLoja,
   rotaAtualizarHorariosLoja,
+  rotaEnviarLogo,
   rotaObterLoja,
+  rotaRemoverLogo,
   type AtualizarCorPrincipalEntrada,
   type AtualizarDadosLojaEntrada,
   type AtualizarHorariosLojaEntrada,
   type LojaPainel,
 } from '../../../../contratos';
+import type { ArquivoEnviado } from '../../../../compartilhado/imagens/gravacao-imagens';
+import { ReceberImagem } from '../../../../compartilhado/imagens/receber-imagem.decorator';
 import { Rota } from '../../../../compartilhado/rotas/rota.decorator';
 import { TenantAtual } from '../../../../compartilhado/tenant/tenant-atual.decorator';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
 import { ConfigurarLoja } from '../../aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
+import { TrocarLogo } from '../../aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
 
 /**
  * Rotas de `/api/painel/loja` (RF23, RF12). A loja é sempre a do token de acesso: nenhuma rota
@@ -22,7 +27,10 @@ import { ConfigurarLoja } from '../../aplicacao/casos-de-uso/configurar-loja.cas
  */
 @Controller()
 export class LojaControlador {
-  constructor(private readonly configurarLoja: ConfigurarLoja) {}
+  constructor(
+    private readonly configurarLoja: ConfigurarLoja,
+    private readonly trocarLogo: TrocarLogo,
+  ) {}
 
   @Rota(rotaObterLoja)
   obter(@TenantAtual() tenantId: TenantId): Promise<LojaPainel> {
@@ -54,5 +62,19 @@ export class LojaControlador {
     entrada: AtualizarCorPrincipalEntrada,
   ): Promise<LojaPainel> {
     return this.configurarLoja.atualizar(tenantId, entrada);
+  }
+
+  @Rota(rotaEnviarLogo)
+  @ReceberImagem(rotaEnviarLogo)
+  enviarLogo(
+    @TenantAtual() tenantId: TenantId,
+    @UploadedFile() arquivo: ArquivoEnviado | undefined,
+  ): Promise<LojaPainel> {
+    return this.trocarLogo.enviar(tenantId, arquivo);
+  }
+
+  @Rota(rotaRemoverLogo)
+  removerLogo(@TenantAtual() tenantId: TenantId): Promise<void> {
+    return this.trocarLogo.remover(tenantId);
   }
 }

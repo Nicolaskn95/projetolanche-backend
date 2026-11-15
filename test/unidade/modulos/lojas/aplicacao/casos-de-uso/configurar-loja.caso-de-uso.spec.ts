@@ -10,6 +10,7 @@ import {
   novaLoja,
   type Loja,
 } from '../../../../../../src/modulos/lojas/dominio/loja';
+import { gravacaoImagensEmMemoria } from '../../../../../apoio/gravacao-imagens.memoria';
 import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
 
 const DADOS: AtualizarDadosLojaEntrada = {
@@ -38,7 +39,10 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
 
   beforeEach(async () => {
     repositorio = new RepositorioLojasMemoria();
-    configurar = new ConfigurarLoja(repositorio);
+    configurar = new ConfigurarLoja(
+      repositorio,
+      gravacaoImagensEmMemoria().gravacao,
+    );
     ana = await repositorio.inserir(
       novaLoja({ nome: 'Lanche da Ana', slug: 'lanche-da-ana' }),
     );
@@ -62,6 +66,15 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
         endereco: null,
         horarios: ana.horarios,
       });
+    });
+
+    it('devolve a URL pública do logo, montada a partir da chave gravada', async () => {
+      await repositorio.substituirLogo(ana.id, `${ana.id}/logo/abc.webp`);
+
+      expect((await configurar.obter(ana.id)).logoUrl).toBe(
+        `http://imagens.teste/projetolanche/${ana.id}/logo/abc.webp`,
+      );
+      expect((await configurar.obter(outra.id)).logoUrl).toBeNull();
     });
 
     it('falha como erro interno, não de negócio, quando a loja da sessão não existe', async () => {

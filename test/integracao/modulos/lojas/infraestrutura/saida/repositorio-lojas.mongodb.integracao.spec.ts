@@ -169,4 +169,42 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
     expect(await modelo.countDocuments()).toBe(2);
     expect(await modelo.countDocuments({ nome: 'Ninguém' })).toBe(0);
   });
+
+  it('substitui a chave do logo e devolve a loja como estava antes', async () => {
+    const criada = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche do Zé', slug: 'lanche-do-ze' }),
+    );
+    const chave = `${criada.id}/logo/a.webp`;
+
+    expect(await repositorio.substituirLogo(criada.id, chave)).toEqual(criada);
+    expect(
+      await repositorio.substituirLogo(criada.id, `${criada.id}/logo/b.webp`),
+    ).toEqual({ ...criada, logoChave: chave });
+    expect(await repositorio.substituirLogo(criada.id, null)).toMatchObject({
+      logoChave: `${criada.id}/logo/b.webp`,
+    });
+    expect(await repositorio.buscarPorId(criada.id)).toEqual(criada);
+    expect((await modelo.findById(criada.id).lean())?.logoChave).toBeNull();
+  });
+
+  it('isolamento (RNF14): substituir o logo com o tenantId de outra loja não altera nada e devolve null', async () => {
+    const primeira = await repositorio.inserir(
+      novaLoja({ nome: 'Primeira', slug: 'primeira' }),
+    );
+    const segunda = await repositorio.inserir(
+      novaLoja({ nome: 'Segunda', slug: 'segunda' }),
+    );
+
+    await repositorio.substituirLogo(segunda.id, `${segunda.id}/logo/a.webp`);
+    expect(await repositorio.buscarPorId(primeira.id)).toEqual(primeira);
+
+    expect(
+      await repositorio.substituirLogo(
+        tenantIdDe('ffffffffffffffffffffffff'),
+        'x/logo/a.webp',
+      ),
+    ).toBeNull();
+    expect(await modelo.countDocuments()).toBe(2);
+    expect(await modelo.countDocuments({ logoChave: 'x/logo/a.webp' })).toBe(0);
+  });
 });

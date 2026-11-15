@@ -11,14 +11,16 @@ import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 export type SituacaoLoja = 'teste' | 'ativa' | 'inadimplente' | 'bloqueada';
 
 /**
- * Loja (tenant), com os campos usados até a fatia B5. Os campos das fatias e etapas seguintes
- * (logo, pausa, WhatsApp, Mercado Pago) ganham o padrão no esquema do banco.
+ * Loja (tenant), com os campos usados até a fatia B6. Os campos das etapas seguintes
+ * (pausa, WhatsApp, Mercado Pago) ganham o padrão no esquema do banco.
  */
 export interface Loja {
   readonly id: TenantId;
   readonly nome: string;
   readonly slug: Slug;
   readonly corPrincipal: string;
+  /** Chave do logo no armazenamento (RF12); `null` até o lojista enviar. A URL é montada na saída. */
+  readonly logoChave: string | null;
   readonly situacao: SituacaoLoja;
   readonly horarios: HorariosSemana;
   /** `null` até o lojista preencher os dados da loja. */
@@ -40,8 +42,8 @@ export interface DadosLojaNova {
 }
 
 /**
- * Loja recém-cadastrada: em teste, horários vazios (portanto fechada), cor padrão, sem telefone
- * nem endereço (ARQUITETURA.md, 12.1).
+ * Loja recém-cadastrada: em teste, horários vazios (portanto fechada), cor padrão, sem logo,
+ * telefone nem endereço (ARQUITETURA.md, 12.1).
  */
 export function novaLoja(dados: DadosLojaNova): LojaNova {
   const horarios: HorariosSemana = {
@@ -57,9 +59,15 @@ export function novaLoja(dados: DadosLojaNova): LojaNova {
     nome: dados.nome,
     slug: dados.slug,
     corPrincipal: COR_PRINCIPAL_PADRAO,
+    logoChave: null,
     situacao: 'teste',
     horarios,
     telefone: null,
     endereco: null,
   };
+}
+
+/** Pasta dos arquivos de logo da loja: `<tenantId>/logo` (ARQUITETURA.md, seção 10). */
+export function pastaLogo(tenantId: TenantId): string {
+  return `${tenantId}/logo`;
 }

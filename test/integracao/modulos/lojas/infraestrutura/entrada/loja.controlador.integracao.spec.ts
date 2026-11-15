@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
@@ -106,6 +107,15 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
     }
     ana = await cadastrar('ana');
     beto = await cadastrar('beto');
+  });
+
+  afterEach(async () => {
+    // Não deixa arquivo de teste no MinIO.
+    for (const { token } of [ana, beto]) {
+      await request(app.getHttpServer())
+        .delete('/api/painel/loja/logo')
+        .set('Authorization', `Bearer ${token}`);
+    }
   });
 
   afterAll(async () => {
@@ -304,6 +314,198 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
       expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
         'corPrincipal',
       ]);
+    });
+  });
+
+  describe('logo (RF12, RNF17)', () => {
+    const { armazenamento } = lerConfiguracao(process.env);
+
+    function imagem(
+      largura: number,
+      formato: 'png' | 'jpeg' | 'webp' | 'gif' = 'png',
+    ): Promise<Buffer> {
+      return sharp({
+        create: {
+          width: largura,
+          height: Math.round(largura / 2),
+          channels: 3,
+          background: '#1D4ED8',
+        },
+      })
+        .toFormat(formato)
+        .toBuffer();
+    }
+
+    const enviar = (token: string) =>
+      request(app.getHttpServer())
+        .put('/api/painel/loja/logo')
+        .set('Authorization', `Bearer ${token}`);
+    const remover = (token?: string) => {
+      const requisicao = request(app.getHttpServer()).delete(
+        '/api/painel/loja/logo',
+      );
+      return token === undefined
+        ? requisicao
+        : requisicao.set('Authorization', `Bearer ${token}`);
+    };
+
+    async function baixar(url: string) {
+      const resposta = await fetch(url);
+      return {
+        status: resposta.status,
+        tipo: resposta.headers.get('content-type'),
+        conteudo: Buffer.from(await resposta.arrayBuffer()),
+      };
+    }
+
+    function logoUrlDe(resposta: request.Response): string {
+      const { logoUrl } = lojaDa(resposta);
+      expect(logoUrl).not.toBeNull();
+      return logoUrl as string;
+    }
+
+    it('PUT grava o WebP de até 800 px em <tenantId>/logo/<aleatório>.webp; a logoUrl responde 200 no MinIO e sai em GET', async () => {
+      const resposta = await enviar(ana.token).attach(
+        'arquivo',
+        await imagem(1600),
+        { filename: 'logo.png', contentType: 'image/png' },
+      );
+
+      const logoUrl = logoUrlDe(resposta);
+      expect(logoUrl).toMatch(
+        new RegExp(
+          `^${armazenamento.urlPublica}/${ana.lojaId}/logo/[0-9a-f-]{36}\\.webp$`,
+        ),
+      );
+      expect(lojaDa(resposta)).toEqual({
+        ...lojaDa(await obter(ana.token)),
+        logoUrl,
+      });
+      const arquivo = await baixar(logoUrl);
+      expect(arquivo.status).toBe(200);
+      expect(arquivo.tipo).toBe('image/webp');
+      expect(await sharp(arquivo.conteudo).metadata()).toMatchObject({
+        format: 'webp',
+        width: 800,
+        height: 400,
+      });
+      expect(lojaDa(await obter(beto.token)).logoUrl).toBeNull();
+    });
+
+    it.each(['jpeg', 'webp'] as const)(
+      'aceita %s e não amplia imagem menor que 800 px',
+      async (formato) => {
+        const logoUrl = logoUrlDe(
+          await enviar(ana.token).attach(
+            'arquivo',
+            await imagem(300, formato),
+            {
+              filename: `logo.${formato}`,
+              contentType: `image/${formato}`,
+            },
+          ),
+        );
+
+        expect(
+          await sharp((await baixar(logoUrl)).conteudo).metadata(),
+        ).toMatchObject({ format: 'webp', width: 300 });
+      },
+    );
+
+    it('trocar o logo gera chave nova e remove o arquivo anterior', async () => {
+      const primeira = logoUrlDe(
+        await enviar(ana.token).attach('arquivo', await imagem(400), 'a.png'),
+      );
+      const doBeto = logoUrlDe(
+        await enviar(beto.token).attach('arquivo', await imagem(400), 'b.png'),
+      );
+
+      const segunda = logoUrlDe(
+        await enviar(ana.token).attach('arquivo', await imagem(500), 'c.png'),
+      );
+
+      expect(segunda).not.toBe(primeira);
+      expect((await baixar(primeira)).status).toBe(404);
+      expect((await baixar(segunda)).status).toBe(200);
+      expect((await baixar(doBeto)).status).toBe(200);
+    });
+
+    it('DELETE responde 204, apaga o arquivo e a loja passa a ter logoUrl null; de novo, 204', async () => {
+      const logoUrl = logoUrlDe(
+        await enviar(ana.token).attach('arquivo', await imagem(400), 'a.png'),
+      );
+
+      const resposta = await remover(ana.token);
+
+      expect(resposta.status).toBe(204);
+      expect(resposta.text).toBe('');
+      expect((await baixar(logoUrl)).status).toBe(404);
+      expect(lojaDa(await obter(ana.token)).logoUrl).toBeNull();
+      expect((await remover(ana.token)).status).toBe(204);
+    });
+
+    it('sem arquivo: 400 VALIDACAO com o campo arquivo', async () => {
+      const erro = erroDa(
+        await enviar(ana.token).field('nome', 'logo'),
+        400,
+        'VALIDACAO',
+      );
+
+      expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
+        'arquivo',
+      ]);
+    });
+
+    it('acima de 10 MB: 413 IMAGEM_MUITO_GRANDE, sem mudar o logo', async () => {
+      const grande = Buffer.concat([
+        await imagem(400),
+        Buffer.alloc(10_485_760),
+      ]);
+
+      const erro = erroDa(
+        await enviar(ana.token).attach('arquivo', grande, 'grande.png'),
+        413,
+        'IMAGEM_MUITO_GRANDE',
+      );
+
+      expect(erro.mensagem).toBe('A imagem deve ter no máximo 10 MB.');
+      expect(lojaDa(await obter(ana.token)).logoUrl).toBeNull();
+    });
+
+    it('tipo conferido pelo conteúdo: GIF com nome e cabeçalho de PNG é 415 FORMATO_IMAGEM_INVALIDO', async () => {
+      erroDa(
+        await enviar(ana.token).attach('arquivo', await imagem(100, 'gif'), {
+          filename: 'logo.png',
+          contentType: 'image/png',
+        }),
+        415,
+        'FORMATO_IMAGEM_INVALIDO',
+      );
+      expect(lojaDa(await obter(ana.token)).logoUrl).toBeNull();
+    });
+
+    it('PNG corrompido depois da assinatura é 415 FORMATO_IMAGEM_INVALIDO', async () => {
+      const corrompido = Buffer.concat([
+        (await imagem(100)).subarray(0, 8),
+        Buffer.from('nada de imagem aqui'),
+      ]);
+
+      erroDa(
+        await enviar(ana.token).attach('arquivo', corrompido, 'logo.png'),
+        415,
+        'FORMATO_IMAGEM_INVALIDO',
+      );
+    });
+
+    it('responde 401 NAO_AUTENTICADO sem token de acesso, nas duas rotas', async () => {
+      erroDa(
+        await request(app.getHttpServer())
+          .put('/api/painel/loja/logo')
+          .attach('arquivo', await imagem(100), 'logo.png'),
+        401,
+        'NAO_AUTENTICADO',
+      );
+      erroDa(await remover(), 401, 'NAO_AUTENTICADO');
     });
   });
 });

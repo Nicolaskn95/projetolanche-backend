@@ -1,11 +1,16 @@
-import { novaLoja } from '../../../../../src/modulos/lojas/dominio/loja';
+import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
+import {
+  novaLoja,
+  pastaLogo,
+} from '../../../../../src/modulos/lojas/dominio/loja';
 
 describe('novaLoja', () => {
-  it('cria a loja em teste, com horários vazios (fechada), a cor padrão e sem telefone nem endereço', () => {
+  it('cria a loja em teste, com horários vazios (fechada), a cor padrão e sem logo, telefone nem endereço', () => {
     expect(novaLoja({ nome: 'Lanche do Zé', slug: 'lanche-do-ze' })).toEqual({
       nome: 'Lanche do Zé',
       slug: 'lanche-do-ze',
       corPrincipal: '#C2410C',
+      logoChave: null,
       situacao: 'teste',
       telefone: null,
       endereco: null,
@@ -19,5 +24,13 @@ describe('novaLoja', () => {
         sabado: [],
       },
     });
+  });
+});
+
+describe('pastaLogo', () => {
+  it('organiza o logo pelo tenantId (RNF17, seção 10)', () => {
+    expect(pastaLogo(tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa'))).toBe(
+      'aaaaaaaaaaaaaaaaaaaaaaaa/logo',
+    );
   });
 });
