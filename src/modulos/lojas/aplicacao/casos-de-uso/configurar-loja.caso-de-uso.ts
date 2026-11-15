@@ -7,7 +7,8 @@ import type {
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { garantirHorariosSemSobreposicao } from '../../dominio/horario-funcionamento';
 import type { AlteracoesLoja } from '../../dominio/loja';
-import { daSessao, lojaPainelDe, type UrlsImagens } from '../loja-painel';
+import type { UrlsImagens } from '../../../../compartilhado/imagens/gravacao-imagens';
+import { daSessao, lojaPainelDe } from '../loja-painel';
 import type { RepositorioLojas } from '../portas/repositorio-lojas.porta';
 
 /**

@@ -92,6 +92,105 @@ describe('GravacaoImagens (RNF17)', () => {
 
       expect([...armazenamento.arquivos.keys()]).toEqual([outra]);
     });
+
+    it('sem chave não há o que remover', async () => {
+      const chave = await gravacao.gravar({ buffer: PNG }, PASTA);
+
+      await gravacao.remover(null);
+
+      expect([...armazenamento.arquivos.keys()]).toEqual([chave]);
+      expect(armazenamento.removidas).toEqual([]);
+    });
+  });
+
+  /** Dono de imagem em memória: guarda a chave e registra cada troca. */
+  function donoEmMemoria(chaveInicial: string | null) {
+    const dono = {
+      chave: chaveInicial,
+      trocas: [] as (string | null)[],
+      falhar: false,
+      imagem: {
+        trocar: (chave: string | null) => {
+          if (dono.falhar) return Promise.reject(new Error('dono inexistente'));
+          dono.trocas.push(chave);
+          const anterior = { guardada: dono.chave };
+          dono.chave = chave;
+          return Promise.resolve(anterior);
+        },
+        de: (anterior: { guardada: string | null }) => anterior.guardada,
+      },
+    };
+    return dono;
+  }
+
+  describe('enviar', () => {
+    it('grava em chave nova, troca a chave do dono e remove o arquivo anterior', async () => {
+      const antiga = await gravacao.gravar({ buffer: PNG }, PASTA);
+      const dono = donoEmMemoria(antiga);
+
+      const resultado = await gravacao.enviar(
+        { buffer: PNG },
+        PASTA,
+        dono.imagem,
+      );
+
+      const nova = `${PASTA}/segundo.webp`;
+      expect(resultado).toEqual({
+        anterior: { guardada: antiga },
+        chave: nova,
+      });
+      expect(dono.trocas).toEqual([nova]);
+      expect([...armazenamento.arquivos.keys()]).toEqual([nova]);
+    });
+
+    it('dono sem imagem: só grava a nova', async () => {
+      const dono = donoEmMemoria(null);
+
+      await gravacao.enviar({ buffer: PNG }, PASTA, dono.imagem);
+
+      expect([...armazenamento.arquivos.keys()]).toEqual([
+        `${PASTA}/primeiro.webp`,
+      ]);
+    });
+
+    it('arquivo recusado não troca a chave do dono', async () => {
+      const dono = donoEmMemoria(null);
+
+      await erroDe(gravacao.enviar(undefined, PASTA, dono.imagem));
+
+      expect(dono.trocas).toEqual([]);
+    });
+
+    it('se a troca falha, remove o arquivo novo e repassa o erro', async () => {
+      const antiga = await gravacao.gravar({ buffer: PNG }, PASTA);
+      const dono = donoEmMemoria(antiga);
+      dono.falhar = true;
+
+      await expect(
+        gravacao.enviar({ buffer: PNG }, PASTA, dono.imagem),
+      ).rejects.toThrow('dono inexistente');
+
+      expect([...armazenamento.arquivos.keys()]).toEqual([antiga]);
+    });
+  });
+
+  describe('retirar', () => {
+    it('tira a chave do dono e remove o arquivo', async () => {
+      const antiga = await gravacao.gravar({ buffer: PNG }, PASTA);
+      const dono = donoEmMemoria(antiga);
+
+      await gravacao.retirar(dono.imagem);
+
+      expect(dono.trocas).toEqual([null]);
+      expect(armazenamento.arquivos.size).toBe(0);
+    });
+
+    it('dono sem imagem: termina sem erro', async () => {
+      const dono = donoEmMemoria(null);
+
+      await expect(gravacao.retirar(dono.imagem)).resolves.toBeUndefined();
+      expect(dono.trocas).toEqual([null]);
+    });
   });
 
   describe('urlPublica', () => {
@@ -99,6 +198,10 @@ describe('GravacaoImagens (RNF17)', () => {
       expect(gravacao.urlPublica(`${PASTA}/primeiro.webp`)).toBe(
         `http://imagens.teste/bucket/${PASTA}/primeiro.webp`,
       );
+    });
+
+    it('sem chave, sem URL', () => {
+      expect(gravacao.urlPublica(null)).toBeNull();
     });
   });
 });

@@ -1,9 +1,6 @@
 import type { LojaPainel } from '../../../contratos';
-import type { GravacaoImagens } from '../../../compartilhado/imagens/gravacao-imagens';
+import type { UrlsImagens } from '../../../compartilhado/imagens/gravacao-imagens';
 import type { Loja } from '../dominio/loja';
-
-/** Quem monta a URL pública de uma imagem a partir da chave (seção 10). */
-export type UrlsImagens = Pick<GravacaoImagens, 'urlPublica'>;
 
 /**
  * O tenant vem do token validado, então a loja da sessão sempre existe. Se não existir, o estado
@@ -23,7 +20,7 @@ export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
     id,
     nome,
     slug,
-    logoUrl: logoChave === null ? null : urls.urlPublica(logoChave),
+    logoUrl: urls.urlPublica(logoChave),
     corPrincipal,
     telefone,
     endereco,
