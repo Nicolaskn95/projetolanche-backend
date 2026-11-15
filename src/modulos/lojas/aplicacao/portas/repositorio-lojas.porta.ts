@@ -6,6 +6,8 @@ export interface RepositorioLojas {
   inserir(loja: LojaNova): Promise<Loja>;
   /** O `_id` da loja é o próprio tenantId. */
   buscarPorId(tenantId: TenantId): Promise<Loja | null>;
+  /** Sem tenantId: é a resolução do tenant pelo slug, no cardápio público (seção 5.3). */
+  buscarPorSlug(slug: string): Promise<Loja | null>;
   /** Grava as alterações na loja do tenantId e a devolve atualizada; `null` se ela não existe. */
   atualizar(
     tenantId: TenantId,

@@ -90,6 +90,19 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
     ).toBeNull();
   });
 
+  it('busca pelo slug só a loja daquele slug, e null para slug sem loja', async () => {
+    const primeira = await repositorio.inserir(
+      novaLoja({ nome: 'Primeira', slug: 'primeira' }),
+    );
+    const segunda = await repositorio.inserir(
+      novaLoja({ nome: 'Segunda', slug: 'segunda' }),
+    );
+
+    expect(await repositorio.buscarPorSlug('primeira')).toEqual(primeira);
+    expect(await repositorio.buscarPorSlug('segunda')).toEqual(segunda);
+    expect(await repositorio.buscarPorSlug('terceira')).toBeNull();
+  });
+
   const ENDERECO: EnderecoLoja = {
     cep: '01310100',
     logradouro: 'Avenida Paulista',

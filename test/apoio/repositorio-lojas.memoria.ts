@@ -34,6 +34,12 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     );
   }
 
+  buscarPorSlug(slug: string): Promise<Loja | null> {
+    return Promise.resolve(
+      this.lojas.find((loja) => loja.slug === slug) ?? null,
+    );
+  }
+
   atualizar(
     tenantId: TenantId,
     alteracoes: AlteracoesLoja,

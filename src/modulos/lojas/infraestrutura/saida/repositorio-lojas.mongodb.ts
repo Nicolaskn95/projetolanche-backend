@@ -54,6 +54,10 @@ export class RepositorioLojasMongodb
     return converterSeExiste(await this.modelo.findById(tenantId), paraLoja);
   }
 
+  async buscarPorSlug(slug: string): Promise<Loja | null> {
+    return converterSeExiste(await this.modelo.findOne({ slug }), paraLoja);
+  }
+
   async atualizar(
     tenantId: TenantId,
     alteracoes: AlteracoesLoja,

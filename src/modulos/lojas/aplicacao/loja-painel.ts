@@ -13,11 +13,13 @@ export function daSessao(loja: Loja | null): Loja {
   return loja;
 }
 
-/** Loja no formato do painel; o banco guarda só a chave do logo. */
-export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
-  const { id, nome, slug, logoChave, corPrincipal, telefone, endereco } = loja;
+/** O que o painel e o cliente final veem da loja; o banco guarda só a chave do logo. */
+export function dadosVisiveisDe(
+  loja: Loja,
+  urls: UrlsImagens,
+): Omit<LojaPainel, 'id'> {
+  const { nome, slug, logoChave, corPrincipal, telefone, endereco } = loja;
   return {
-    id,
     nome,
     slug,
     logoUrl: urls.urlPublica(logoChave),
@@ -26,4 +28,9 @@ export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
     endereco,
     horarios: loja.horarios,
   };
+}
+
+/** Loja no formato do painel. */
+export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
+  return { id: loja.id, ...dadosVisiveisDe(loja, urls) };
 }
