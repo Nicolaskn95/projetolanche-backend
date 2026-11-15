@@ -23,11 +23,15 @@ const booleanoSchema = z
   .enum(['true', 'false'])
   .transform((valor) => valor === 'true');
 
+const textoObrigatorioSchema = z.string().min(1, 'Informe um valor.');
+
+const urlHttpSchema = z.url({ protocol: /^https?$/ });
+
 const ambienteSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
     PORTA: portaSchema,
-    URL_FRONTEND: z.url({ protocol: /^https?$/ }),
+    URL_FRONTEND: urlHttpSchema,
     MONGODB_URL: z.url({ protocol: /^mongodb(\+srv)?$/ }),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     JWT_SEGREDO: z.string().min(16, 'Use pelo menos 16 caracteres.'),
@@ -43,6 +47,17 @@ const ambienteSchema = z
     SMTP_SENHA: textoOpcionalSchema,
     SMTP_SEGURO: booleanoSchema,
     EMAIL_REMETENTE: z.email('Use um endereço de e-mail.'),
+    ARMAZENAMENTO_CHAVE_ACESSO: textoObrigatorioSchema,
+    ARMAZENAMENTO_CHAVE_SECRETA: textoObrigatorioSchema,
+    ARMAZENAMENTO_BUCKET: textoObrigatorioSchema,
+    ARMAZENAMENTO_ENDPOINT: urlHttpSchema,
+    ARMAZENAMENTO_REGIAO: textoObrigatorioSchema,
+    ARMAZENAMENTO_ESTILO_CAMINHO: booleanoSchema,
+    // A URL pública é ARMAZENAMENTO_URL_PUBLICA + "/" + chave (ARQUITETURA.md, seção 10).
+    ARMAZENAMENTO_URL_PUBLICA: urlHttpSchema.refine(
+      (url) => !url.endsWith('/'),
+      'Não termine com barra.',
+    ),
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const credenciais = credenciaisSmtp(SMTP_USUARIO, SMTP_SENHA);
@@ -73,6 +88,19 @@ export interface ConfiguracaoSmtp {
   readonly credenciais: CredenciaisSmtp | null;
 }
 
+/** Armazenamento S3 das imagens: MinIO local, Cloudflare R2 em produção (seção 10). */
+export interface ConfiguracaoArmazenamento {
+  readonly endpoint: string;
+  readonly regiao: string;
+  readonly bucket: string;
+  readonly chaveAcesso: string;
+  readonly chaveSecreta: string;
+  /** Endereço no estilo caminho (`endpoint/bucket/chave`): `true` no MinIO, `false` no R2. */
+  readonly estiloCaminho: boolean;
+  /** Base das URLs públicas das imagens, sem barra no fim. */
+  readonly urlPublica: string;
+}
+
 export interface Configuracao {
   readonly ambiente: 'development' | 'test' | 'production';
   readonly porta: number;
@@ -89,6 +117,7 @@ export interface Configuracao {
   readonly smtp: ConfiguracaoSmtp;
   /** Endereço "De" dos e-mails enviados pela plataforma. */
   readonly emailRemetente: string;
+  readonly armazenamento: ConfiguracaoArmazenamento;
 }
 
 /** Token de injeção da configuração já validada. */
@@ -125,6 +154,15 @@ export function lerConfiguracao(
       credenciais: variaveis.SMTP_CREDENCIAIS,
     },
     emailRemetente: variaveis.EMAIL_REMETENTE,
+    armazenamento: {
+      endpoint: variaveis.ARMAZENAMENTO_ENDPOINT,
+      regiao: variaveis.ARMAZENAMENTO_REGIAO,
+      bucket: variaveis.ARMAZENAMENTO_BUCKET,
+      chaveAcesso: variaveis.ARMAZENAMENTO_CHAVE_ACESSO,
+      chaveSecreta: variaveis.ARMAZENAMENTO_CHAVE_SECRETA,
+      estiloCaminho: variaveis.ARMAZENAMENTO_ESTILO_CAMINHO,
+      urlPublica: variaveis.ARMAZENAMENTO_URL_PUBLICA,
+    },
   };
 }
 

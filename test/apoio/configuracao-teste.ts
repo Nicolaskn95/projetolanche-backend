@@ -14,4 +14,13 @@ export const CONFIGURACAO_TESTE: Configuracao = {
   cookieSeguro: false,
   smtp: { host: 'nao-usado', porta: 1025, seguro: false, credenciais: null },
   emailRemetente: 'nao-responda@projetolanche.local',
+  armazenamento: {
+    endpoint: 'http://nao-usado:9000',
+    regiao: 'auto',
+    bucket: 'projetolanche',
+    chaveAcesso: 'nao-usado',
+    chaveSecreta: 'nao-usado',
+    estiloCaminho: true,
+    urlPublica: 'http://imagens.teste/projetolanche',
+  },
 };

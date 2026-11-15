@@ -17,6 +17,13 @@ const ambienteValido = {
   SMTP_SENHA: '',
   SMTP_SEGURO: 'false',
   EMAIL_REMETENTE: 'nao-responda@projetolanche.local',
+  ARMAZENAMENTO_CHAVE_ACESSO: 'projetolanche',
+  ARMAZENAMENTO_CHAVE_SECRETA: 'projetolanche-local',
+  ARMAZENAMENTO_BUCKET: 'projetolanche',
+  ARMAZENAMENTO_ENDPOINT: 'http://localhost:9000',
+  ARMAZENAMENTO_REGIAO: 'auto',
+  ARMAZENAMENTO_ESTILO_CAMINHO: 'true',
+  ARMAZENAMENTO_URL_PUBLICA: 'http://localhost:9000/projetolanche',
 };
 
 describe('lerConfiguracao', () => {
@@ -39,7 +46,54 @@ describe('lerConfiguracao', () => {
         credenciais: null,
       },
       emailRemetente: 'nao-responda@projetolanche.local',
+      armazenamento: {
+        endpoint: 'http://localhost:9000',
+        regiao: 'auto',
+        bucket: 'projetolanche',
+        chaveAcesso: 'projetolanche',
+        chaveSecreta: 'projetolanche-local',
+        estiloCaminho: true,
+        urlPublica: 'http://localhost:9000/projetolanche',
+      },
     });
+  });
+
+  it('lê o estilo de endereço do R2 (sem estilo caminho)', () => {
+    const { armazenamento } = lerConfiguracao({
+      ...ambienteValido,
+      ARMAZENAMENTO_ESTILO_CAMINHO: 'false',
+    });
+
+    expect(armazenamento.estiloCaminho).toBe(false);
+  });
+
+  it.each([
+    'ARMAZENAMENTO_CHAVE_ACESSO',
+    'ARMAZENAMENTO_CHAVE_SECRETA',
+    'ARMAZENAMENTO_BUCKET',
+    'ARMAZENAMENTO_REGIAO',
+  ])('recusa %s vazia', (variavel) => {
+    expect(() =>
+      lerConfiguracao({ ...ambienteValido, [variavel]: '' }),
+    ).toThrow(variavel);
+  });
+
+  it.each(['ARMAZENAMENTO_ENDPOINT', 'ARMAZENAMENTO_URL_PUBLICA'])(
+    'recusa %s que não é endereço http',
+    (variavel) => {
+      expect(() =>
+        lerConfiguracao({ ...ambienteValido, [variavel]: 'ftp://servidor' }),
+      ).toThrow(variavel);
+    },
+  );
+
+  it('recusa ARMAZENAMENTO_URL_PUBLICA terminada em barra, que geraria // nas URLs', () => {
+    expect(() =>
+      lerConfiguracao({
+        ...ambienteValido,
+        ARMAZENAMENTO_URL_PUBLICA: 'http://localhost:9000/projetolanche/',
+      }),
+    ).toThrow('ARMAZENAMENTO_URL_PUBLICA');
   });
 
   it('lê as credenciais do SMTP e a conexão TLS quando informadas', () => {
