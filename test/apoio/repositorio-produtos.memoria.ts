@@ -54,6 +54,16 @@ export class RepositorioProdutosMemoria implements RepositorioProdutos {
     return Promise.resolve(this.alterar(tenantId, produtoId, alteracoes));
   }
 
+  substituirFoto(
+    tenantId: TenantId,
+    produtoId: string,
+    fotoChave: string | null,
+  ): Promise<Produto | null> {
+    const anterior = this.registro(tenantId, produtoId)?.produto ?? null;
+    this.alterar(tenantId, produtoId, { fotoChave });
+    return Promise.resolve(anterior);
+  }
+
   excluir(tenantId: TenantId, produtoId: string): Promise<Produto | null> {
     const registro = this.registro(tenantId, produtoId);
     this.registros = this.registros.filter((r) => r !== registro);

@@ -8,6 +8,9 @@ import {
 } from '../../compartilhado/banco/unidade-trabalho.porta';
 import { GerirCategorias } from './aplicacao/casos-de-uso/gerir-categorias.caso-de-uso';
 import { GerirGruposOpcoes } from './aplicacao/casos-de-uso/gerir-grupos-opcoes.caso-de-uso';
+import { GravacaoImagens } from '../../compartilhado/imagens/gravacao-imagens';
+import { ImagensModule } from '../../compartilhado/imagens/imagens.module';
+import { TrocarFotoProduto } from './aplicacao/casos-de-uso/trocar-foto-produto.caso-de-uso';
 import { GerirProdutos } from './aplicacao/casos-de-uso/gerir-produtos.caso-de-uso';
 import { ObterCardapioPainel } from './aplicacao/casos-de-uso/obter-cardapio-painel.caso-de-uso';
 import {
@@ -42,7 +45,10 @@ import { RepositorioCategoriasMongodb } from './infraestrutura/saida/repositorio
 import { RepositorioGruposOpcoesMongodb } from './infraestrutura/saida/repositorio-grupos-opcoes.mongodb';
 import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-produtos.mongodb';
 
-/** Cardápio do painel (RF08): categorias (B7), grupos de opções (B8) e produtos (B9). */
+/**
+ * Cardápio do painel (RF08): categorias (B7), grupos de opções (B8), produtos (B9) e foto do
+ * produto (B10).
+ */
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -50,6 +56,7 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
       { name: MODELO_GRUPOS_OPCOES, schema: gruposOpcoesEsquema },
       { name: MODELO_PRODUTOS, schema: produtosEsquema },
     ]),
+    ImagensModule,
   ],
   controllers: [
     CardapioControlador,
@@ -100,12 +107,20 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
         REPOSITORIO_PRODUTOS,
         REPOSITORIO_CATEGORIAS,
         REPOSITORIO_GRUPOS_OPCOES,
+        GravacaoImagens,
       ],
       useFactory: (
         produtos: RepositorioProdutos,
         categorias: RepositorioCategorias,
         grupos: RepositorioGruposOpcoes,
-      ) => new GerirProdutos(produtos, categorias, grupos),
+        imagens: GravacaoImagens,
+      ) => new GerirProdutos(produtos, categorias, grupos, imagens),
+    },
+    {
+      provide: TrocarFotoProduto,
+      inject: [REPOSITORIO_PRODUTOS, GravacaoImagens],
+      useFactory: (produtos: RepositorioProdutos, imagens: GravacaoImagens) =>
+        new TrocarFotoProduto(produtos, imagens),
     },
     {
       provide: ObterCardapioPainel,
@@ -113,12 +128,14 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
         REPOSITORIO_CATEGORIAS,
         REPOSITORIO_GRUPOS_OPCOES,
         REPOSITORIO_PRODUTOS,
+        GravacaoImagens,
       ],
       useFactory: (
         categorias: RepositorioCategorias,
         grupos: RepositorioGruposOpcoes,
         produtos: RepositorioProdutos,
-      ) => new ObterCardapioPainel(categorias, grupos, produtos),
+        imagens: GravacaoImagens,
+      ) => new ObterCardapioPainel(categorias, grupos, produtos, imagens),
     },
   ],
 })

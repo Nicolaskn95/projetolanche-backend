@@ -45,6 +45,7 @@ describe('GerirGruposOpcoes (grupos de opções do cardápio, RF08)', () => {
       esgotado: false,
       ordem: 0,
       gruposOpcoesIds,
+      fotoChave: null,
     });
 
   const naoEncontrado = { codigo: 'GRUPO_OPCOES_NAO_ENCONTRADO' };

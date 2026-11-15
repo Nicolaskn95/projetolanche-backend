@@ -4,6 +4,7 @@ import {
 } from '../../../../../../src/contratos';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { GerirProdutos } from '../../../../../../src/modulos/cardapio/aplicacao/casos-de-uso/gerir-produtos.caso-de-uso';
+import { gravacaoImagensEmMemoria } from '../../../../../apoio/gravacao-imagens.memoria';
 import { RepositorioCategoriasMemoria } from '../../../../../apoio/repositorio-categorias.memoria';
 import { RepositorioGruposOpcoesMemoria } from '../../../../../apoio/repositorio-grupos-opcoes.memoria';
 import { RepositorioProdutosMemoria } from '../../../../../apoio/repositorio-produtos.memoria';
@@ -20,6 +21,7 @@ describe('GerirProdutos (produtos do cardápio, RF08)', () => {
   let produtos: RepositorioProdutosMemoria;
   let categorias: RepositorioCategoriasMemoria;
   let grupos: RepositorioGruposOpcoesMemoria;
+  let imagens: ReturnType<typeof gravacaoImagensEmMemoria>;
   let gerir: GerirProdutos;
   let lanches: string;
   let bebidas: string;
@@ -55,7 +57,8 @@ describe('GerirProdutos (produtos do cardápio, RF08)', () => {
     produtos = new RepositorioProdutosMemoria();
     categorias = new RepositorioCategoriasMemoria();
     grupos = new RepositorioGruposOpcoesMemoria();
-    gerir = new GerirProdutos(produtos, categorias, grupos);
+    imagens = gravacaoImagensEmMemoria();
+    gerir = new GerirProdutos(produtos, categorias, grupos, imagens.gravacao);
     lanches = await categoria(ANA, 'Lanches');
     bebidas = await categoria(ANA, 'Bebidas');
     adicionais = await grupo(ANA, 'Adicionais');
@@ -89,6 +92,20 @@ describe('GerirProdutos (produtos do cardápio, RF08)', () => {
         ).rejects.toMatchObject(categoriaNaoEncontrada);
       }
       expect(await daLoja()).toEqual([]);
+      expect(imagens.armazenamento.removidas).toEqual([]);
+    });
+
+    it('remove a foto do produto excluído do armazenamento', async () => {
+      const criado = await gerir.criar(ANA, entrada());
+      await imagens.armazenamento.gravar('foto.webp', Buffer.from('x'));
+      await imagens.armazenamento.gravar('outra.webp', Buffer.from('x'));
+      await produtos.substituirFoto(ANA, criado.id, 'foto.webp');
+
+      await gerir.excluir(ANA, criado.id);
+
+      expect([...imagens.armazenamento.arquivos.keys()]).toEqual([
+        'outra.webp',
+      ]);
     });
 
     it('grupo de outra loja ou inexistente: GRUPO_OPCOES_NAO_ENCONTRADO, sem gravar', async () => {

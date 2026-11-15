@@ -3,10 +3,13 @@ import {
   conferirReferencias,
   emOrdemDoCardapio,
   novoProduto,
+  pastaFoto,
   produtoNoPainel,
   produtoSalvo,
   type Produto,
 } from '../../../../../src/modulos/cardapio/dominio/produto';
+import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
+import { gravacaoImagensEmMemoria } from '../../../../apoio/gravacao-imagens.memoria';
 
 const LANCHES = 'aaaaaaaaaaaaaaaaaaaaaaa1';
 const BEBIDAS = 'aaaaaaaaaaaaaaaaaaaaaaa2';
@@ -33,6 +36,7 @@ function produto(
     categoriaId,
     ordem,
     esgotado: false,
+    fotoChave: null,
     ...extra,
   };
 }
@@ -93,7 +97,7 @@ describe('novoProduto', () => {
         produto('p1', LANCHES, 0),
         produto('p2', LANCHES, 4),
       ]),
-    ).toEqual({ ...entrada, esgotado: false, ordem: 5 });
+    ).toEqual({ ...entrada, esgotado: false, fotoChave: null, ordem: 5 });
     expect(novoProduto(entrada, [])).toMatchObject({ ordem: 0 });
   });
 });
@@ -101,7 +105,7 @@ describe('novoProduto', () => {
 describe('produtoSalvo (edição do produto)', () => {
   const atual = produto('p1', LANCHES, 3, { esgotado: true });
 
-  it('na mesma categoria, mantém a ordem; não traz esgotado', () => {
+  it('na mesma categoria, mantém a ordem; não traz esgotado nem foto', () => {
     const salvo = produtoSalvo(atual, { ...entrada, nome: 'X-Salada' }, [
       atual,
       produto('p2', LANCHES, 7),
@@ -120,13 +124,36 @@ describe('produtoSalvo (edição do produto)', () => {
 });
 
 describe('produtoNoPainel', () => {
-  it('devolve o produto no formato do contrato, sem foto até a fatia B10', () => {
+  const { gravacao } = gravacaoImagensEmMemoria();
+
+  it('devolve o produto no formato do contrato; sem foto, fotoUrl null', () => {
     const saida = produtoNoPainel(
       produto('aaaaaaaaaaaaaaaaaaaaaaa9', LANCHES, 0),
+      gravacao,
     );
 
     expect(produtoSchema.parse(saida)).toEqual(saida);
     expect(saida).toMatchObject({ fotoUrl: null, esgotado: false });
+  });
+
+  it('com foto, devolve a URL pública da chave e não expõe a chave', () => {
+    const saida = produtoNoPainel(
+      produto('aaaaaaaaaaaaaaaaaaaaaaa9', LANCHES, 0, {
+        fotoChave: 't/f.webp',
+      }),
+      gravacao,
+    );
+
+    expect(saida.fotoUrl).toBe(gravacao.urlPublica('t/f.webp'));
+    expect(saida).not.toHaveProperty('fotoChave');
+  });
+});
+
+describe('pastaFoto', () => {
+  it('é <tenantId>/produtos/<produtoId> (seção 10)', () => {
+    expect(pastaFoto(tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa'), 'p1')).toBe(
+      'aaaaaaaaaaaaaaaaaaaaaaaa/produtos/p1',
+    );
   });
 });
 

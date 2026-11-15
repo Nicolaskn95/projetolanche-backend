@@ -3,6 +3,8 @@ import type {
   SalvarProdutoEntrada,
 } from '../../../contratos';
 import { fabricaErro } from '../../../compartilhado/erros/erro-aplicacao';
+import type { UrlsImagens } from '../../../compartilhado/imagens/gravacao-imagens';
+import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import { conferirCategoria } from './categoria';
 import { grupoOpcoesNaoEncontrado } from './grupo-opcoes';
 import { emOrdem, proximaOrdem, type ItemOrdenado } from './ordenacao';
@@ -21,6 +23,8 @@ export interface Produto {
   readonly esgotado: boolean;
   readonly ordem: number;
   readonly gruposOpcoesIds: readonly string[];
+  /** Chave da foto no armazenamento (seção 10); `null` se o produto não tem foto. */
+  readonly fotoChave: string | null;
 }
 
 export type ProdutoNovo = Omit<Produto, 'id'>;
@@ -33,6 +37,12 @@ export const produtoNaoEncontrado = fabricaErro(
   'PRODUTO_NAO_ENCONTRADO',
   'Produto não encontrado.',
 );
+
+/** Produto inexistente e produto de outra loja: PRODUTO_NAO_ENCONTRADO. */
+export function existente(produto: Produto | null): Produto {
+  if (produto === null) throw produtoNaoEncontrado();
+  return produto;
+}
 
 /**
  * A categoria e cada grupo do produto precisam ser da loja (ARQUITETURA-BANCO.md, seção 4.16):
@@ -57,7 +67,12 @@ export function novoProduto(
   entrada: SalvarProdutoEntrada,
   daCategoria: readonly ItemOrdenado[],
 ): ProdutoNovo {
-  return { ...entrada, esgotado: false, ordem: proximaOrdem(daCategoria) };
+  return {
+    ...entrada,
+    esgotado: false,
+    fotoChave: null,
+    ordem: proximaOrdem(daCategoria),
+  };
 }
 
 /**
@@ -76,13 +91,21 @@ export function produtoSalvo(
   return { ...entrada, ordem };
 }
 
-/** Produto no formato do contrato. A foto entra na fatia B10; até lá, `fotoUrl: null`. */
-export function produtoNoPainel(produto: Produto): ProdutoSaida {
+/** Produto no formato do contrato; o banco guarda só a chave da foto. */
+export function produtoNoPainel(
+  { fotoChave, ...produto }: Produto,
+  urls: UrlsImagens,
+): ProdutoSaida {
   return {
     ...produto,
     gruposOpcoesIds: [...produto.gruposOpcoesIds],
-    fotoUrl: null,
+    fotoUrl: urls.urlPublica(fotoChave),
   };
+}
+
+/** Pasta das fotos do produto: `<tenantId>/produtos/<produtoId>` (seção 10). */
+export function pastaFoto(tenantId: TenantId, produtoId: string): string {
+  return `${tenantId}/produtos/${produtoId}`;
 }
 
 /** Produtos pela ordem das categorias recebidas (já ordenadas) e, dentro de cada uma, por `ordem`. */

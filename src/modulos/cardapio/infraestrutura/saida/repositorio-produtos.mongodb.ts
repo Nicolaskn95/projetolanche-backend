@@ -1,5 +1,7 @@
 import type { HydratedDocument } from 'mongoose';
 
+import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
+
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { RepositorioProdutos } from '../../aplicacao/portas/repositorio-produtos.porta';
 import type { Produto, ProdutoNovo } from '../../dominio/produto';
@@ -16,6 +18,7 @@ function paraProduto(documento: HydratedDocument<DocumentoProduto>): Produto {
     esgotado,
     ordem,
     gruposOpcoesIds,
+    fotoChave,
   } = documento.toObject({ flattenObjectIds: true });
   return {
     id: _id,
@@ -26,6 +29,7 @@ function paraProduto(documento: HydratedDocument<DocumentoProduto>): Produto {
     esgotado,
     ordem,
     gruposOpcoesIds,
+    fotoChave,
   };
 }
 
@@ -48,6 +52,21 @@ export class RepositorioProdutosMongodb
       { ...produto, gruposOpcoesIds: [...produto.gruposOpcoesIds], tenantId },
     ]);
     return paraProduto(criado);
+  }
+
+  async substituirFoto(
+    tenantId: TenantId,
+    produtoId: string,
+    fotoChave: string | null,
+  ): Promise<Produto | null> {
+    return converterSeExiste(
+      await this.modelo.findOneAndUpdate(
+        { _id: produtoId, tenantId },
+        { $set: { fotoChave } },
+        { returnDocument: 'before' },
+      ),
+      paraProduto,
+    );
   }
 
   async desvincularGrupo(tenantId: TenantId, grupoId: string): Promise<void> {

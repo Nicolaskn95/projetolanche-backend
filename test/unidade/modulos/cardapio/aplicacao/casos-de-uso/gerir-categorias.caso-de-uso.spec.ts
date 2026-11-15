@@ -27,6 +27,7 @@ describe('GerirCategorias (categorias do cardápio, RF08)', () => {
       esgotado: false,
       ordem: 0,
       gruposOpcoesIds: [],
+      fotoChave: null,
     });
 
   const nomesEOrdens = async (tenantId = ANA) =>

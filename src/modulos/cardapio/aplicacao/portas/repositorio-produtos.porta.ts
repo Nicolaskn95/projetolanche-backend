@@ -27,6 +27,15 @@ export interface RepositorioProdutos {
     produtoId: string,
     alteracoes: AlteracoesProduto,
   ): Promise<Produto | null>;
+  /**
+   * Grava a chave da foto (ou `null`) em uma única operação e devolve o produto como estava antes,
+   * para remover o arquivo substituído; `null` se ele não existe nessa loja.
+   */
+  substituirFoto(
+    tenantId: TenantId,
+    produtoId: string,
+    fotoChave: string | null,
+  ): Promise<Produto | null>;
   /** Devolve o produto excluído; `null` se ele não existe nessa loja. */
   excluir(tenantId: TenantId, produtoId: string): Promise<Produto | null>;
   /** Grava a ordem de cada produto indicado, só entre os da loja. */

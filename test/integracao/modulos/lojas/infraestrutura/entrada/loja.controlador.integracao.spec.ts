@@ -19,6 +19,7 @@ import { MODELO_USUARIOS } from '../../../../../../src/modulos/autenticacao/infr
 import { MODELO_LOJAS } from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
 import { subirAplicacao } from '../../../../../apoio/aplicacao-teste';
 import { assinarToken } from '../../../../../apoio/controlador-acesso-teste';
+import { baixar, imagem } from '../../../../../apoio/imagens-teste';
 
 const SEMANA_VAZIA: HorariosSemana = {
   domingo: [],
@@ -320,22 +321,6 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
   describe('logo (RF12, RNF17)', () => {
     const { armazenamento } = lerConfiguracao(process.env);
 
-    function imagem(
-      largura: number,
-      formato: 'png' | 'jpeg' | 'webp' | 'gif' = 'png',
-    ): Promise<Buffer> {
-      return sharp({
-        create: {
-          width: largura,
-          height: Math.round(largura / 2),
-          channels: 3,
-          background: '#1D4ED8',
-        },
-      })
-        .toFormat(formato)
-        .toBuffer();
-    }
-
     const enviar = (token: string) =>
       request(app.getHttpServer())
         .put('/api/painel/loja/logo')
@@ -348,15 +333,6 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
         ? requisicao
         : requisicao.set('Authorization', `Bearer ${token}`);
     };
-
-    async function baixar(url: string) {
-      const resposta = await fetch(url);
-      return {
-        status: resposta.status,
-        tipo: resposta.headers.get('content-type'),
-        conteudo: Buffer.from(await resposta.arrayBuffer()),
-      };
-    }
 
     function logoUrlDe(resposta: request.Response): string {
       const { logoUrl } = lojaDa(resposta);

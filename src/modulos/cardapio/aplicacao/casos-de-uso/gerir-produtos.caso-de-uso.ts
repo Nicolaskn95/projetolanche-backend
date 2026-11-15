@@ -4,27 +4,21 @@ import type {
   Produto as ProdutoSaida,
   SalvarProdutoEntrada,
 } from '../../../../contratos';
+import type { GravacaoImagens } from '../../../../compartilhado/imagens/gravacao-imagens';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { conferirCategoria } from '../../dominio/categoria';
 import { novaOrdem } from '../../dominio/ordenacao';
 import {
   conferirReferencias,
+  existente,
   novoProduto,
-  produtoNaoEncontrado,
   produtoNoPainel,
   produtoSalvo,
   type AlteracoesProduto,
-  type Produto,
 } from '../../dominio/produto';
 import type { RepositorioCategorias } from '../portas/repositorio-categorias.porta';
 import type { RepositorioGruposOpcoes } from '../portas/repositorio-grupos-opcoes.porta';
 import type { RepositorioProdutos } from '../portas/repositorio-produtos.porta';
-
-/** Produto inexistente e produto de outra loja: PRODUTO_NAO_ENCONTRADO. */
-function existente(produto: Produto | null): Produto {
-  if (produto === null) throw produtoNaoEncontrado();
-  return produto;
-}
 
 const identificadores = (itens: readonly { readonly id: string }[]) =>
   itens.map(({ id }) => id);
@@ -38,6 +32,7 @@ export class GerirProdutos {
     private readonly produtos: RepositorioProdutos,
     private readonly categorias: RepositorioCategorias,
     private readonly grupos: RepositorioGruposOpcoes,
+    private readonly imagens: GravacaoImagens,
   ) {}
 
   async criar(
@@ -51,6 +46,7 @@ export class GerirProdutos {
     );
     return produtoNoPainel(
       await this.produtos.inserir(tenantId, novoProduto(entrada, daCategoria)),
+      this.imagens,
     );
   }
 
@@ -81,8 +77,12 @@ export class GerirProdutos {
     return this.alterar(tenantId, produtoId, { esgotado });
   }
 
+  /** Exclui o produto e remove a foto dele do armazenamento. */
   async excluir(tenantId: TenantId, produtoId: string): Promise<void> {
-    existente(await this.produtos.excluir(tenantId, produtoId));
+    const excluido = existente(
+      await this.produtos.excluir(tenantId, produtoId),
+    );
+    await this.imagens.remover(excluido.fotoChave);
   }
 
   /** `ids` precisa ter exatamente os produtos da categoria; senão ORDEM_INVALIDA, sem gravar nada. */
@@ -123,6 +123,7 @@ export class GerirProdutos {
   ): Promise<ProdutoSaida> {
     return produtoNoPainel(
       existente(await this.produtos.atualizar(tenantId, produtoId, alteracoes)),
+      this.imagens,
     );
   }
 }

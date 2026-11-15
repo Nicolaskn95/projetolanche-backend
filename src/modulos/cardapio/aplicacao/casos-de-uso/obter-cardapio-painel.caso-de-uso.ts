@@ -1,4 +1,5 @@
 import type { CardapioPainel } from '../../../../contratos';
+import type { UrlsImagens } from '../../../../compartilhado/imagens/gravacao-imagens';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { emOrdemDeNome, noPainel } from '../../dominio/grupo-opcoes';
 import { emOrdem } from '../../dominio/ordenacao';
@@ -17,6 +18,7 @@ export class ObterCardapioPainel {
     private readonly categorias: RepositorioCategorias,
     private readonly grupos: RepositorioGruposOpcoes,
     private readonly produtos: RepositorioProdutos,
+    private readonly urls: UrlsImagens,
   ) {}
 
   async obter(tenantId: TenantId): Promise<CardapioPainel> {
@@ -24,7 +26,9 @@ export class ObterCardapioPainel {
     const produtos = await this.produtos.listar(tenantId);
     return {
       categorias,
-      produtos: emOrdemDoCardapio(produtos, categorias).map(produtoNoPainel),
+      produtos: emOrdemDoCardapio(produtos, categorias).map((produto) =>
+        produtoNoPainel(produto, this.urls),
+      ),
       gruposOpcoes: emOrdemDeNome(await this.grupos.listar(tenantId)).map(
         (grupo) => noPainel(grupo, produtos),
       ),

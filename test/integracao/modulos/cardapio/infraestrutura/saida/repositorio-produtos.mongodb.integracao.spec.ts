@@ -53,6 +53,7 @@ describe('RepositorioProdutosMongodb (MongoDB de teste)', () => {
     esgotado: false,
     ordem: 0,
     gruposOpcoesIds: [MOLHOS, ADICIONAIS],
+    fotoChave: null,
     ...extra,
   });
 
@@ -104,6 +105,22 @@ describe('RepositorioProdutosMongodb (MongoDB de teste)', () => {
     });
     expect(
       await repositorio.atualizar(ANA, INEXISTENTE, { esgotado: true }),
+    ).toBeNull();
+  });
+
+  it('substitui a chave da foto e devolve o produto como estava antes; null se ele não existe', async () => {
+    const criado = await repositorio.inserir(ANA, novo());
+
+    expect(
+      await repositorio.substituirFoto(ANA, criado.id, 'a/foto-1.webp'),
+    ).toEqual(criado);
+    expect(await repositorio.substituirFoto(ANA, criado.id, null)).toEqual({
+      ...criado,
+      fotoChave: 'a/foto-1.webp',
+    });
+    expect(await repositorio.buscar(ANA, criado.id)).toEqual(criado);
+    expect(
+      await repositorio.substituirFoto(ANA, INEXISTENTE, 'a/foto-2.webp'),
     ).toBeNull();
   });
 
@@ -171,6 +188,15 @@ describe('RepositorioProdutosMongodb (MongoDB de teste)', () => {
 
       expect(
         await repositorio.atualizar(ANA, deBeto.id, { nome: 'Invadido' }),
+      ).toBeNull();
+      expect(await repositorio.listar(BETO)).toEqual([deBeto]);
+    });
+
+    it('não troca a foto', async () => {
+      const deBeto = await repositorio.inserir(BETO, novo());
+
+      expect(
+        await repositorio.substituirFoto(ANA, deBeto.id, 'invadida.webp'),
       ).toBeNull();
       expect(await repositorio.listar(BETO)).toEqual([deBeto]);
     });

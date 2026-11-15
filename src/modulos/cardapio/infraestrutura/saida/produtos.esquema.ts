@@ -9,7 +9,7 @@ export interface DocumentoProduto {
   categoriaId: Types.ObjectId;
   nome: string;
   descricao: string;
-  /** Chave da foto no armazenamento; a foto entra na fatia B10. */
+  /** Chave da foto no armazenamento (seção 10); `null` se o produto não tem foto. */
   fotoChave: string | null;
   preco: number;
   esgotado: boolean;

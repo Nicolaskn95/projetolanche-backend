@@ -1,6 +1,10 @@
 import { cardapioPainelSchema } from '../../../../../../src/contratos';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { ObterCardapioPainel } from '../../../../../../src/modulos/cardapio/aplicacao/casos-de-uso/obter-cardapio-painel.caso-de-uso';
+import {
+  gravacaoImagensEmMemoria,
+  URL_IMAGENS_TESTE,
+} from '../../../../../apoio/gravacao-imagens.memoria';
 import { RepositorioCategoriasMemoria } from '../../../../../apoio/repositorio-categorias.memoria';
 import { RepositorioGruposOpcoesMemoria } from '../../../../../apoio/repositorio-grupos-opcoes.memoria';
 import { RepositorioProdutosMemoria } from '../../../../../apoio/repositorio-produtos.memoria';
@@ -20,7 +24,12 @@ describe('ObterCardapioPainel (tela de gestão do cardápio, RF08)', () => {
     repositorio = new RepositorioCategoriasMemoria();
     grupos = new RepositorioGruposOpcoesMemoria();
     produtos = new RepositorioProdutosMemoria();
-    const obter = new ObterCardapioPainel(repositorio, grupos, produtos);
+    const obter = new ObterCardapioPainel(
+      repositorio,
+      grupos,
+      produtos,
+      gravacaoImagensEmMemoria().gravacao,
+    );
     cardapioDe = (tenantId) => obter.obter(tenantId);
   });
 
@@ -64,6 +73,7 @@ describe('ObterCardapioPainel (tela de gestão do cardápio, RF08)', () => {
     esgotado: false,
     ordem,
     gruposOpcoesIds,
+    fotoChave: null,
   });
 
   it('devolve os produtos da loja pela ordem da categoria e depois por ordem, sem foto', async () => {
@@ -80,14 +90,22 @@ describe('ObterCardapioPainel (tela de gestão do cardápio, RF08)', () => {
     const suco = await produtos.inserir(ANA, produto(bebidas.id, 0));
     const salada = await produtos.inserir(ANA, produto(lanches.id, 1));
     await produtos.inserir(BETO, produto(lanches.id, 0));
-    const burger = await produtos.inserir(ANA, produto(lanches.id, 0));
+    const burger = await produtos.inserir(ANA, {
+      ...produto(lanches.id, 0),
+      fotoChave: 'chave-da-foto.webp',
+    });
 
     const cardapio = await cardapioDe(ANA);
 
     expect(cardapioPainelSchema.parse(cardapio)).toEqual(cardapio);
-    expect(cardapio.produtos).toEqual(
-      [burger, salada, suco].map((p) => ({ ...p, fotoUrl: null })),
-    );
+    const semChave = ({ fotoChave: _, ...p }: typeof suco) => p;
+    expect(cardapio.produtos).toEqual([
+      {
+        ...semChave(burger),
+        fotoUrl: `${URL_IMAGENS_TESTE}/chave-da-foto.webp`,
+      },
+      ...[salada, suco].map((p) => ({ ...semChave(p), fotoUrl: null })),
+    ]);
   });
 
   it('devolve os grupos de opções da loja por nome, com quantos produtos da loja usam cada um', async () => {
