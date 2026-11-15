@@ -1,0 +1,166 @@
+import {
+  lojaPainelSchema,
+  type AtualizarDadosLojaEntrada,
+  type HorariosSemana,
+} from '../../../../../../src/contratos';
+import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-aplicacao';
+import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import { ConfigurarLoja } from '../../../../../../src/modulos/lojas/aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
+import {
+  novaLoja,
+  type Loja,
+} from '../../../../../../src/modulos/lojas/dominio/loja';
+import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
+
+const DADOS: AtualizarDadosLojaEntrada = {
+  nome: 'Lanche da Ana Renovado',
+  telefone: '11987654321',
+  endereco: {
+    cep: '01310100',
+    logradouro: 'Avenida Paulista',
+    numero: '1000',
+    complemento: null,
+    bairro: 'Bela Vista',
+    cidade: 'São Paulo',
+    uf: 'SP',
+  },
+};
+
+function horarios(sexta: HorariosSemana['sexta']): HorariosSemana {
+  return { ...novaLoja({ nome: 'x', slug: 'x' }).horarios, sexta };
+}
+
+describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
+  let repositorio: RepositorioLojasMemoria;
+  let configurar: ConfigurarLoja;
+  let ana: Loja;
+  let outra: Loja;
+
+  beforeEach(async () => {
+    repositorio = new RepositorioLojasMemoria();
+    configurar = new ConfigurarLoja(repositorio);
+    ana = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche da Ana', slug: 'lanche-da-ana' }),
+    );
+    outra = await repositorio.inserir(
+      novaLoja({ nome: 'Outra Loja', slug: 'outra-loja' }),
+    );
+  });
+
+  describe('obter', () => {
+    it('devolve a loja da sessão no formato do painel, sem logo, telefone nem endereço na loja nova', async () => {
+      const loja = await configurar.obter(ana.id);
+
+      expect(lojaPainelSchema.parse(loja)).toEqual(loja);
+      expect(loja).toEqual({
+        id: ana.id,
+        nome: 'Lanche da Ana',
+        slug: 'lanche-da-ana',
+        logoUrl: null,
+        corPrincipal: '#C2410C',
+        telefone: null,
+        endereco: null,
+        horarios: ana.horarios,
+      });
+    });
+
+    it('falha como erro interno, não de negócio, quando a loja da sessão não existe', async () => {
+      const erro: unknown = await configurar
+        .obter(tenantIdDe('ffffffffffffffffffffffff'))
+        .catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(Error);
+      expect(erro).not.toBeInstanceOf(ErroAplicacao);
+    });
+  });
+
+  describe('atualizar com os dados da loja', () => {
+    it('substitui nome, telefone e endereço e mantém o slug e o resto', async () => {
+      const loja = await configurar.atualizar(ana.id, DADOS);
+
+      expect(loja).toEqual({
+        ...(await configurar.obter(ana.id)),
+        nome: 'Lanche da Ana Renovado',
+        telefone: '11987654321',
+        endereco: DADOS.endereco,
+      });
+      expect(loja.slug).toBe('lanche-da-ana');
+      expect(repositorio.lojas[0]).toMatchObject({
+        nome: 'Lanche da Ana Renovado',
+        situacao: 'teste',
+        corPrincipal: '#C2410C',
+      });
+    });
+
+    it('não toca na loja de outro tenant', async () => {
+      await configurar.atualizar(ana.id, DADOS);
+
+      expect(await configurar.obter(outra.id)).toMatchObject({
+        nome: 'Outra Loja',
+        telefone: null,
+        endereco: null,
+      });
+    });
+
+    it('falha como erro interno quando a loja da sessão não existe', async () => {
+      await expect(
+        configurar.atualizar(tenantIdDe('ffffffffffffffffffffffff'), DADOS),
+      ).rejects.not.toBeInstanceOf(ErroAplicacao);
+    });
+  });
+
+  describe('atualizarHorarios', () => {
+    it('substitui a semana inteira', async () => {
+      const semana = horarios([
+        { abertura: '11:00', fechamento: '14:00' },
+        { abertura: '18:00', fechamento: '02:00' },
+      ]);
+
+      const loja = await configurar.atualizarHorarios(ana.id, {
+        horarios: semana,
+      });
+
+      expect(loja.horarios).toEqual(semana);
+      expect((await configurar.obter(ana.id)).horarios).toEqual(semana);
+      expect((await configurar.obter(outra.id)).horarios).toEqual(
+        outra.horarios,
+      );
+    });
+
+    it('recusa faixas sobrepostas com HORARIOS_SOBREPOSTOS e não grava nada', async () => {
+      const erro: unknown = await configurar
+        .atualizarHorarios(ana.id, {
+          horarios: horarios([
+            { abertura: '11:00', fechamento: '15:00' },
+            { abertura: '14:00', fechamento: '18:00' },
+          ]),
+        })
+        .catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(ErroAplicacao);
+      expect(erro).toMatchObject({
+        codigo: 'HORARIOS_SOBREPOSTOS',
+        detalhes: [
+          { campo: 'horarios.sexta.0' },
+          { campo: 'horarios.sexta.1' },
+        ],
+      });
+      expect((await configurar.obter(ana.id)).horarios).toEqual(ana.horarios);
+    });
+  });
+
+  describe('atualizar com a cor principal', () => {
+    it('troca só a cor principal', async () => {
+      const loja = await configurar.atualizar(ana.id, {
+        corPrincipal: '#1D4ED8',
+      });
+
+      expect(loja).toEqual({
+        ...(await configurar.obter(ana.id)),
+        corPrincipal: '#1D4ED8',
+      });
+      expect(loja.nome).toBe('Lanche da Ana');
+      expect((await configurar.obter(outra.id)).corPrincipal).toBe('#C2410C');
+    });
+  });
+});

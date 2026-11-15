@@ -3,6 +3,7 @@ import { Schema } from 'mongoose';
 import {
   COR_PRINCIPAL_PADRAO,
   DIAS_SEMANA,
+  type EnderecoLoja,
   type HorariosSemana,
 } from '../../../../contratos';
 import type { SituacaoLoja } from '../../dominio/loja';
@@ -17,7 +18,7 @@ export interface DocumentoLoja {
   logoChave: string | null;
   corPrincipal: string;
   telefone: string | null;
-  endereco: object | null;
+  endereco: EnderecoLoja | null;
   horarios: HorariosSemana;
   pausada: boolean;
   pedidoMinimo: number;
@@ -55,6 +56,20 @@ const horariosEsquema = new Schema(
 );
 
 const textoOpcional = { type: String, default: null };
+const textoObrigatorio = { type: String, required: true };
+
+const enderecoEsquema = new Schema<EnderecoLoja>(
+  {
+    cep: textoObrigatorio,
+    logradouro: textoObrigatorio,
+    numero: textoObrigatorio,
+    complemento: textoOpcional,
+    bairro: textoObrigatorio,
+    cidade: textoObrigatorio,
+    uf: textoObrigatorio,
+  },
+  { _id: false },
+);
 const objetoOpcional = { type: Schema.Types.Mixed, default: null };
 const inteiroOpcional = { type: Number, default: null };
 
@@ -69,8 +84,7 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
       default: COR_PRINCIPAL_PADRAO,
     },
     telefone: textoOpcional,
-    // Estrutura detalhada na fatia B5.
-    endereco: objetoOpcional,
+    endereco: { type: enderecoEsquema, default: null },
     horarios: { type: horariosEsquema, required: true },
     pausada: { type: Boolean, required: true, default: false },
     pedidoMinimo: { type: Number, required: true, default: 0 },

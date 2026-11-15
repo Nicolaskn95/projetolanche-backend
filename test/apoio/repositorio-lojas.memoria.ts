@@ -4,7 +4,11 @@ import {
 } from '../../src/compartilhado/tenant/tenant-id';
 import type { RepositorioLojas } from '../../src/modulos/lojas/aplicacao/portas/repositorio-lojas.porta';
 import { slugIndisponivel } from '../../src/modulos/lojas/dominio/erros-loja';
-import type { Loja, LojaNova } from '../../src/modulos/lojas/dominio/loja';
+import type {
+  AlteracoesLoja,
+  Loja,
+  LojaNova,
+} from '../../src/modulos/lojas/dominio/loja';
 import { proximoId } from './ids';
 
 /** Repositório de lojas em memória, com o slug único como o índice do MongoDB. */
@@ -28,5 +32,16 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     return Promise.resolve(
       this.lojas.find((loja) => loja.id === tenantId) ?? null,
     );
+  }
+
+  atualizar(
+    tenantId: TenantId,
+    alteracoes: AlteracoesLoja,
+  ): Promise<Loja | null> {
+    this.aoGravar();
+    const posicao = this.lojas.findIndex((loja) => loja.id === tenantId);
+    if (posicao === -1) return Promise.resolve(null);
+    this.lojas[posicao] = { ...this.lojas[posicao], ...alteracoes };
+    return Promise.resolve(this.lojas[posicao]);
   }
 }

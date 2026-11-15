@@ -2,6 +2,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import type { TestingModule } from '@nestjs/testing';
 import type { Model } from 'mongoose';
 
+import type { EnderecoLoja } from '../../../../../../src/contratos';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import {
   REPOSITORIO_LOJAS,
@@ -87,5 +88,85 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
     expect(
       await repositorio.buscarPorId(tenantIdDe('ffffffffffffffffffffffff')),
     ).toBeNull();
+  });
+
+  const ENDERECO: EnderecoLoja = {
+    cep: '01310100',
+    logradouro: 'Avenida Paulista',
+    numero: '1000',
+    complemento: 'Loja 2',
+    bairro: 'Bela Vista',
+    cidade: 'São Paulo',
+    uf: 'SP',
+  };
+
+  it('atualiza só os campos informados e devolve a loja atualizada', async () => {
+    const criada = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche do Zé', slug: 'lanche-do-ze' }),
+    );
+    const horarios = {
+      ...criada.horarios,
+      sexta: [{ abertura: '18:00', fechamento: '02:00' }],
+    };
+
+    const atualizada = await repositorio.atualizar(criada.id, {
+      nome: 'Lanche do Zé 2',
+      telefone: '11987654321',
+      endereco: ENDERECO,
+      horarios,
+      corPrincipal: '#1D4ED8',
+    });
+
+    const esperada = {
+      ...criada,
+      nome: 'Lanche do Zé 2',
+      telefone: '11987654321',
+      endereco: ENDERECO,
+      horarios,
+      corPrincipal: '#1D4ED8',
+    };
+    expect(atualizada).toEqual(esperada);
+    expect(await repositorio.buscarPorId(criada.id)).toEqual(esperada);
+    expect(await modelo.findById(criada.id).lean()).toMatchObject({
+      slug: 'lanche-do-ze',
+      situacao: 'teste',
+      endereco: ENDERECO,
+    });
+
+    expect(
+      await repositorio.atualizar(criada.id, { corPrincipal: '#000000' }),
+    ).toEqual({ ...esperada, corPrincipal: '#000000' });
+  });
+
+  it('grava o complemento nulo do endereço como null', async () => {
+    const criada = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche do Zé', slug: 'lanche-do-ze' }),
+    );
+
+    const atualizada = await repositorio.atualizar(criada.id, {
+      endereco: { ...ENDERECO, complemento: null },
+    });
+
+    expect(atualizada?.endereco).toEqual({ ...ENDERECO, complemento: null });
+  });
+
+  it('isolamento (RNF14): atualizar com o tenantId de outra loja não altera nada e devolve null', async () => {
+    const primeira = await repositorio.inserir(
+      novaLoja({ nome: 'Primeira', slug: 'primeira' }),
+    );
+    const segunda = await repositorio.inserir(
+      novaLoja({ nome: 'Segunda', slug: 'segunda' }),
+    );
+
+    await repositorio.atualizar(segunda.id, { nome: 'Segunda alterada' });
+    expect(await repositorio.buscarPorId(primeira.id)).toEqual(primeira);
+
+    expect(
+      await repositorio.atualizar(tenantIdDe('ffffffffffffffffffffffff'), {
+        nome: 'Ninguém',
+      }),
+    ).toBeNull();
+    expect(await modelo.countDocuments()).toBe(2);
+    expect(await modelo.countDocuments({ nome: 'Ninguém' })).toBe(0);
   });
 });

@@ -9,13 +9,30 @@ import {
 } from '../../../../compartilhado/tenant/tenant-id';
 import type { RepositorioLojas } from '../../aplicacao/portas/repositorio-lojas.porta';
 import { slugIndisponivel } from '../../dominio/erros-loja';
-import type { Loja, LojaNova } from '../../dominio/loja';
+import type { AlteracoesLoja, Loja, LojaNova } from '../../dominio/loja';
 import type { DocumentoLoja } from './lojas.esquema';
 
 function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
-  const { _id, nome, slug, corPrincipal, situacao, horarios } =
-    documento.toObject({ flattenObjectIds: true });
-  return { id: tenantIdDe(_id), nome, slug, corPrincipal, situacao, horarios };
+  const {
+    _id,
+    nome,
+    slug,
+    corPrincipal,
+    situacao,
+    horarios,
+    telefone,
+    endereco,
+  } = documento.toObject({ flattenObjectIds: true });
+  return {
+    id: tenantIdDe(_id),
+    nome,
+    slug,
+    corPrincipal,
+    situacao,
+    horarios,
+    telefone,
+    endereco,
+  };
 }
 
 export class RepositorioLojasMongodb
@@ -33,5 +50,19 @@ export class RepositorioLojasMongodb
 
   async buscarPorId(tenantId: TenantId): Promise<Loja | null> {
     return converterSeExiste(await this.modelo.findById(tenantId), paraLoja);
+  }
+
+  async atualizar(
+    tenantId: TenantId,
+    alteracoes: AlteracoesLoja,
+  ): Promise<Loja | null> {
+    return converterSeExiste(
+      await this.modelo.findByIdAndUpdate(
+        tenantId,
+        { $set: alteracoes },
+        { returnDocument: 'after' },
+      ),
+      paraLoja,
+    );
   }
 }
