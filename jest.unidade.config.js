@@ -12,4 +12,6 @@ module.exports = {
   collectCoverageFrom: ['src/**/*.ts'],
   coverageDirectory: 'coverage',
   coverageReporters: ['lcov', 'text-summary'],
+  // O conferir.sh poe 1 ao rodar o mutator, que ja executa varios npm test em paralelo.
+  ...(process.env.MAX_WORKERS_TESTE ? { maxWorkers: Number(process.env.MAX_WORKERS_TESTE) } : {}),
 };
