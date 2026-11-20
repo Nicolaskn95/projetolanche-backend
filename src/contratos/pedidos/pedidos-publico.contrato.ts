@@ -1,0 +1,179 @@
+/**
+ * Etapa 2 - Pedido pelo cliente final: checkout (RF03 a RF06, RF16, RF20, RF25, seção 5.6, RNF10),
+ * página de acompanhamento (RF17) e cancelamento pelo cliente (RF19).
+ *
+ * Rotas públicas, com a loja identificada pelo slug (RNF03, RNF08). Na página de acompanhamento, o
+ * pedido é procurado pelo token **dentro** da loja do slug: token de outra loja é PEDIDO_NAO_ENCONTRADO.
+ */
+import { z } from 'zod';
+
+import { MAXIMO_GRUPOS_POR_PRODUTO, MAXIMO_OPCOES_POR_GRUPO } from '../cardapio/cardapio.contrato';
+import { parametrosLojaPublicaSchema } from '../cardapio/cardapio-publico.contrato';
+import { centavosSchema, idSchema, telefoneSchema } from '../comum/primitivos';
+import type { DefinicaoRota } from '../comum/rotas';
+import {
+  enderecoEntregaSchema,
+  MAXIMO_ITENS_POR_PEDIDO,
+  pedidoPublicoSchema,
+  QUANTIDADE_MAXIMA_POR_ITEM,
+  TAMANHO_MAXIMO_OBSERVACAO,
+  tokenAcompanhamentoSchema,
+} from './pedidos.contrato';
+
+// ---------------------------------------------------------------------------
+// Entrada do checkout
+// ---------------------------------------------------------------------------
+
+/** Uma opção escolhida no item: o grupo e a opção, pelos identificadores do cardápio público. */
+export const opcaoEscolhidaEntradaSchema = z.object({
+  grupoId: idSchema,
+  opcaoId: idSchema,
+});
+export type OpcaoEscolhidaEntrada = z.infer<typeof opcaoEscolhidaEntradaSchema>;
+
+export const itemPedidoEntradaSchema = z.object({
+  produtoId: idSchema,
+  quantidade: z
+    .number()
+    .int('A quantidade deve ser um número inteiro.')
+    .min(1, 'A quantidade mínima é 1.')
+    .max(QUANTIDADE_MAXIMA_POR_ITEM, 'A quantidade máxima por item é 99.'),
+  /** Observação do item (RF03), ex: "tirar picles". `null` quando não há. */
+  observacao: z
+    .string()
+    .trim()
+    .min(1, 'Deixe a observação sem valor quando não houver.')
+    .max(TAMANHO_MAXIMO_OBSERVACAO, 'A observação deve ter no máximo 140 caracteres.')
+    .nullable(),
+  opcoes: z
+    .array(opcaoEscolhidaEntradaSchema)
+    .max(MAXIMO_GRUPOS_POR_PRODUTO * MAXIMO_OPCOES_POR_GRUPO, 'Opções demais no item.')
+    .refine(
+      (opcoes) => new Set(opcoes.map((opcao) => `${opcao.grupoId}:${opcao.opcaoId}`)).size === opcoes.length,
+      'Há opção repetida no item.',
+    ),
+  /**
+   * Preço de uma unidade que o cliente viu: preço base + adicionais, em centavos. **Não entra no cálculo**
+   * (RNF08): o servidor calcula o preço pelo cardápio e, se for diferente deste, recusa com
+   * CARRINHO_DESATUALIZADO para o cliente ver o preço novo (seção 5.6).
+   */
+  precoUnitarioEsperado: centavosSchema,
+});
+export type ItemPedidoEntrada = z.infer<typeof itemPedidoEntradaSchema>;
+
+/** Identificação simples (RF04): só nome e WhatsApp, sem senha nem código. */
+export const clientePedidoEntradaSchema = z.object({
+  nome: z
+    .string()
+    .trim()
+    .min(2, 'Informe seu nome.')
+    .max(80, 'O nome deve ter no máximo 80 caracteres.'),
+  /** Só dígitos, DDD + número, sem +55. */
+  whatsapp: telefoneSchema,
+});
+export type ClientePedidoEntrada = z.infer<typeof clientePedidoEntradaSchema>;
+
+/** Tipo de entrega (RF05). Retirada não tem taxa. */
+export const entregaPedidoEntradaSchema = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('retirada') }),
+  z.object({
+    tipo: z.literal('delivery'),
+    /** A taxa é a da zona da cidade e do bairro deste endereço, calculada no servidor (RF11, RNF08). */
+    endereco: enderecoEntregaSchema,
+  }),
+]);
+export type EntregaPedidoEntrada = z.infer<typeof entregaPedidoEntradaSchema>;
+
+/** Forma de pagamento (RF06, etapa 2: sem PIX). */
+export const pagamentoPedidoEntradaSchema = z.discriminatedUnion('forma', [
+  z.object({
+    forma: z.literal('dinheiro'),
+    /** "Troco para" (seção 5.3), opcional: `null` = não precisa de troco. Precisa ser >= total. */
+    trocoPara: centavosSchema.min(1, 'Informe para quanto precisa de troco.').nullable(),
+  }),
+  z.object({ forma: z.literal('cartao_entrega') }),
+]);
+export type PagamentoPedidoEntrada = z.infer<typeof pagamentoPedidoEntradaSchema>;
+
+export const criarPedidoEntradaSchema = z.object({
+  /**
+   * Chave de idempotência (RNF10: "chave de idempotência gerada no checkout"), gerada no navegador com
+   * `crypto.randomUUID()` e mantida até o pedido ser criado. A mesma chave na mesma loja devolve o pedido
+   * já criado.
+   */
+  chaveIdempotencia: z.uuid('Chave de idempotência inválida.'),
+  cliente: clientePedidoEntradaSchema,
+  itens: z
+    .array(itemPedidoEntradaSchema)
+    .min(1, 'O carrinho está vazio.')
+    .max(MAXIMO_ITENS_POR_PEDIDO, 'O pedido aceita no máximo 50 itens.'),
+  entrega: entregaPedidoEntradaSchema,
+  pagamento: pagamentoPedidoEntradaSchema,
+});
+export type CriarPedidoEntrada = z.infer<typeof criarPedidoEntradaSchema>;
+
+// ---------------------------------------------------------------------------
+// Parâmetros
+// ---------------------------------------------------------------------------
+
+export const parametrosPedidoPublicoSchema = parametrosLojaPublicaSchema.extend({
+  tokenAcompanhamento: tokenAcompanhamentoSchema,
+});
+export type ParametrosPedidoPublico = z.infer<typeof parametrosPedidoPublicoSchema>;
+
+// ---------------------------------------------------------------------------
+// Rotas
+// ---------------------------------------------------------------------------
+
+export const rotaCriarPedido = {
+  metodo: 'POST',
+  caminho: '/api/publico/lojas/:slug/pedidos',
+  acesso: 'publico',
+  descricao:
+    'Cria o pedido com Dinheiro ou Cartão na Entrega, já no status `novo`, e avisa o painel em tempo real. ' +
+    'Recalcula tudo no servidor (seção 5.2, RNF08) e confere, nesta ordem (ARQUITETURA.md, seção 11.10): loja ' +
+    'recebendo pedidos (LOJA_INDISPONIVEL, RF20), bairro atendido no Delivery (BAIRRO_NAO_ATENDIDO, RF20), itens, ' +
+    'opções e preços iguais aos que o cliente viu (CARRINHO_DESATUALIZADO, seção 5.6, com um detalhe por item no ' +
+    'campo `itens.<i>`), pedido mínimo sobre o subtotal, só no Delivery (PEDIDO_MINIMO_NAO_ATINGIDO, RF25, dúvida ' +
+    'E2-5) e troco (TROCO_INSUFICIENTE, seção 5.3, campo `pagamento.trocoPara`). Nenhum erro cria pedido. ' +
+    'Idempotente (RNF10): uma `chaveIdempotencia` já usada na loja devolve 201 com o pedido já criado, sem conferir ' +
+    'nada de novo. Sujeita a limite de requisições por IP (RNF08).',
+  entrada: { parametros: parametrosLojaPublicaSchema, corpo: criarPedidoEntradaSchema },
+  saida: { status: 201, corpo: pedidoPublicoSchema },
+  erros: [
+    'VALIDACAO',
+    'LOJA_NAO_ENCONTRADA',
+    'LOJA_INDISPONIVEL',
+    'BAIRRO_NAO_ATENDIDO',
+    'CARRINHO_DESATUALIZADO',
+    'PEDIDO_MINIMO_NAO_ATINGIDO',
+    'TROCO_INSUFICIENTE',
+    'LIMITE_REQUISICOES',
+  ],
+} as const satisfies DefinicaoRota;
+
+export const rotaObterPedidoAcompanhamento = {
+  metodo: 'GET',
+  caminho: '/api/publico/lojas/:slug/pedidos/:tokenAcompanhamento',
+  acesso: 'publico',
+  descricao:
+    'Devolve o pedido para a página de acompanhamento (RF17): status, itens, total e previsão (`previsaoEm`, ' +
+    'preenchida a partir da confirmação). Token inexistente ou de outra loja é PEDIDO_NAO_ENCONTRADO. Sem cache.',
+  entrada: { parametros: parametrosPedidoPublicoSchema },
+  saida: { status: 200, corpo: pedidoPublicoSchema },
+  erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'PEDIDO_NAO_ENCONTRADO'],
+} as const satisfies DefinicaoRota;
+
+export const rotaCancelarPedidoCliente = {
+  metodo: 'POST',
+  caminho: '/api/publico/lojas/:slug/pedidos/:tokenAcompanhamento/cancelamento',
+  acesso: 'publico',
+  descricao:
+    'O cliente cancela o pedido (RF19), só em `aguardando_pagamento` ou `novo`. O motivo gravado é fixo ' +
+    '("Cancelado pelo cliente."), porque o status Cancelado leva motivo (seção 5.1). Em qualquer outro status ' +
+    'responde TRANSICAO_STATUS_INVALIDA com a mensagem para falar com a loja (RF19). Avisa o painel e a página de ' +
+    'acompanhamento em tempo real.',
+  entrada: { parametros: parametrosPedidoPublicoSchema },
+  saida: { status: 200, corpo: pedidoPublicoSchema },
+  erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'PEDIDO_NAO_ENCONTRADO', 'TRANSICAO_STATUS_INVALIDA'],
+} as const satisfies DefinicaoRota;

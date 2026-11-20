@@ -1,5 +1,6 @@
 /**
  * Etapa 1 - RF23 (dados e horário da loja) e RF12 (logo e cor principal).
+ * Etapa 2 - RF24 (pausa de pedidos) e RF25 (pedido mínimo e tempos estimados).
  *
  * Todas as rotas daqui são do painel: a loja é sempre a da sessão (`tenantId` do token de acesso).
  * Nenhuma rota recebe identificador de loja.
@@ -8,6 +9,7 @@ import { z } from 'zod';
 
 import { CAMPO_ARQUIVO_IMAGEM } from '../comum/imagens';
 import {
+  centavosSchema,
   cepSchema,
   corHexSchema,
   horaSchema,
@@ -118,6 +120,21 @@ export const enderecoLojaSchema = z.object({
 export type EnderecoLoja = z.infer<typeof enderecoLojaSchema>;
 
 // ---------------------------------------------------------------------------
+// Regras de pedido (RF25), etapa 2
+// ---------------------------------------------------------------------------
+
+export const TEMPO_ESTIMADO_MINIMO_MINUTOS = 1;
+export const TEMPO_ESTIMADO_MAXIMO_MINUTOS = 240;
+
+/** Tempo estimado em minutos inteiros, de 1 a 240 (suposição registrada). */
+export const tempoEstimadoMinutosSchema = z
+  .number()
+  .int('Informe o tempo em minutos inteiros.')
+  .min(TEMPO_ESTIMADO_MINIMO_MINUTOS, 'O tempo estimado deve ser de pelo menos 1 minuto.')
+  .max(TEMPO_ESTIMADO_MAXIMO_MINUTOS, 'O tempo estimado deve ser de no máximo 240 minutos.');
+export type TempoEstimadoMinutos = z.infer<typeof tempoEstimadoMinutosSchema>;
+
+// ---------------------------------------------------------------------------
 // Loja vista pelo painel
 // ---------------------------------------------------------------------------
 
@@ -135,6 +152,14 @@ export const lojaPainelSchema = z.object({
   /** `null` até o lojista preencher os dados da loja. */
   endereco: enderecoLojaSchema.nullable(),
   horarios: horariosSemanaSchema,
+  /** Etapa 2 (RF24): pausa manual do recebimento de pedidos, independente do horário. */
+  pausada: z.boolean(),
+  /** Etapa 2 (RF25): mínimo do subtotal, em centavos, sem desconto e sem taxa. Zero = sem mínimo. */
+  pedidoMinimo: centavosSchema,
+  /** Etapa 2 (RF25): `null` = não informado. */
+  tempoEstimadoEntregaMinutos: tempoEstimadoMinutosSchema.nullable(),
+  /** Etapa 2 (RF25): `null` = não informado. */
+  tempoEstimadoRetiradaMinutos: tempoEstimadoMinutosSchema.nullable(),
 });
 export type LojaPainel = z.infer<typeof lojaPainelSchema>;
 
@@ -162,6 +187,18 @@ export const atualizarCorPrincipalEntradaSchema = z.object({
   corPrincipal: corHexSchema,
 });
 export type AtualizarCorPrincipalEntrada = z.infer<typeof atualizarCorPrincipalEntradaSchema>;
+
+export const definirLojaPausadaEntradaSchema = z.object({
+  pausada: z.boolean(),
+});
+export type DefinirLojaPausadaEntrada = z.infer<typeof definirLojaPausadaEntradaSchema>;
+
+export const atualizarRegrasPedidoEntradaSchema = z.object({
+  pedidoMinimo: centavosSchema,
+  tempoEstimadoEntregaMinutos: tempoEstimadoMinutosSchema.nullable(),
+  tempoEstimadoRetiradaMinutos: tempoEstimadoMinutosSchema.nullable(),
+});
+export type AtualizarRegrasPedidoEntrada = z.infer<typeof atualizarRegrasPedidoEntradaSchema>;
 
 // ---------------------------------------------------------------------------
 // Rotas
@@ -237,4 +274,32 @@ export const rotaRemoverLogo = {
   entrada: {},
   saida: { status: 204 },
   erros: [...ERROS_ROTA_AUTENTICADA],
+} as const satisfies DefinicaoRota;
+
+// ---------------------------------------------------------------------------
+// Rotas da etapa 2
+// ---------------------------------------------------------------------------
+
+export const rotaDefinirLojaPausada = {
+  metodo: 'PATCH',
+  caminho: '/api/painel/loja/pausada',
+  acesso: 'lojista',
+  descricao:
+    'Pausa ou retoma o recebimento de pedidos (RF24), independente do horário. Vale na hora: o pedido ' +
+    'seguinte já é recusado com LOJA_INDISPONIVEL. Pedidos já recebidos não mudam.',
+  entrada: { corpo: definirLojaPausadaEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
+export const rotaAtualizarRegrasPedido = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/regras-pedido',
+  acesso: 'lojista',
+  descricao:
+    'Substitui o pedido mínimo e os tempos estimados de entrega e de retirada (RF25). ' +
+    'Pedidos já criados não mudam.',
+  entrada: { corpo: atualizarRegrasPedidoEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;

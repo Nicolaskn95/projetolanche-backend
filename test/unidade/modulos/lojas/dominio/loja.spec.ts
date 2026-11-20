@@ -5,7 +5,7 @@ import {
 } from '../../../../../src/modulos/lojas/dominio/loja';
 
 describe('novaLoja', () => {
-  it('cria a loja em teste, com horários vazios (fechada), a cor padrão e sem logo, telefone nem endereço', () => {
+  it('cria a loja em teste, com horários vazios (fechada), a cor padrão, sem logo, telefone nem endereço, sem pausa, sem pedido mínimo e sem tempos estimados', () => {
     expect(novaLoja({ nome: 'Lanche do Zé', slug: 'lanche-do-ze' })).toEqual({
       nome: 'Lanche do Zé',
       slug: 'lanche-do-ze',
@@ -14,6 +14,10 @@ describe('novaLoja', () => {
       situacao: 'teste',
       telefone: null,
       endereco: null,
+      pausada: false,
+      pedidoMinimo: 0,
+      tempoEstimadoEntregaMinutos: null,
+      tempoEstimadoRetiradaMinutos: null,
       horarios: {
         domingo: [],
         segunda: [],

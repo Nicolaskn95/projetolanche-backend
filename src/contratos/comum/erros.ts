@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-/** Códigos de erro das etapas 0 e 1. Novos códigos são acrescentados aqui a cada etapa. */
+/** Códigos de erro das etapas 0 a 2. Novos códigos são acrescentados aqui a cada etapa. */
 export const CODIGOS_ERRO = [
   // Genéricos
   'VALIDACAO',
@@ -35,6 +35,17 @@ export const CODIGOS_ERRO = [
   // Imagens (RNF17)
   'IMAGEM_MUITO_GRANDE',
   'FORMATO_IMAGEM_INVALIDO',
+  // Etapa 2 - Zonas de entrega (RF11)
+  'ZONA_ENTREGA_NAO_ENCONTRADA',
+  'ZONA_ENTREGA_DUPLICADA',
+  // Etapa 2 - Pedidos (RF03 a RF06, RF09, RF16, RF17, RF19, RF20, RF25, RF26, seção 5.6)
+  'PEDIDO_NAO_ENCONTRADO',
+  'LOJA_INDISPONIVEL',
+  'CARRINHO_DESATUALIZADO',
+  'BAIRRO_NAO_ATENDIDO',
+  'PEDIDO_MINIMO_NAO_ATINGIDO',
+  'TROCO_INSUFICIENTE',
+  'TRANSICAO_STATUS_INVALIDA',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -73,6 +84,15 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   ORDEM_INVALIDA: 422,
   IMAGEM_MUITO_GRANDE: 413,
   FORMATO_IMAGEM_INVALIDO: 415,
+  ZONA_ENTREGA_NAO_ENCONTRADA: 404,
+  ZONA_ENTREGA_DUPLICADA: 409,
+  PEDIDO_NAO_ENCONTRADO: 404,
+  LOJA_INDISPONIVEL: 409,
+  CARRINHO_DESATUALIZADO: 409,
+  BAIRRO_NAO_ATENDIDO: 422,
+  PEDIDO_MINIMO_NAO_ATINGIDO: 422,
+  TROCO_INSUFICIENTE: 422,
+  TRANSICAO_STATUS_INVALIDA: 422,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

@@ -1,9 +1,11 @@
 import {
   COR_PRINCIPAL_PADRAO,
+  type Centavos,
   type EnderecoLoja,
   type HorariosSemana,
   type Slug,
   type Telefone,
+  type TempoEstimadoMinutos,
 } from '../../../contratos';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 
@@ -11,8 +13,8 @@ import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 export type SituacaoLoja = 'teste' | 'ativa' | 'inadimplente' | 'bloqueada';
 
 /**
- * Loja (tenant), com os campos usados até a fatia B6. Os campos das etapas seguintes
- * (pausa, WhatsApp, Mercado Pago) ganham o padrão no esquema do banco.
+ * Loja (tenant), com os campos usados até a fatia B12. Os campos das etapas seguintes
+ * (WhatsApp, Mercado Pago) ganham o padrão no esquema do banco.
  */
 export interface Loja {
   readonly id: TenantId;
@@ -27,11 +29,30 @@ export interface Loja {
   readonly telefone: Telefone | null;
   /** `null` até o lojista preencher os dados da loja. */
   readonly endereco: EnderecoLoja | null;
+  /** Pausa manual do recebimento de pedidos, independente do horário (RF24). */
+  readonly pausada: boolean;
+  /** Mínimo do subtotal, em centavos (RF25); zero = sem mínimo. */
+  readonly pedidoMinimo: Centavos;
+  /** Minutos de 1 a 240 (RF25); `null` = não informado. */
+  readonly tempoEstimadoEntregaMinutos: TempoEstimadoMinutos | null;
+  /** Minutos de 1 a 240 (RF25); `null` = não informado. */
+  readonly tempoEstimadoRetiradaMinutos: TempoEstimadoMinutos | null;
 }
 
 /** O que o lojista altera pelo painel. O slug não muda depois do cadastro (RF21). */
 export type AlteracoesLoja = Partial<
-  Pick<Loja, 'nome' | 'telefone' | 'endereco' | 'horarios' | 'corPrincipal'>
+  Pick<
+    Loja,
+    | 'nome'
+    | 'telefone'
+    | 'endereco'
+    | 'horarios'
+    | 'corPrincipal'
+    | 'pausada'
+    | 'pedidoMinimo'
+    | 'tempoEstimadoEntregaMinutos'
+    | 'tempoEstimadoRetiradaMinutos'
+  >
 >;
 
 export type LojaNova = Omit<Loja, 'id'>;
@@ -43,7 +64,8 @@ export interface DadosLojaNova {
 
 /**
  * Loja recém-cadastrada: em teste, horários vazios (portanto fechada), cor padrão, sem logo,
- * telefone nem endereço (ARQUITETURA.md, 12.1).
+ * telefone nem endereço (ARQUITETURA.md, 12.1); sem pausa, sem pedido mínimo e sem tempos
+ * estimados (ARQUITETURA-BANCO.md, 4.2).
  */
 export function novaLoja(dados: DadosLojaNova): LojaNova {
   const horarios: HorariosSemana = {
@@ -64,6 +86,10 @@ export function novaLoja(dados: DadosLojaNova): LojaNova {
     horarios,
     telefone: null,
     endereco: null,
+    pausada: false,
+    pedidoMinimo: 0,
+    tempoEstimadoEntregaMinutos: null,
+    tempoEstimadoRetiradaMinutos: null,
   };
 }
 

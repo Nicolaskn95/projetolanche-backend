@@ -59,7 +59,7 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
   });
 
   describe('obter', () => {
-    it('devolve a loja da sessão no formato do painel, sem logo, telefone nem endereço na loja nova', async () => {
+    it('devolve a loja da sessão no formato do painel; a loja nova vem sem logo, telefone, endereço, pausa, pedido mínimo nem tempos', async () => {
       const loja = await configurar.obter(ana.id);
 
       expect(lojaPainelSchema.parse(loja)).toEqual(loja);
@@ -72,6 +72,10 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
         telefone: null,
         endereco: null,
         horarios: ana.horarios,
+        pausada: false,
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
       });
     });
 

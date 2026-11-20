@@ -1,6 +1,6 @@
 import { getModelToken } from '@nestjs/mongoose';
 import type { TestingModule } from '@nestjs/testing';
-import type { Model } from 'mongoose';
+import { Types, type Model } from 'mongoose';
 
 import type { EnderecoLoja } from '../../../../../../src/contratos';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
@@ -64,6 +64,57 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
     });
     expect(gravada?.criadoEm).toBeInstanceOf(Date);
     expect(gravada?.whatsapp.atualizadoEm).toBeInstanceOf(Date);
+  });
+
+  it('lê a loja gravada antes da etapa 2, sem pausa, pedido mínimo nem tempos no documento, com os padrões', async () => {
+    const criada = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche antigo', slug: 'lanche-antigo' }),
+    );
+    await modelo.collection.updateOne(
+      { _id: new Types.ObjectId(criada.id) },
+      {
+        $unset: {
+          pausada: '',
+          pedidoMinimo: '',
+          tempoEstimadoEntregaMinutos: '',
+          tempoEstimadoRetiradaMinutos: '',
+        },
+      },
+    );
+    expect(
+      await modelo.collection.findOne({ slug: 'lanche-antigo' }),
+    ).not.toHaveProperty('pausada');
+
+    expect(await repositorio.buscarPorId(criada.id)).toEqual(criada);
+  });
+
+  it('grava e lê de volta a pausa e as regras de pedido', async () => {
+    const criada = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche do Zé', slug: 'lanche-do-ze' }),
+    );
+    const regras = {
+      pausada: true,
+      pedidoMinimo: 2500,
+      tempoEstimadoEntregaMinutos: 45,
+      tempoEstimadoRetiradaMinutos: 20,
+    };
+
+    expect(await repositorio.atualizar(criada.id, regras)).toEqual({
+      ...criada,
+      ...regras,
+    });
+    expect(await modelo.findById(criada.id).lean()).toMatchObject(regras);
+    expect(
+      await repositorio.atualizar(criada.id, {
+        pausada: false,
+        tempoEstimadoEntregaMinutos: null,
+      }),
+    ).toEqual({
+      ...criada,
+      ...regras,
+      pausada: false,
+      tempoEstimadoEntregaMinutos: null,
+    });
   });
 
   it('responde SLUG_INDISPONIVEL quando o slug já é de outra loja', async () => {

@@ -12,11 +12,20 @@ export function daSessao(loja: Loja | null): Loja {
   return loja;
 }
 
+/** Pausa (RF24) e regras de pedido (RF25): só o painel as vê como estão gravadas. */
+type RegrasPedidoPainel = Pick<
+  LojaPainel,
+  | 'pausada'
+  | 'pedidoMinimo'
+  | 'tempoEstimadoEntregaMinutos'
+  | 'tempoEstimadoRetiradaMinutos'
+>;
+
 /** O que o painel e o cliente final veem da loja; o banco guarda só a chave do logo. */
 export function dadosVisiveisDe(
   loja: Loja,
   urls: UrlsImagens,
-): Omit<LojaPainel, 'id'> {
+): Omit<LojaPainel, 'id' | keyof RegrasPedidoPainel> {
   const { nome, slug, logoChave, corPrincipal, telefone, endereco } = loja;
   return {
     nome,
@@ -31,5 +40,18 @@ export function dadosVisiveisDe(
 
 /** Loja no formato do painel. */
 export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
-  return { id: loja.id, ...dadosVisiveisDe(loja, urls) };
+  const {
+    pausada,
+    pedidoMinimo,
+    tempoEstimadoEntregaMinutos,
+    tempoEstimadoRetiradaMinutos,
+  } = loja;
+  return {
+    id: loja.id,
+    ...dadosVisiveisDe(loja, urls),
+    pausada,
+    pedidoMinimo,
+    tempoEstimadoEntregaMinutos,
+    tempoEstimadoRetiradaMinutos,
+  };
 }

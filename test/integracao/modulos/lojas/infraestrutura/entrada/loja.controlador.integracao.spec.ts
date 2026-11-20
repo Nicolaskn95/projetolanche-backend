@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { Types, type Model } from 'mongoose';
 import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types';
@@ -124,7 +124,7 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
   });
 
   describe('GET /api/painel/loja', () => {
-    it('devolve a loja da sessão, recém-criada: cor padrão, sem logo, telefone nem endereço, semana vazia', async () => {
+    it('devolve a loja da sessão, recém-criada: cor padrão, sem logo, telefone nem endereço, semana vazia, sem pausa, sem mínimo e sem tempos', async () => {
       expect(lojaDa(await obter(ana.token))).toEqual({
         id: ana.lojaId,
         nome: 'Lanche ana',
@@ -134,6 +134,33 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
         telefone: null,
         endereco: null,
         horarios: SEMANA_VAZIA,
+        pausada: false,
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
+      });
+    });
+
+    it('loja gravada antes da etapa 2, sem os campos de pausa e regras no documento, sai com os padrões', async () => {
+      await app
+        .get<Model<unknown>>(getModelToken(MODELO_LOJAS), { strict: false })
+        .collection.updateOne(
+          { _id: new Types.ObjectId(ana.lojaId) },
+          {
+            $unset: {
+              pausada: '',
+              pedidoMinimo: '',
+              tempoEstimadoEntregaMinutos: '',
+              tempoEstimadoRetiradaMinutos: '',
+            },
+          },
+        );
+
+      expect(lojaDa(await obter(ana.token))).toMatchObject({
+        pausada: false,
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
       });
     });
 

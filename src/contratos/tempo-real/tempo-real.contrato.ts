@@ -1,0 +1,95 @@
+/**
+ * Etapa 2 - Tempo real (Socket.io): Kanban do lojista (RF09) e página de acompanhamento (RF17).
+ *
+ * Formato e regras gerais em `comum/tempo-real.ts`. Resumo:
+ * - Servidor Socket.io no caminho `CAMINHO_TEMPO_REAL`, com dois canais (namespaces): `/painel` e `/acompanhamento`.
+ * - A sala é escolhida pelo servidor a partir da autenticação do handshake; o cliente nunca informa
+ *   `tenantId` nem sala (RNF08).
+ * - Os eventos só avisam. A cada conexão e reconexão o cliente chama a rota HTTP de leitura
+ *   (`rotaListarPedidosPainel` ou `rotaObterPedidoAcompanhamento`), que é a fonte da verdade.
+ * - Na etapa 2 só o servidor emite eventos.
+ */
+import { z } from 'zod';
+
+import { formatoSlugSchema } from '../comum/primitivos';
+import type { DefinicaoCanalTempoReal, DefinicaoEventoTempoReal } from '../comum/tempo-real';
+import {
+  pedidoPainelSchema,
+  pedidoPublicoSchema,
+  tokenAcompanhamentoSchema,
+} from '../pedidos/pedidos.contrato';
+
+// ---------------------------------------------------------------------------
+// Canais
+// ---------------------------------------------------------------------------
+
+export const autenticacaoCanalPainelSchema = z.object({
+  /** O token de acesso atual da sessão do lojista (o mesmo do `Authorization: Bearer`). */
+  tokenAcesso: z.string().min(1),
+});
+export type AutenticacaoCanalPainel = z.infer<typeof autenticacaoCanalPainelSchema>;
+
+export const canalPainel = {
+  namespace: '/painel',
+  descricao:
+    'Painel do lojista (RF09). O servidor valida o token de acesso (papel lojista) e põe a conexão na sala da ' +
+    'loja do token (RNF08: o tenant vem da sessão). Quando o token expira, o servidor desconecta (RNF08: sessão de ' +
+    'curta duração); o cliente renova a sessão e reconecta com o token novo (o `auth` do cliente é uma função que ' +
+    'lê o token atual).',
+  autenticacao: autenticacaoCanalPainelSchema,
+  sala: 'loja:<tenantId>',
+  errosConexao: ['VALIDACAO', 'NAO_AUTENTICADO', 'ACESSO_NEGADO'],
+} as const satisfies DefinicaoCanalTempoReal;
+
+export const autenticacaoCanalAcompanhamentoSchema = z.object({
+  slug: formatoSlugSchema,
+  tokenAcompanhamento: tokenAcompanhamentoSchema,
+});
+export type AutenticacaoCanalAcompanhamento = z.infer<typeof autenticacaoCanalAcompanhamentoSchema>;
+
+export const canalAcompanhamento = {
+  namespace: '/acompanhamento',
+  descricao:
+    'Página de acompanhamento do cliente (RF17: atualizada sem recarregar). O servidor procura o pedido pelo token ' +
+    'dentro da loja do slug, como `rotaObterPedidoAcompanhamento`, e põe a conexão na sala do pedido.',
+  autenticacao: autenticacaoCanalAcompanhamentoSchema,
+  sala: 'pedido:<pedidoId>',
+  errosConexao: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'PEDIDO_NAO_ENCONTRADO'],
+} as const satisfies DefinicaoCanalTempoReal;
+
+// ---------------------------------------------------------------------------
+// Eventos
+// ---------------------------------------------------------------------------
+
+export const cargaPedidoPainelSchema = z.object({ pedido: pedidoPainelSchema });
+export type CargaPedidoPainel = z.infer<typeof cargaPedidoPainelSchema>;
+
+export const cargaPedidoPublicoSchema = z.object({ pedido: pedidoPublicoSchema });
+export type CargaPedidoPublico = z.infer<typeof cargaPedidoPublicoSchema>;
+
+export const eventoPedidoRecebido = {
+  nome: 'pedido:recebido',
+  canal: '/painel',
+  descricao:
+    'Um pedido chegou ao status `novo` (RF09): na etapa 2, logo depois de criado. O painel põe o pedido na ' +
+    'coluna Novo e toca o alerta sonoro. Emitido uma vez por pedido, nunca na repetição idempotente da criação (RNF10).',
+  carga: cargaPedidoPainelSchema,
+} as const satisfies DefinicaoEventoTempoReal;
+
+export const eventoPedidoAtualizadoPainel = {
+  nome: 'pedido:atualizado',
+  canal: '/painel',
+  descricao:
+    'O status de um pedido mudou, pelo lojista ou pelo cliente cancelando (RF19). O painel troca o pedido pelo ' +
+    'da carga, que já traz `acoes` recalculadas; pedido recusado ou cancelado sai das colunas (seção 5.1).',
+  carga: cargaPedidoPainelSchema,
+} as const satisfies DefinicaoEventoTempoReal;
+
+export const eventoPedidoAtualizadoAcompanhamento = {
+  nome: 'pedido:atualizado',
+  canal: '/acompanhamento',
+  descricao:
+    'O status do pedido mudou (RF17). A página troca o pedido pelo da carga, sem recarregar. Emitido junto com ' +
+    '`eventoPedidoAtualizadoPainel`, para a mesma mudança.',
+  carga: cargaPedidoPublicoSchema,
+} as const satisfies DefinicaoEventoTempoReal;
