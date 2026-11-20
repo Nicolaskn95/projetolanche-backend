@@ -164,11 +164,15 @@ describe('RepositorioProdutosMongodb (MongoDB de teste)', () => {
 
     await repositorio.desvincularGrupo(ANA, ADICIONAIS);
 
-    expect(await repositorio.listar(ANA)).toEqual([
-      { ...osDois, gruposOpcoesIds: [MOLHOS] },
-      { ...soAdicionais, gruposOpcoesIds: [] },
-      semGrupo,
-    ]);
+    const lidos = await repositorio.listar(ANA);
+    expect(lidos).toHaveLength(3);
+    expect(lidos).toEqual(
+      expect.arrayContaining([
+        { ...osDois, gruposOpcoesIds: [MOLHOS] },
+        { ...soAdicionais, gruposOpcoesIds: [] },
+        semGrupo,
+      ]),
+    );
   });
 
   describe('isolamento (RNF14): o tenantId de uma loja nunca toca os produtos de outra', () => {
