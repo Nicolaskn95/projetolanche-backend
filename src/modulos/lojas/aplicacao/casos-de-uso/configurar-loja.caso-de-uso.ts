@@ -2,6 +2,8 @@ import type {
   AtualizarCorPrincipalEntrada,
   AtualizarDadosLojaEntrada,
   AtualizarHorariosLojaEntrada,
+  AtualizarRegrasPedidoEntrada,
+  DefinirLojaPausadaEntrada,
   LojaPainel,
 } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
@@ -12,8 +14,9 @@ import { daSessao, lojaPainelDe } from '../loja-painel';
 import type { RepositorioLojas } from '../portas/repositorio-lojas.porta';
 
 /**
- * Dados, horário de funcionamento (RF23) e cor principal (RF12) da loja da sessão, pelo painel.
- * Cada atualização substitui só a parte nomeada e devolve a loja inteira.
+ * Dados, horário de funcionamento (RF23), cor principal (RF12), pausa (RF24) e regras de pedido
+ * (RF25) da loja da sessão, pelo painel. Cada atualização substitui só a parte nomeada e devolve a
+ * loja inteira.
  */
 export class ConfigurarLoja {
   constructor(
@@ -29,12 +32,17 @@ export class ConfigurarLoja {
   }
 
   /**
-   * Substitui nome, telefone e endereço (RF23) ou a cor principal (RF12). O horário tem a própria
-   * operação, porque passa pela regra de sobreposição.
+   * Substitui nome, telefone e endereço (RF23), a cor principal (RF12), a pausa (RF24) ou o pedido
+   * mínimo e os tempos estimados (RF25). O horário tem a própria operação, porque passa pela regra
+   * de sobreposição.
    */
   atualizar(
     tenantId: TenantId,
-    entrada: AtualizarDadosLojaEntrada | AtualizarCorPrincipalEntrada,
+    entrada:
+      | AtualizarDadosLojaEntrada
+      | AtualizarCorPrincipalEntrada
+      | DefinirLojaPausadaEntrada
+      | AtualizarRegrasPedidoEntrada,
   ): Promise<LojaPainel> {
     return this.gravar(tenantId, entrada);
   }

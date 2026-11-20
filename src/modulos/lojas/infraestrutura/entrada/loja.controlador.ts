@@ -4,12 +4,16 @@ import {
   rotaAtualizarCorPrincipal,
   rotaAtualizarDadosLoja,
   rotaAtualizarHorariosLoja,
+  rotaAtualizarRegrasPedido,
+  rotaDefinirLojaPausada,
   rotaEnviarLogo,
   rotaObterLoja,
   rotaRemoverLogo,
   type AtualizarCorPrincipalEntrada,
   type AtualizarDadosLojaEntrada,
   type AtualizarHorariosLojaEntrada,
+  type AtualizarRegrasPedidoEntrada,
+  type DefinirLojaPausadaEntrada,
   type LojaPainel,
 } from '../../../../contratos';
 import type { ArquivoEnviado } from '../../../../compartilhado/imagens/gravacao-imagens';
@@ -22,7 +26,7 @@ import { ConfigurarLoja } from '../../aplicacao/casos-de-uso/configurar-loja.cas
 import { TrocarLogo } from '../../aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
 
 /**
- * Rotas de `/api/painel/loja` (RF23, RF12). A loja é sempre a do token de acesso: nenhuma rota
+ * Rotas de `/api/painel/loja` (RF23, RF12, RF24, RF25). A loja é sempre a do token de acesso: nenhuma rota
  * recebe identificador de loja (ARQUITETURA.md, seção 5.3).
  */
 @Controller()
@@ -60,6 +64,24 @@ export class LojaControlador {
     @TenantAtual() tenantId: TenantId,
     @Entrada(rotaAtualizarCorPrincipal, 'corpo')
     entrada: AtualizarCorPrincipalEntrada,
+  ): Promise<LojaPainel> {
+    return this.configurarLoja.atualizar(tenantId, entrada);
+  }
+
+  @Rota(rotaDefinirLojaPausada)
+  definirPausada(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaDefinirLojaPausada, 'corpo')
+    entrada: DefinirLojaPausadaEntrada,
+  ): Promise<LojaPainel> {
+    return this.configurarLoja.atualizar(tenantId, entrada);
+  }
+
+  @Rota(rotaAtualizarRegrasPedido)
+  atualizarRegrasPedido(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaAtualizarRegrasPedido, 'corpo')
+    entrada: AtualizarRegrasPedidoEntrada,
   ): Promise<LojaPainel> {
     return this.configurarLoja.atualizar(tenantId, entrada);
   }

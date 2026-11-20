@@ -360,6 +360,196 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
     });
   });
 
+  describe('PATCH /api/painel/loja/pausada (RF24)', () => {
+    const pausar = (token: string, corpo: object) =>
+      request(app.getHttpServer())
+        .patch('/api/painel/loja/pausada')
+        .set('Authorization', `Bearer ${token}`)
+        .send(corpo);
+
+    it('pausa e retoma, respondendo 200 com a loja inteira no estado novo', async () => {
+      const antes = lojaDa(await obter(ana.token));
+
+      const pausada = lojaDa(await pausar(ana.token, { pausada: true }));
+
+      expect(pausada).toEqual({ ...antes, pausada: true });
+      expect(lojaDa(await obter(ana.token)).pausada).toBe(true);
+
+      const retomada = lojaDa(await pausar(ana.token, { pausada: false }));
+
+      expect(retomada).toEqual(antes);
+      expect(lojaDa(await obter(ana.token)).pausada).toBe(false);
+    });
+
+    it('usa só o tenant do token: tenantId e id no corpo são ignorados', async () => {
+      lojaDa(
+        await pausar(ana.token, {
+          pausada: true,
+          tenantId: beto.lojaId,
+          id: beto.lojaId,
+        }),
+      );
+
+      expect(lojaDa(await obter(ana.token)).pausada).toBe(true);
+      expect(lojaDa(await obter(beto.token)).pausada).toBe(false);
+    });
+
+    it.each([
+      ['sem o campo', {}],
+      ['com texto no lugar do booleano', { pausada: 'sim' }],
+      ['com null', { pausada: null }],
+    ])(
+      'responde 400 VALIDACAO no campo pausada %s, sem mudar a loja',
+      async (_caso, corpo) => {
+        const erro = erroDa(await pausar(ana.token, corpo), 400, 'VALIDACAO');
+
+        expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
+          'pausada',
+        ]);
+        expect(lojaDa(await obter(ana.token)).pausada).toBe(false);
+      },
+    );
+
+    it('responde 401 NAO_AUTENTICADO sem token de acesso', async () => {
+      erroDa(
+        await request(app.getHttpServer())
+          .patch('/api/painel/loja/pausada')
+          .send({ pausada: true }),
+        401,
+        'NAO_AUTENTICADO',
+      );
+    });
+  });
+
+  describe('PUT /api/painel/loja/regras-pedido (RF25)', () => {
+    const REGRAS = {
+      pedidoMinimo: 2500,
+      tempoEstimadoEntregaMinutos: 45,
+      tempoEstimadoRetiradaMinutos: 20,
+    };
+
+    it('substitui o pedido mínimo e os dois tempos e devolve a loja inteira', async () => {
+      const antes = lojaDa(await obter(ana.token));
+
+      const loja = lojaDa(await atualizar('regras-pedido', ana.token, REGRAS));
+
+      expect(loja).toEqual({ ...antes, ...REGRAS });
+      expect(lojaDa(await obter(ana.token))).toEqual(loja);
+      expect(lojaDa(await obter(beto.token))).toMatchObject({
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
+      });
+    });
+
+    it('aceita null nos tempos (não informado), zero no mínimo e os limites 1 e 240', async () => {
+      lojaDa(await atualizar('regras-pedido', ana.token, REGRAS));
+
+      expect(
+        lojaDa(
+          await atualizar('regras-pedido', ana.token, {
+            pedidoMinimo: 0,
+            tempoEstimadoEntregaMinutos: null,
+            tempoEstimadoRetiradaMinutos: null,
+          }),
+        ),
+      ).toMatchObject({
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
+      });
+      expect(
+        lojaDa(
+          await atualizar('regras-pedido', ana.token, {
+            pedidoMinimo: 1,
+            tempoEstimadoEntregaMinutos: 240,
+            tempoEstimadoRetiradaMinutos: 1,
+          }),
+        ),
+      ).toMatchObject({
+        pedidoMinimo: 1,
+        tempoEstimadoEntregaMinutos: 240,
+        tempoEstimadoRetiradaMinutos: 1,
+      });
+    });
+
+    it.each([
+      ['tempoEstimadoEntregaMinutos', 0],
+      ['tempoEstimadoEntregaMinutos', 241],
+      ['tempoEstimadoEntregaMinutos', 30.5],
+      ['tempoEstimadoRetiradaMinutos', 0],
+      ['tempoEstimadoRetiradaMinutos', 241],
+      ['tempoEstimadoRetiradaMinutos', 12.5],
+      ['pedidoMinimo', -1],
+      ['pedidoMinimo', 10.5],
+    ])(
+      'responde 400 VALIDACAO no campo %s com %s, sem gravar nada',
+      async (campo, valor) => {
+        const erro = erroDa(
+          await atualizar('regras-pedido', ana.token, {
+            ...REGRAS,
+            [campo]: valor,
+          }),
+          400,
+          'VALIDACAO',
+        );
+
+        expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([campo]);
+        expect(lojaDa(await obter(ana.token))).toMatchObject({
+          pedidoMinimo: 0,
+          tempoEstimadoEntregaMinutos: null,
+          tempoEstimadoRetiradaMinutos: null,
+        });
+      },
+    );
+
+    it('não muda nome, telefone, endereço, horários, cor, logo nem pausa', async () => {
+      lojaDa(await atualizar('dados', ana.token, DADOS));
+      lojaDa(
+        await atualizar('horarios', ana.token, {
+          horarios: {
+            ...SEMANA_VAZIA,
+            sexta: [{ abertura: '18:00', fechamento: '02:00' }],
+          },
+        }),
+      );
+      lojaDa(
+        await atualizar('cor-principal', ana.token, {
+          corPrincipal: '#1D4ED8',
+        }),
+      );
+      lojaDa(
+        await request(app.getHttpServer())
+          .put('/api/painel/loja/logo')
+          .set('Authorization', `Bearer ${ana.token}`)
+          .attach('arquivo', await imagem(400), 'logo.png'),
+      );
+      lojaDa(
+        await request(app.getHttpServer())
+          .patch('/api/painel/loja/pausada')
+          .set('Authorization', `Bearer ${ana.token}`)
+          .send({ pausada: true }),
+      );
+      const antes = lojaDa(await obter(ana.token));
+      expect(antes.logoUrl).not.toBeNull();
+
+      const loja = lojaDa(await atualizar('regras-pedido', ana.token, REGRAS));
+
+      expect(loja).toEqual({ ...antes, ...REGRAS });
+      expect(lojaDa(await obter(ana.token))).toEqual({ ...antes, ...REGRAS });
+    });
+
+    it('responde 401 NAO_AUTENTICADO sem token de acesso', async () => {
+      erroDa(
+        await request(app.getHttpServer())
+          .put('/api/painel/loja/regras-pedido')
+          .send(REGRAS),
+        401,
+        'NAO_AUTENTICADO',
+      );
+    });
+  });
+
   describe('logo (RF12, RNF17)', () => {
     const { armazenamento } = lerConfiguracao(process.env);
 

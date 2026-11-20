@@ -196,4 +196,72 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
       ).rejects.toMatchObject(NAO_AUTENTICADO);
     });
   });
+
+  describe('atualizar com a pausa (RF24)', () => {
+    it('pausa e retoma, devolvendo a loja inteira com o estado novo', async () => {
+      const pausada = await configurar.atualizar(ana.id, { pausada: true });
+
+      expect(pausada).toEqual({
+        ...(await configurar.obter(ana.id)),
+        pausada: true,
+      });
+      expect(pausada.pausada).toBe(true);
+      expect((await configurar.obter(outra.id)).pausada).toBe(false);
+
+      const retomada = await configurar.atualizar(ana.id, { pausada: false });
+
+      expect(retomada).toEqual({ ...pausada, pausada: false });
+    });
+
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(
+        configurar.atualizar(INEXISTENTE, { pausada: true }),
+      ).rejects.toMatchObject(NAO_AUTENTICADO);
+    });
+  });
+
+  describe('atualizar com as regras de pedido (RF25)', () => {
+    const REGRAS = {
+      pedidoMinimo: 2500,
+      tempoEstimadoEntregaMinutos: 45,
+      tempoEstimadoRetiradaMinutos: 20,
+    };
+
+    it('substitui o pedido mínimo e os dois tempos e mantém o resto da loja', async () => {
+      await configurar.atualizar(ana.id, DADOS);
+      const antes = await configurar.obter(ana.id);
+
+      const loja = await configurar.atualizar(ana.id, REGRAS);
+
+      expect(loja).toEqual({ ...antes, ...REGRAS });
+      expect(await configurar.obter(ana.id)).toEqual(loja);
+      expect(await configurar.obter(outra.id)).toMatchObject({
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
+      });
+    });
+
+    it('aceita voltar os tempos para não informado e o mínimo para zero', async () => {
+      await configurar.atualizar(ana.id, REGRAS);
+
+      const loja = await configurar.atualizar(ana.id, {
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
+      });
+
+      expect(loja).toMatchObject({
+        pedidoMinimo: 0,
+        tempoEstimadoEntregaMinutos: null,
+        tempoEstimadoRetiradaMinutos: null,
+      });
+    });
+
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(
+        configurar.atualizar(INEXISTENTE, REGRAS),
+      ).rejects.toMatchObject(NAO_AUTENTICADO);
+    });
+  });
 });
