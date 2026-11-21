@@ -24,4 +24,5 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     estiloCaminho: true,
     urlPublica: 'http://imagens.teste/projetolanche',
   },
+  viacepUrl: 'http://nao-usado/ws',
 };

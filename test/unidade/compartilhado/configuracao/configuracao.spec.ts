@@ -25,6 +25,7 @@ const ambienteValido = {
   ARMAZENAMENTO_REGIAO: 'auto',
   ARMAZENAMENTO_ESTILO_CAMINHO: 'true',
   ARMAZENAMENTO_URL_PUBLICA: 'http://localhost:9000/projetolanche',
+  VIACEP_URL: 'https://viacep.com.br/ws',
 };
 
 describe('lerConfiguracao', () => {
@@ -57,6 +58,7 @@ describe('lerConfiguracao', () => {
         estiloCaminho: true,
         urlPublica: 'http://localhost:9000/projetolanche',
       },
+      viacepUrl: 'https://viacep.com.br/ws',
     });
   });
 
@@ -96,6 +98,15 @@ describe('lerConfiguracao', () => {
         ARMAZENAMENTO_URL_PUBLICA: 'http://localhost:9000/projetolanche/',
       }),
     ).toThrow('ARMAZENAMENTO_URL_PUBLICA');
+  });
+
+  it('recusa VIACEP_URL terminada em barra, que geraria // na consulta (seção 9.2)', () => {
+    expect(() =>
+      lerConfiguracao({
+        ...ambienteValido,
+        VIACEP_URL: 'https://viacep.com.br/ws/',
+      }),
+    ).toThrow('VIACEP_URL');
   });
 
   it('lê as credenciais do SMTP e a conexão TLS quando informadas', () => {
@@ -195,6 +206,8 @@ describe('lerConfiguracao', () => {
     ['SMTP_PORTA', '65536'],
     ['SMTP_SEGURO', 'sim'],
     ['EMAIL_REMETENTE', 'sem-arroba'],
+    ['VIACEP_URL', ''],
+    ['VIACEP_URL', 'viacep.com.br/ws'],
   ])('recusa %s com o valor %p', (variavel, valor) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),

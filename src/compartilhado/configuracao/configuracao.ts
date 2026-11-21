@@ -27,6 +27,12 @@ const textoObrigatorioSchema = z.string().min(1, 'Informe um valor.');
 
 const urlHttpSchema = z.url({ protocol: /^https?$/ });
 
+// Base que recebe "/" + resto do caminho: sem barra no fim, para não gerar "//".
+const urlBaseSchema = urlHttpSchema.refine(
+  (url) => !url.endsWith('/'),
+  'Não termine com barra.',
+);
+
 const ambienteSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -55,10 +61,9 @@ const ambienteSchema = z
     ARMAZENAMENTO_REGIAO: textoObrigatorioSchema,
     ARMAZENAMENTO_ESTILO_CAMINHO: booleanoSchema,
     // A URL pública é ARMAZENAMENTO_URL_PUBLICA + "/" + chave (ARQUITETURA.md, seção 10).
-    ARMAZENAMENTO_URL_PUBLICA: urlHttpSchema.refine(
-      (url) => !url.endsWith('/'),
-      'Não termine com barra.',
-    ),
+    ARMAZENAMENTO_URL_PUBLICA: urlBaseSchema,
+    // A consulta é VIACEP_URL + "/" + cep + "/json/" (ARQUITETURA.md, seção 9.2; RF16).
+    VIACEP_URL: urlBaseSchema,
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const credenciais = credenciaisSmtp(SMTP_USUARIO, SMTP_SENHA);
@@ -121,6 +126,8 @@ export interface Configuracao {
   /** Endereço "De" dos e-mails enviados pela plataforma. */
   readonly emailRemetente: string;
   readonly armazenamento: ConfiguracaoArmazenamento;
+  /** Base da API do ViaCEP, sem barra no fim (RF16, RNF16). */
+  readonly viacepUrl: string;
 }
 
 /** Token de injeção da configuração já validada. */
@@ -167,6 +174,7 @@ export function lerConfiguracao(
       estiloCaminho: variaveis.ARMAZENAMENTO_ESTILO_CAMINHO,
       urlPublica: variaveis.ARMAZENAMENTO_URL_PUBLICA,
     },
+    viacepUrl: variaveis.VIACEP_URL,
   };
 }
 
