@@ -1,0 +1,152 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+
+import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
+import {
+  UNIDADE_TRABALHO,
+  type UnidadeTrabalho,
+} from '../../compartilhado/banco/unidade-trabalho.porta';
+import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
+import {
+  RESOLUCAO_TENANT,
+  type ResolucaoTenant,
+} from '../../compartilhado/tenant/resolucao-tenant.porta';
+import {
+  TOKENS_ALEATORIOS,
+  type TokensAleatorios,
+} from '../../compartilhado/tokens/tokens-aleatorios.porta';
+import { CardapioModule } from '../cardapio/cardapio.module';
+import {
+  CARDAPIO_PARA_PEDIDO,
+  type CardapioParaPedido,
+} from '../cardapio/aplicacao/portas/cardapio-para-pedido.porta';
+import { ClientesModule } from '../clientes/clientes.module';
+import {
+  CLIENTES,
+  type Clientes,
+} from '../clientes/aplicacao/portas/clientes.porta';
+import { EntregasModule } from '../entregas/entregas.module';
+import {
+  ZONAS_ENTREGA,
+  type ZonasEntrega,
+} from '../entregas/aplicacao/portas/zonas-entrega.porta';
+import { LojasModule } from '../lojas/lojas.module';
+import {
+  LOJAS_PARA_PEDIDO,
+  type LojasParaPedido,
+} from '../lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
+import { GravacaoPedido } from './aplicacao/gravacao-pedido';
+import {
+  NOTIFICADOR_PEDIDOS,
+  type NotificadorPedidos,
+} from './aplicacao/portas/notificador-pedidos.porta';
+import {
+  REPOSITORIO_CONTADORES,
+  type RepositorioContadores,
+} from './aplicacao/portas/repositorio-contadores.porta';
+import {
+  REPOSITORIO_PEDIDOS,
+  type RepositorioPedidos,
+} from './aplicacao/portas/repositorio-pedidos.porta';
+import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
+import {
+  contadoresEsquema,
+  MODELO_CONTADORES,
+} from './infraestrutura/saida/contadores.esquema';
+import { NotificadorPedidosNulo } from './infraestrutura/saida/notificador-pedidos.nulo';
+import {
+  MODELO_PEDIDOS,
+  pedidosEsquema,
+} from './infraestrutura/saida/pedidos.esquema';
+import { RepositorioContadoresMongodb } from './infraestrutura/saida/repositorio-contadores.mongodb';
+import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pedidos.mongodb';
+
+/**
+ * Pedidos: criação pelo cliente final (fatia B17, RF03 a RF06, RNF10). O notificador é o nulo
+ * até a fatia B20 ligar o tempo real.
+ */
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: MODELO_PEDIDOS, schema: pedidosEsquema },
+      { name: MODELO_CONTADORES, schema: contadoresEsquema },
+    ]),
+    LojasModule,
+    CardapioModule,
+    EntregasModule,
+    ClientesModule,
+  ],
+  controllers: [PedidosPublicoControlador],
+  providers: [
+    provedorRepositorio(
+      REPOSITORIO_PEDIDOS,
+      MODELO_PEDIDOS,
+      RepositorioPedidosMongodb,
+    ),
+    provedorRepositorio(
+      REPOSITORIO_CONTADORES,
+      MODELO_CONTADORES,
+      RepositorioContadoresMongodb,
+    ),
+    { provide: NOTIFICADOR_PEDIDOS, useValue: new NotificadorPedidosNulo() },
+    {
+      provide: GravacaoPedido,
+      inject: [
+        UNIDADE_TRABALHO,
+        REPOSITORIO_CONTADORES,
+        CLIENTES,
+        REPOSITORIO_PEDIDOS,
+        TOKENS_ALEATORIOS,
+        RELOGIO,
+      ],
+      useFactory: (
+        unidade: UnidadeTrabalho,
+        contadores: RepositorioContadores,
+        clientes: Clientes,
+        pedidos: RepositorioPedidos,
+        tokens: TokensAleatorios,
+        relogio: Relogio,
+      ) =>
+        new GravacaoPedido(
+          unidade,
+          contadores,
+          clientes,
+          pedidos,
+          tokens,
+          relogio,
+        ),
+    },
+    {
+      provide: CriarPedido,
+      inject: [
+        RESOLUCAO_TENANT,
+        REPOSITORIO_PEDIDOS,
+        LOJAS_PARA_PEDIDO,
+        ZONAS_ENTREGA,
+        CARDAPIO_PARA_PEDIDO,
+        GravacaoPedido,
+        NOTIFICADOR_PEDIDOS,
+      ],
+      useFactory: (
+        resolucao: ResolucaoTenant,
+        pedidos: RepositorioPedidos,
+        lojas: LojasParaPedido,
+        zonas: ZonasEntrega,
+        cardapio: CardapioParaPedido,
+        gravacao: GravacaoPedido,
+        notificador: NotificadorPedidos,
+      ) =>
+        new CriarPedido(
+          resolucao,
+          pedidos,
+          lojas,
+          zonas,
+          cardapio,
+          gravacao,
+          notificador,
+        ),
+    },
+  ],
+})
+export class PedidosModule {}

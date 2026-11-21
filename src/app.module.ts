@@ -11,6 +11,7 @@ import { AutenticacaoModule } from './modulos/autenticacao/autenticacao.module';
 import { CardapioModule } from './modulos/cardapio/cardapio.module';
 import { EntregasModule } from './modulos/entregas/entregas.module';
 import { LojasModule } from './modulos/lojas/lojas.module';
+import { PedidosModule } from './modulos/pedidos/pedidos.module';
 import { SaudeModule } from './modulos/saude/saude.module';
 
 @Module({
@@ -27,6 +28,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
     LojasModule,
     CardapioModule,
     EntregasModule,
+    PedidosModule,
   ],
 })
 export class AppModule {}
