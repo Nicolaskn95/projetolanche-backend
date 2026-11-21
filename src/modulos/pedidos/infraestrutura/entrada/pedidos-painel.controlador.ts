@@ -1,0 +1,71 @@
+import { Controller } from '@nestjs/common';
+
+import {
+  rotaAvancarStatusPedido,
+  rotaCancelarPedidoLoja,
+  rotaListarPedidosPainel,
+  rotaRecusarPedido,
+  type AvancarStatusPedidoEntrada,
+  type ListaPedidosPainel,
+  type MotivoPedidoEntrada,
+  type ParametrosPedidoPainel,
+  type PedidoPainel,
+} from '../../../../contratos';
+import { Rota } from '../../../../compartilhado/rotas/rota.decorator';
+import { TenantAtual } from '../../../../compartilhado/tenant/tenant-atual.decorator';
+import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
+import { AvancarStatusPedido } from '../../aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
+import { CancelarPedidoLoja } from '../../aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
+import { ListarPedidosPainel } from '../../aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
+import { RecusarPedido } from '../../aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
+
+/**
+ * Kanban do painel (RF09) e recusa e cancelamento (RF26). A loja é sempre a do token de acesso;
+ * pedido de outra loja responde PEDIDO_NAO_ENCONTRADO (RNF14).
+ */
+@Controller()
+export class PedidosPainelControlador {
+  constructor(
+    private readonly listarPedidos: ListarPedidosPainel,
+    private readonly avancarStatus: AvancarStatusPedido,
+    private readonly recusarPedido: RecusarPedido,
+    private readonly cancelarPedido: CancelarPedidoLoja,
+  ) {}
+
+  @Rota(rotaListarPedidosPainel)
+  listar(@TenantAtual() tenantId: TenantId): Promise<ListaPedidosPainel> {
+    return this.listarPedidos.executar(tenantId);
+  }
+
+  @Rota(rotaAvancarStatusPedido)
+  avancar(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaAvancarStatusPedido, 'parametros')
+    { pedidoId }: ParametrosPedidoPainel,
+    @Entrada(rotaAvancarStatusPedido, 'corpo')
+    { status }: AvancarStatusPedidoEntrada,
+  ): Promise<PedidoPainel> {
+    return this.avancarStatus.executar(tenantId, pedidoId, status);
+  }
+
+  @Rota(rotaRecusarPedido)
+  recusar(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaRecusarPedido, 'parametros')
+    { pedidoId }: ParametrosPedidoPainel,
+    @Entrada(rotaRecusarPedido, 'corpo') { motivo }: MotivoPedidoEntrada,
+  ): Promise<PedidoPainel> {
+    return this.recusarPedido.executar(tenantId, pedidoId, motivo);
+  }
+
+  @Rota(rotaCancelarPedidoLoja)
+  cancelar(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaCancelarPedidoLoja, 'parametros')
+    { pedidoId }: ParametrosPedidoPainel,
+    @Entrada(rotaCancelarPedidoLoja, 'corpo') { motivo }: MotivoPedidoEntrada,
+  ): Promise<PedidoPainel> {
+    return this.cancelarPedido.executar(tenantId, pedidoId, motivo);
+  }
+}

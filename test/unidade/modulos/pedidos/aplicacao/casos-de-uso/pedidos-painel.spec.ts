@@ -1,0 +1,238 @@
+import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-aplicacao';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../../../src/compartilhado/tenant/tenant-id';
+import type {
+  LojaParaPedido,
+  LojasParaPedido,
+} from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { AvancarStatusPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
+import { CancelarPedidoLoja } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
+import { ListarPedidosPainel } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
+import { RecusarPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
+import { MudancaNoPainel } from '../../../../../../src/modulos/pedidos/aplicacao/mudanca-no-painel';
+import type { Pedido } from '../../../../../../src/modulos/pedidos/dominio/pedido';
+import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
+import {
+  NotificadorPedidosMemoria,
+  RepositorioPedidosMemoria,
+} from '../../../../../apoio/pedidos-em-memoria';
+import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+
+const CRIADO_EM = new Date('2026-11-20T22:00:00.000Z');
+const AGORA = new Date('2026-11-20T22:05:00.000Z');
+const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
+const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
+
+async function erroDe(promessa: Promise<unknown>): Promise<ErroAplicacao> {
+  const erro: unknown = await promessa.catch((e: unknown) => e);
+  expect(erro).toBeInstanceOf(ErroAplicacao);
+  return erro as ErroAplicacao;
+}
+
+describe('pedidos no painel (RF09, RF17, RF26)', () => {
+  let pedidos: RepositorioPedidosMemoria;
+  let notificador: NotificadorPedidosMemoria;
+  let loja: LojaParaPedido;
+  let lojasConsultadas: TenantId[];
+  let listar: ListarPedidosPainel;
+  let avancar: AvancarStatusPedido;
+  let recusar: RecusarPedido;
+  let cancelar: CancelarPedidoLoja;
+
+  function gravar(campos: Partial<Pedido> = {}, tenantId = ANA): void {
+    pedidos.pedidos.push({
+      ...pedidoDeTeste({
+        historicoStatus: [{ status: 'novo', em: CRIADO_EM }],
+        ...campos,
+      }),
+      tenantId,
+    });
+  }
+
+  beforeEach(() => {
+    pedidos = new RepositorioPedidosMemoria();
+    notificador = new NotificadorPedidosMemoria();
+    loja = {
+      indisponibilidade: null,
+      pedidoMinimo: 0,
+      tempoEstimadoEntregaMinutos: 50,
+      tempoEstimadoRetiradaMinutos: 20,
+    };
+    lojasConsultadas = [];
+    const lojas: LojasParaPedido = {
+      obter: (tenantId) => {
+        lojasConsultadas.push(tenantId);
+        return Promise.resolve(loja);
+      },
+    };
+    const relogio = new RelogioFixo(AGORA);
+    const mudanca = new MudancaNoPainel(pedidos, relogio, notificador);
+    listar = new ListarPedidosPainel(pedidos, relogio);
+    avancar = new AvancarStatusPedido(lojas, mudanca);
+    recusar = new RecusarPedido(mudanca);
+    cancelar = new CancelarPedidoLoja(mudanca);
+  });
+
+  describe('ListarPedidosPainel', () => {
+    it('E2-3: em andamento e concluídos desde 00:00 de São Paulo, por criadoEm, só da loja', async () => {
+      gravar({ id: 'p-3', criadoEm: new Date('2026-11-20T21:00:00.000Z') });
+      gravar({
+        id: 'p-1',
+        status: 'concluido',
+        concluidoEm: new Date('2026-11-20T03:00:00.000Z'),
+        criadoEm: new Date('2026-11-20T02:00:00.000Z'),
+      });
+      gravar({
+        id: 'ontem',
+        status: 'concluido',
+        concluidoEm: new Date('2026-11-20T02:59:00.000Z'),
+      });
+      gravar({ id: 'p-2', status: 'em_preparo', criadoEm: CRIADO_EM });
+      gravar({ id: 'cancelado', status: 'cancelado' });
+      gravar({ id: 'de-beto' }, BETO);
+
+      const { pedidos: lista } = await listar.executar(ANA);
+
+      expect(lista.map((p) => p.id)).toEqual(['p-1', 'p-3', 'p-2']);
+      expect(lista[2]).toMatchObject({
+        status: 'em_preparo',
+        criadoEm: CRIADO_EM.toISOString(),
+        acoes: {
+          proximoStatus: 'pronto_para_retirada',
+          podeRecusar: false,
+          podeCancelar: true,
+        },
+      });
+    });
+  });
+
+  describe('AvancarStatusPedido', () => {
+    it('RF17 e E2-2: confirmar grava a previsão com o tempo da loja lido agora e avisa uma vez', async () => {
+      gravar({ tipo: 'delivery' });
+
+      const resposta = await avancar.executar(ANA, 'pedido-1', 'confirmado');
+
+      expect(resposta).toMatchObject({
+        id: 'pedido-1',
+        status: 'confirmado',
+        acoes: {
+          proximoStatus: 'em_preparo',
+          podeRecusar: false,
+          podeCancelar: true,
+        },
+      });
+      expect(lojasConsultadas).toEqual([ANA]);
+      expect(pedidos.pedidos[0]).toMatchObject({
+        status: 'confirmado',
+        previsaoEm: new Date('2026-11-20T22:55:00.000Z'),
+        historicoStatus: [
+          { status: 'novo', em: CRIADO_EM },
+          { status: 'confirmado', em: AGORA },
+        ],
+      });
+      expect(notificador.atualizados).toEqual([
+        expect.objectContaining({ id: 'pedido-1', status: 'confirmado' }),
+      ]);
+    });
+
+    it('transição fora da seção 5.1: TRANSICAO_STATUS_INVALIDA com o status atual, sem gravar nem avisar', async () => {
+      gravar({ status: 'em_preparo', tipo: 'retirada' });
+
+      const erro = await erroDe(
+        avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega'),
+      );
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(erro.message).toBe(
+        'Esta mudança não é permitida: o pedido está em Em Preparo.',
+      );
+      expect(pedidos.pedidos[0].historicoStatus).toHaveLength(1);
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('seção 11.11: outra requisição confirmou entre a leitura e a gravação: TRANSICAO_STATUS_INVALIDA com o status novo', async () => {
+      gravar();
+      pedidos.aoGravar = () => {
+        pedidos.pedidos[0] = { ...pedidos.pedidos[0], status: 'confirmado' };
+      };
+
+      const erro = await erroDe(
+        avancar.executar(ANA, 'pedido-1', 'confirmado'),
+      );
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(erro.message).toBe(
+        'Esta mudança não é permitida: o pedido está em Confirmado.',
+      );
+      expect(pedidos.pedidos[0].historicoStatus).toHaveLength(1);
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('o pedido sumiu entre a leitura e a gravação: PEDIDO_NAO_ENCONTRADO', async () => {
+      gravar();
+      pedidos.aoGravar = () => {
+        pedidos.pedidos = [];
+      };
+
+      const erro = await erroDe(
+        avancar.executar(ANA, 'pedido-1', 'confirmado'),
+      );
+
+      expect(erro.codigo).toBe('PEDIDO_NAO_ENCONTRADO');
+    });
+
+    it('RNF14: pedido de outra loja é PEDIDO_NAO_ENCONTRADO e não muda', async () => {
+      gravar({}, BETO);
+
+      const erro = await erroDe(
+        avancar.executar(ANA, 'pedido-1', 'confirmado'),
+      );
+
+      expect(erro.codigo).toBe('PEDIDO_NAO_ENCONTRADO');
+      expect(erro.message).toBe('Pedido não encontrado.');
+      expect(pedidos.pedidos[0].status).toBe('novo');
+    });
+  });
+
+  describe('RecusarPedido e CancelarPedidoLoja (RF26)', () => {
+    it('recusar um novo grava recusado e o motivo; sai do Kanban', async () => {
+      gravar();
+
+      const resposta = await recusar.executar(ANA, 'pedido-1', 'Acabou o pão.');
+
+      expect(resposta).toMatchObject({
+        status: 'recusado',
+        acoes: { proximoStatus: null, podeRecusar: false, podeCancelar: false },
+      });
+      expect(pedidos.pedidos[0]).toMatchObject({
+        status: 'recusado',
+        motivoCancelamento: 'Acabou o pão.',
+      });
+      expect(notificador.atualizados).toHaveLength(1);
+      expect((await listar.executar(ANA)).pedidos).toEqual([]);
+    });
+
+    it('E2-4: cancelar no novo é TRANSICAO_STATUS_INVALIDA', async () => {
+      gravar();
+
+      const erro = await erroDe(cancelar.executar(ANA, 'pedido-1', 'Motivo.'));
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(pedidos.pedidos[0].status).toBe('novo');
+    });
+
+    it('cancelar um confirmado grava cancelado e o motivo', async () => {
+      gravar({ status: 'confirmado' });
+
+      expect(
+        await cancelar.executar(ANA, 'pedido-1', 'Sem entregador.'),
+      ).toMatchObject({ status: 'cancelado' });
+      expect(pedidos.pedidos[0]).toMatchObject({
+        status: 'cancelado',
+        motivoCancelamento: 'Sem entregador.',
+      });
+    });
+  });
+});

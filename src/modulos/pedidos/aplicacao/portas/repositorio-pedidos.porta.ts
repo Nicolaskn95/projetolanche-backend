@@ -1,4 +1,5 @@
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import type { FiltroKanban } from '../../dominio/kanban';
 import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
 
@@ -27,6 +28,10 @@ export interface RepositorioPedidos {
     tenantId: TenantId,
     chave: ChavePedido,
   ): Promise<Pedido | null>;
+  /** O pedido da loja com o id; `null` se não existir nela (pedido de outra loja, RNF14). */
+  buscar(tenantId: TenantId, pedidoId: string): Promise<Pedido | null>;
+  /** Os pedidos da loja que o filtro do Kanban aceita, por `criadoEm` crescente (seção 11.11). */
+  listarKanban(tenantId: TenantId, filtro: FiltroKanban): Promise<Pedido[]>;
   /** Grava o pedido na loja. Chave já usada na loja: ChaveIdempotenciaJaUsada. */
   inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido>;
   /**

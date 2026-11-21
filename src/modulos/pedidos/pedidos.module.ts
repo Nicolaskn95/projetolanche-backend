@@ -35,10 +35,15 @@ import {
   LOJAS_PARA_PEDIDO,
   type LojasParaPedido,
 } from '../lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { AvancarStatusPedido } from './aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
 import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
+import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
+import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
+import { RecusarPedido } from './aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
 import { GravacaoPedido } from './aplicacao/gravacao-pedido';
+import { MudancaNoPainel } from './aplicacao/mudanca-no-painel';
 import {
   NOTIFICADOR_PEDIDOS,
   type NotificadorPedidos,
@@ -51,6 +56,7 @@ import {
   REPOSITORIO_PEDIDOS,
   type RepositorioPedidos,
 } from './aplicacao/portas/repositorio-pedidos.porta';
+import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
 import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
 import {
   contadoresEsquema,
@@ -66,7 +72,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
 
 /**
  * Pedidos: criação pelo cliente final (fatia B17, RF03 a RF06, RNF10), acompanhamento e
- * cancelamento pelo cliente (fatia B18, RF17, RF19). O notificador é o nulo até a fatia B20
+ * cancelamento pelo cliente (fatia B18, RF17, RF19), Kanban, recusa e cancelamento pelo lojista
+ * (fatia B19, RF09, RF26). O notificador é o nulo até a fatia B20
  * ligar o tempo real.
  */
 @Module({
@@ -80,7 +87,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     EntregasModule,
     ClientesModule,
   ],
-  controllers: [PedidosPublicoControlador],
+  controllers: [PedidosPublicoControlador, PedidosPainelControlador],
   providers: [
     provedorRepositorio(
       REPOSITORIO_PEDIDOS,
@@ -170,6 +177,37 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
         notificador: NotificadorPedidos,
       ) => new CancelarPedidoCliente(resolucao, pedidos, relogio, notificador),
+    },
+    {
+      provide: ListarPedidosPainel,
+      inject: [REPOSITORIO_PEDIDOS, RELOGIO],
+      useFactory: (pedidos: RepositorioPedidos, relogio: Relogio) =>
+        new ListarPedidosPainel(pedidos, relogio),
+    },
+    {
+      provide: MudancaNoPainel,
+      inject: [REPOSITORIO_PEDIDOS, RELOGIO, NOTIFICADOR_PEDIDOS],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        relogio: Relogio,
+        notificador: NotificadorPedidos,
+      ) => new MudancaNoPainel(pedidos, relogio, notificador),
+    },
+    {
+      provide: AvancarStatusPedido,
+      inject: [LOJAS_PARA_PEDIDO, MudancaNoPainel],
+      useFactory: (lojas: LojasParaPedido, mudanca: MudancaNoPainel) =>
+        new AvancarStatusPedido(lojas, mudanca),
+    },
+    {
+      provide: RecusarPedido,
+      inject: [MudancaNoPainel],
+      useFactory: (mudanca: MudancaNoPainel) => new RecusarPedido(mudanca),
+    },
+    {
+      provide: CancelarPedidoLoja,
+      inject: [MudancaNoPainel],
+      useFactory: (mudanca: MudancaNoPainel) => new CancelarPedidoLoja(mudanca),
     },
   ],
 })

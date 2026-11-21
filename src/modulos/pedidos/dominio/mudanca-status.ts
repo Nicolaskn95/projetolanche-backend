@@ -1,7 +1,11 @@
-import type { StatusPedido } from '../../../contratos';
-import { clienteNaoPodeCancelar } from './erros-pedido';
+import type {
+  AvancarStatusPedidoEntrada,
+  StatusPedido,
+} from '../../../contratos';
+import { clienteNaoPodeCancelar, transicaoInvalida } from './erros-pedido';
 import { podeMudar } from './maquina-estados';
 import type { MudancaStatus, PedidoNovo } from './pedido';
+import { previsaoDoPedido, type TemposEstimados } from './tempo-pedido';
 
 /** Motivo gravado no cancelamento pelo cliente: o status Cancelado leva motivo (seção 5.1). */
 export const MOTIVO_CANCELAMENTO_CLIENTE = 'Cancelado pelo cliente.';
@@ -35,6 +39,67 @@ export function cancelamentoPeloCliente(
     registro: { status: 'cancelado', em },
     campos: { motivoCancelamento: MOTIVO_CANCELAMENTO_CLIENTE },
   };
+}
+
+/** Destinos do avanço pelo lojista (`STATUS_AVANCO_PEDIDO`). */
+export type DestinoAvanco = AvancarStatusPedidoEntrada['status'];
+
+/** Destinos que encerram o pedido sem concluí-lo; o lojista informa o motivo (RF26). */
+export type Encerramento = 'recusado' | 'cancelado';
+
+type PedidoLido = Pick<PedidoNovo, 'status' | 'tipo'>;
+
+function peloLojista(
+  pedido: PedidoLido,
+  destino: StatusPedido,
+  em: Date,
+  campos: CamposDaMudanca,
+): MudancaDeStatus {
+  if (!podeMudar('lojista', pedido.tipo, pedido.status, destino)) {
+    throw transicaoInvalida(pedido.status);
+  }
+  return { de: pedido.status, registro: { status: destino, em }, campos };
+}
+
+function camposDoAvanco(
+  destino: DestinoAvanco,
+  em: Date,
+  tipo: PedidoLido['tipo'],
+  tempos: TemposEstimados,
+): CamposDaMudanca {
+  if (destino === 'confirmado') {
+    return { previsaoEm: previsaoDoPedido(em, tipo, tempos) };
+  }
+  if (destino === 'concluido') return { concluidoEm: em };
+  return {};
+}
+
+/**
+ * O lojista avança o pedido (RF09). Confirmar grava a previsão com os tempos da loja lidos agora
+ * (RF17, E2-2); concluir grava `concluidoEm` (coluna Concluído, E2-3).
+ */
+export function avancoPeloLojista(
+  pedido: PedidoLido,
+  destino: DestinoAvanco,
+  em: Date,
+  tempos: TemposEstimados,
+): MudancaDeStatus {
+  return peloLojista(
+    pedido,
+    destino,
+    em,
+    camposDoAvanco(destino, em, pedido.tipo, tempos),
+  );
+}
+
+/** O lojista recusa (só no `novo`) ou cancela (de `confirmado` em diante), com o motivo (RF26, E2-4). */
+export function encerramentoPeloLojista(
+  pedido: PedidoLido,
+  destino: Encerramento,
+  motivo: string,
+  em: Date,
+): MudancaDeStatus {
+  return peloLojista(pedido, destino, em, { motivoCancelamento: motivo });
 }
 
 /** O pedido depois da mudança gravada: o status novo, os campos e um registro a mais no histórico. */

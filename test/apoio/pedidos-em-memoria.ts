@@ -11,6 +11,7 @@ import {
   comMudanca,
   type MudancaDeStatus,
 } from '../../src/modulos/pedidos/dominio/mudanca-status';
+import type { FiltroKanban } from '../../src/modulos/pedidos/dominio/kanban';
 import type {
   Pedido,
   PedidoNovo,
@@ -36,6 +37,28 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
         ),
     );
     return Promise.resolve(pedido === undefined ? null : semTenant(pedido));
+  }
+
+  buscar(tenantId: TenantId, pedidoId: string): Promise<Pedido | null> {
+    const pedido = this.pedidos.find(
+      (p) => p.tenantId === tenantId && p.id === pedidoId,
+    );
+    return Promise.resolve(pedido === undefined ? null : semTenant(pedido));
+  }
+
+  /** Como a consulta do MongoDB: em andamento ou concluído desde o início do dia, por criadoEm. */
+  listarKanban(tenantId: TenantId, filtro: FiltroKanban): Promise<Pedido[]> {
+    const aceito = (p: Pedido) =>
+      filtro.emAndamento.includes(p.status) ||
+      (p.status === 'concluido' &&
+        p.concluidoEm !== null &&
+        p.concluidoEm >= filtro.concluidosDesde);
+    return Promise.resolve(
+      this.pedidos
+        .filter((p) => p.tenantId === tenantId && aceito(p))
+        .sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime())
+        .map(semTenant),
+    );
   }
 
   async inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido> {

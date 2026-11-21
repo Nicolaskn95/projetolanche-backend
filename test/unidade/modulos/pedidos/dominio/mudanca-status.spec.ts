@@ -1,8 +1,10 @@
 import { STATUS_PEDIDO, type StatusPedido } from '../../../../../src/contratos';
 import { ErroAplicacao } from '../../../../../src/compartilhado/erros/erro-aplicacao';
 import {
+  avancoPeloLojista,
   cancelamentoPeloCliente,
   comMudanca,
+  encerramentoPeloLojista,
   MOTIVO_CANCELAMENTO_CLIENTE,
 } from '../../../../../src/modulos/pedidos/dominio/mudanca-status';
 import { pedidoDeTeste } from '../../../../apoio/pedido-de-teste';
@@ -72,4 +74,130 @@ describe('comMudanca', () => {
     expect(pedido.status).toBe('novo');
     expect(pedido.historicoStatus).toHaveLength(1);
   });
+});
+
+const TEMPOS = {
+  tempoEstimadoEntregaMinutos: 50,
+  tempoEstimadoRetiradaMinutos: 20,
+} as const;
+
+describe('avancoPeloLojista (RF09, seção 5.1)', () => {
+  it('E2-2: confirmar grava a previsão = instante + tempo do tipo do pedido', () => {
+    const pedido = pedidoDeTeste({ status: 'novo', tipo: 'delivery' });
+
+    expect(avancoPeloLojista(pedido, 'confirmado', AGORA, TEMPOS)).toEqual({
+      de: 'novo',
+      registro: { status: 'confirmado', em: AGORA },
+      campos: { previsaoEm: new Date('2026-11-20T22:55:00.000Z') },
+    });
+  });
+
+  it('E2-2: loja sem tempo para o tipo grava previsão null', () => {
+    const pedido = pedidoDeTeste({ status: 'novo', tipo: 'retirada' });
+
+    const mudanca = avancoPeloLojista(pedido, 'confirmado', AGORA, {
+      ...TEMPOS,
+      tempoEstimadoRetiradaMinutos: null,
+    });
+
+    expect(mudanca.campos).toEqual({ previsaoEm: null });
+  });
+
+  it('concluir grava concluidoEm = instante da conclusão (coluna Concluído, E2-3)', () => {
+    const pedido = pedidoDeTeste({ status: 'pronto_para_retirada' });
+
+    expect(avancoPeloLojista(pedido, 'concluido', AGORA, TEMPOS)).toEqual({
+      de: 'pronto_para_retirada',
+      registro: { status: 'concluido', em: AGORA },
+      campos: { concluidoEm: AGORA },
+    });
+  });
+
+  it('os outros avanços só mudam o status', () => {
+    const pedido = pedidoDeTeste({ status: 'em_preparo', tipo: 'delivery' });
+
+    expect(
+      avancoPeloLojista(pedido, 'saiu_para_entrega', AGORA, TEMPOS).campos,
+    ).toEqual({});
+  });
+
+  it.each<[StatusPedido, 'delivery' | 'retirada', StatusPedido, string]>([
+    ['em_preparo', 'retirada', 'saiu_para_entrega', 'Em Preparo'],
+    ['em_preparo', 'delivery', 'pronto_para_retirada', 'Em Preparo'],
+    ['confirmado', 'delivery', 'confirmado', 'Confirmado'],
+    ['novo', 'delivery', 'em_preparo', 'Novo'],
+    ['concluido', 'retirada', 'concluido', 'Concluído'],
+  ])(
+    'de %s (%s) para %s: TRANSICAO_STATUS_INVALIDA com o status atual (%s)',
+    (status, tipo, destino, rotulo) => {
+      const erro = erroDe(() =>
+        avancoPeloLojista(
+          pedidoDeTeste({ status, tipo }),
+          destino as 'confirmado',
+          AGORA,
+          TEMPOS,
+        ),
+      );
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(erro.message).toBe(
+        `Esta mudança não é permitida: o pedido está em ${rotulo}.`,
+      );
+    },
+  );
+});
+
+describe('encerramentoPeloLojista (RF26, E2-4)', () => {
+  it('recusar um novo grava o motivo digitado', () => {
+    expect(
+      encerramentoPeloLojista(
+        pedidoDeTeste({ status: 'novo' }),
+        'recusado',
+        'Acabou o pão.',
+        AGORA,
+      ),
+    ).toEqual({
+      de: 'novo',
+      registro: { status: 'recusado', em: AGORA },
+      campos: { motivoCancelamento: 'Acabou o pão.' },
+    });
+  });
+
+  it('cancelar um em preparo grava o motivo digitado', () => {
+    expect(
+      encerramentoPeloLojista(
+        pedidoDeTeste({ status: 'em_preparo' }),
+        'cancelado',
+        'Sem entregador.',
+        AGORA,
+      ),
+    ).toMatchObject({
+      de: 'em_preparo',
+      registro: { status: 'cancelado', em: AGORA },
+      campos: { motivoCancelamento: 'Sem entregador.' },
+    });
+  });
+
+  it.each<[StatusPedido, 'recusado' | 'cancelado', string]>([
+    ['novo', 'cancelado', 'Novo'],
+    ['confirmado', 'recusado', 'Confirmado'],
+    ['cancelado', 'cancelado', 'Cancelado'],
+  ])(
+    'em %s, %s: TRANSICAO_STATUS_INVALIDA com o status atual',
+    (status, destino, rotulo) => {
+      const erro = erroDe(() =>
+        encerramentoPeloLojista(
+          pedidoDeTeste({ status }),
+          destino,
+          'Motivo.',
+          AGORA,
+        ),
+      );
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(erro.message).toBe(
+        `Esta mudança não é permitida: o pedido está em ${rotulo}.`,
+      );
+    },
+  );
 });

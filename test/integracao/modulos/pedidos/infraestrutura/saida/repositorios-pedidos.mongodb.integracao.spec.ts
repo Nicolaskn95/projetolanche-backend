@@ -1,6 +1,6 @@
 import { getModelToken } from '@nestjs/mongoose';
 import type { TestingModule } from '@nestjs/testing';
-import type { Model } from 'mongoose';
+import { Types, type Model } from 'mongoose';
 
 import {
   UNIDADE_TRABALHO,
@@ -17,6 +17,7 @@ import {
   REPOSITORIO_PEDIDOS,
   type RepositorioPedidos,
 } from '../../../../../../src/modulos/pedidos/aplicacao/portas/repositorio-pedidos.porta';
+import { filtroKanban } from '../../../../../../src/modulos/pedidos/dominio/kanban';
 import {
   cancelamentoPeloCliente,
   comMudanca,
@@ -292,6 +293,71 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       expect(
         await pedidos.buscarPorChave(ANA, { tokenAcompanhamento: TOKEN }),
       ).toEqual(gravado);
+    });
+  });
+
+  describe('RepositorioPedidosMongodb: Kanban (seção 11.11, E2-3)', () => {
+    // 19:05 de 20/11 em São Paulo; o dia começou às 03:00 UTC.
+    const FILTRO = filtroKanban(new Date('2026-11-20T22:05:00.000Z'));
+    let numero = 0;
+
+    async function gravar(
+      tenantId: typeof ANA,
+      campos: Partial<PedidoNovo> = {},
+    ) {
+      numero += 1;
+      return pedidos.inserir(
+        tenantId,
+        pedido({
+          numero,
+          chaveIdempotencia: `7c9e6679-7425-40de-944b-e07fc1f9${String(numero).padStart(4, '0')}`,
+          tokenAcompanhamento: String(numero).padStart(43, 'T'),
+          ...campos,
+        }),
+      );
+    }
+
+    it('lê pelo id o pedido da loja, igual ao gravado; de outra loja ou inexistente, null (RNF14)', async () => {
+      const gravado = await gravar(ANA);
+
+      expect(await pedidos.buscar(ANA, gravado.id)).toEqual(gravado);
+      expect(await pedidos.buscar(BETO, gravado.id)).toBeNull();
+      expect(await pedidos.buscar(ANA, 'ffffffffffffffffffffffff')).toBeNull();
+    });
+
+    it('em andamento e concluídos desde o início do dia, por criadoEm, só da loja', async () => {
+      const primeiro = await gravar(ANA, { status: 'em_preparo' });
+      const concluidoHoje = await gravar(ANA, {
+        status: 'concluido',
+        concluidoEm: new Date('2026-11-20T03:00:00.000Z'),
+      });
+      await gravar(ANA, {
+        status: 'concluido',
+        concluidoEm: new Date('2026-11-20T02:59:59.999Z'),
+      });
+      for (const status of [
+        'aguardando_pagamento',
+        'recusado',
+        'cancelado',
+      ] as const) {
+        await gravar(ANA, { status });
+      }
+      await gravar(BETO, { status: 'novo' });
+      const ultimo = await gravar(ANA, { status: 'pronto_para_retirada' });
+      // criadoEm é imutável no Mongoose: muda direto na coleção.
+      await modelo.collection.updateOne(
+        { _id: new Types.ObjectId(ultimo.id) },
+        { $set: { criadoEm: new Date('2026-11-20T21:00:00.000Z') } },
+      );
+
+      const lista = await pedidos.listarKanban(ANA, FILTRO);
+
+      expect(lista.map((p) => p.id)).toEqual([
+        ultimo.id,
+        primeiro.id,
+        concluidoHoje.id,
+      ]);
+      expect(await pedidos.listarKanban(BETO, FILTRO)).toHaveLength(1);
     });
   });
 

@@ -3,13 +3,14 @@ import type { HydratedDocument } from 'mongoose';
 import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
-import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
+import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import {
   ChaveIdempotenciaJaUsada,
   type ChavePedido,
   type RepositorioPedidos,
 } from '../../aplicacao/portas/repositorio-pedidos.porta';
+import type { FiltroKanban } from '../../dominio/kanban';
 import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
 import type { DocumentoPedido } from './pedidos.esquema';
@@ -28,9 +29,12 @@ function paraPedido(documento: HydratedDocument<DocumentoPedido>): Pedido {
 
 /** Toda consulta filtra por tenantId: pedido de outra loja é como se não existisse (RNF14). */
 export class RepositorioPedidosMongodb
-  extends RepositorioMongoose<DocumentoPedido>
+  extends RepositorioDaLoja<DocumentoPedido, Pedido>
   implements RepositorioPedidos
 {
+  /** `buscar(tenantId, pedidoId)` vem da base, filtrando por `{ _id, tenantId }`. */
+  protected readonly paraEntidade = paraPedido;
+
   /** Pelos índices únicos `{ tenantId, chaveIdempotencia }` e `{ tenantId, tokenAcompanhamento }` (seção 4.10). */
   async buscarPorChave(
     tenantId: TenantId,
@@ -40,6 +44,26 @@ export class RepositorioPedidosMongodb
       await this.modelo.findOne({ ...chave, tenantId }),
       paraPedido,
     );
+  }
+
+  /**
+   * Pelos índices `{ tenantId, status, criadoEm }` e `{ tenantId, concluidoEm }` (seção 4.10); o
+   * `_id` desempata pedidos criados no mesmo milissegundo.
+   */
+  async listarKanban(
+    tenantId: TenantId,
+    { emAndamento, concluidosDesde }: FiltroKanban,
+  ): Promise<Pedido[]> {
+    const documentos = await this.modelo
+      .find({
+        tenantId,
+        $or: [
+          { status: { $in: emAndamento } },
+          { status: 'concluido', concluidoEm: { $gte: concluidosDesde } },
+        ],
+      })
+      .sort({ criadoEm: 1, _id: 1 });
+    return documentos.map(paraPedido);
   }
 
   /** O índice único identificado pela última chave, `chaveIdempotencia` (ARQUITETURA.md, 11.10). */

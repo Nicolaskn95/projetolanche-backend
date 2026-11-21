@@ -1,4 +1,8 @@
-import type { DetalheErro } from '../../../contratos';
+import {
+  ROTULOS_STATUS_PEDIDO,
+  type DetalheErro,
+  type StatusPedido,
+} from '../../../contratos';
 import {
   ErroAplicacao,
   fabricaErro,
@@ -70,3 +74,11 @@ export const clienteNaoPodeCancelar = fabricaErro(
   'TRANSICAO_STATUS_INVALIDA',
   'O pedido já foi confirmado pela loja. Para cancelar, fale com a loja.',
 );
+
+/** O lojista pediu uma mudança fora da seção 5.1 (seção 11.11, passo 2): a mensagem diz o status atual. */
+export function transicaoInvalida(atual: StatusPedido): ErroAplicacao {
+  return new ErroAplicacao(
+    'TRANSICAO_STATUS_INVALIDA',
+    `Esta mudança não é permitida: o pedido está em ${ROTULOS_STATUS_PEDIDO[atual]}.`,
+  );
+}

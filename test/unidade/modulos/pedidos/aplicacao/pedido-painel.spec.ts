@@ -1,0 +1,56 @@
+import { pedidoPainelDe } from '../../../../../src/modulos/pedidos/aplicacao/pedido-painel';
+import {
+  ITEM_DE_TESTE as ITEM,
+  pedidoDeTeste as pedido,
+} from '../../../../apoio/pedido-de-teste';
+
+const ENDERECO = {
+  cep: '11010000',
+  logradouro: 'Rua XV de Novembro',
+  numero: '10',
+  complemento: null,
+  pontoReferencia: 'Perto da praça',
+  bairro: 'Centro',
+  cidade: 'Santos',
+  uf: 'SP',
+} as const;
+
+describe('pedidoPainelDe (RF09)', () => {
+  it('cliente, itens, endereço, pagamento sem troco e as ações do status', () => {
+    expect(pedidoPainelDe(pedido())).toEqual({
+      id: 'pedido-1',
+      numero: 12,
+      status: 'novo',
+      tipo: 'retirada',
+      criadoEm: '2026-11-20T22:00:00.000Z',
+      cliente: { nome: 'Carla', whatsapp: '13999990000' },
+      itens: [ITEM],
+      endereco: null,
+      total: 1500,
+      pagamento: { forma: 'cartao_entrega', trocoPara: null, troco: null },
+      acoes: {
+        proximoStatus: 'confirmado',
+        podeRecusar: true,
+        podeCancelar: false,
+      },
+    });
+  });
+
+  it('seção 5.3: no Dinheiro com troco para, o troco a levar é troco para − total', () => {
+    expect(
+      pedidoPainelDe(
+        pedido({
+          tipo: 'delivery',
+          endereco: ENDERECO,
+          formaPagamento: 'dinheiro',
+          total: 3750,
+          trocoPara: 5000,
+        }),
+      ),
+    ).toMatchObject({
+      endereco: ENDERECO,
+      total: 3750,
+      pagamento: { forma: 'dinheiro', trocoPara: 5000, troco: 1250 },
+    });
+  });
+});
