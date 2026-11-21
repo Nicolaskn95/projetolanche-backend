@@ -1,12 +1,17 @@
 /** Código do MongoDB para violação de índice único. */
 const CODIGO_CHAVE_DUPLICADA = 11000;
 
+/**
+ * Campo que identifica o índice violado: a última chave de `keyPattern`. Nos índices compostos
+ * da loja a primeira é sempre `tenantId`; a última é a que dá sentido ao índice (ARQUITETURA.md,
+ * seção 11.10, "Idempotência"). Num índice de uma chave só, a última é a única.
+ */
 function campoDuplicado(erro: unknown): string | undefined {
   if (typeof erro !== 'object' || erro === null) return undefined;
   const { code, keyPattern } = erro as { code?: unknown; keyPattern?: unknown };
   if (code !== CODIGO_CHAVE_DUPLICADA) return undefined;
   if (typeof keyPattern !== 'object' || keyPattern === null) return undefined;
-  return Object.keys(keyPattern)[0];
+  return Object.keys(keyPattern).at(-1);
 }
 
 /**

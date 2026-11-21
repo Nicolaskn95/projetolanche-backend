@@ -20,6 +20,21 @@ describe('traduzirChaveDuplicada', () => {
     );
   });
 
+  it('identifica o índice composto pela última chave, não pelo tenantId que o abre', () => {
+    const erroZona = new Error('zona repetida');
+    const composto = {
+      code: 11000,
+      keyPattern: { tenantId: 1, cidadeNormalizada: 1, bairroNormalizado: 1 },
+    };
+
+    expect(
+      traduzirChaveDuplicada(composto, {
+        tenantId: () => erroSlug,
+        bairroNormalizado: () => erroZona,
+      }),
+    ).toBe(erroZona);
+  });
+
   it('devolve sem mudança a duplicidade de um campo sem tradução', () => {
     const erro = duplicado('tokenHash');
 

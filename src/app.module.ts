@@ -8,6 +8,7 @@ import { LimiteRequisicoesModule } from './compartilhado/limite-requisicoes/limi
 import { TempoModule } from './compartilhado/tempo/tempo.module';
 import { AutenticacaoModule } from './modulos/autenticacao/autenticacao.module';
 import { CardapioModule } from './modulos/cardapio/cardapio.module';
+import { EntregasModule } from './modulos/entregas/entregas.module';
 import { LojasModule } from './modulos/lojas/lojas.module';
 import { SaudeModule } from './modulos/saude/saude.module';
 
@@ -23,6 +24,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
     AutenticacaoModule,
     LojasModule,
     CardapioModule,
+    EntregasModule,
   ],
 })
 export class AppModule {}

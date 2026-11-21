@@ -21,17 +21,18 @@ export type Metodo = 'get' | 'post' | 'put' | 'patch' | 'delete';
 export const BASE_CARDAPIO = '/api/painel/cardapio';
 export const INEXISTENTE = 'ffffffffffffffffffffffff';
 
-/** Chamadas HTTP às rotas do cardápio do painel, com a aplicação inteira de pé. */
-export function clientePainel(app: INestApplication<App>) {
+/** Chamadas HTTP às rotas do painel sob `base` (o cardápio, se omitida), com a aplicação inteira de pé. */
+export function clientePainel(
+  app: INestApplication<App>,
+  base = BASE_CARDAPIO,
+) {
   function chamar(
     metodo: Metodo,
     caminho: string,
     token?: string,
     corpo?: object,
   ) {
-    let requisicao = request(app.getHttpServer())[metodo](
-      `${BASE_CARDAPIO}${caminho}`,
-    );
+    let requisicao = request(app.getHttpServer())[metodo](`${base}${caminho}`);
     if (token !== undefined) {
       requisicao = requisicao.set('Authorization', `Bearer ${token}`);
     }
