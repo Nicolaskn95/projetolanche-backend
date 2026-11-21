@@ -1,0 +1,23 @@
+import type { EnderecoEntrega } from '../../../contratos';
+
+/** O que identifica um endereço salvo do cliente (ARQUITETURA.md, seção 11.10, "Cliente"). */
+type ChaveEndereco = Pick<EnderecoEntrega, 'cep' | 'numero' | 'complemento'>;
+
+function mesmoLugar(a: ChaveEndereco, b: ChaveEndereco): boolean {
+  return (
+    a.cep === b.cep && a.numero === b.numero && a.complemento === b.complemento
+  );
+}
+
+/**
+ * Endereços usados pelo cliente da loja (RF16), na ordem em que foram salvos. O endereço com o mesmo
+ * CEP, número e complemento de um já salvo não entra de novo, e o salvo fica como está.
+ */
+export function incluirEndereco<E extends ChaveEndereco>(
+  salvos: readonly E[],
+  novo: E,
+): E[] {
+  return salvos.some((salvo) => mesmoLugar(salvo, novo))
+    ? [...salvos]
+    : [...salvos, novo];
+}
