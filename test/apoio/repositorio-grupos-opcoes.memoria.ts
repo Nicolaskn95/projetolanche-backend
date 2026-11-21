@@ -29,6 +29,17 @@ export class RepositorioGruposOpcoesMemoria implements RepositorioGruposOpcoes {
     return Promise.resolve(this.daLoja(tenantId).map((r) => r.grupo));
   }
 
+  listarPorIds(
+    tenantId: TenantId,
+    ids: readonly string[],
+  ): Promise<GrupoOpcoes[]> {
+    return Promise.resolve(
+      this.daLoja(tenantId)
+        .map((r) => r.grupo)
+        .filter(({ id }) => ids.includes(id)),
+    );
+  }
+
   buscar(tenantId: TenantId, grupoId: string): Promise<GrupoOpcoes | null> {
     return Promise.resolve(this.registro(tenantId, grupoId)?.grupo ?? null);
   }

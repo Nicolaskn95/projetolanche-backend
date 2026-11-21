@@ -8,6 +8,11 @@ import type { DadosGrupoOpcoes, GrupoOpcoes } from '../../dominio/grupo-opcoes';
 export interface RepositorioGruposOpcoes {
   /** Todos os grupos da loja, sem ordem garantida. */
   listar(tenantId: TenantId): Promise<GrupoOpcoes[]>;
+  /** Os grupos da loja entre os identificadores, sem ordem garantida. */
+  listarPorIds(
+    tenantId: TenantId,
+    ids: readonly string[],
+  ): Promise<GrupoOpcoes[]>;
   /** `null` se o grupo não existe nessa loja. */
   buscar(tenantId: TenantId, grupoId: string): Promise<GrupoOpcoes | null>;
   /** Opção sem `id` ganha identificador novo. */

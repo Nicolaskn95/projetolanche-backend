@@ -21,6 +21,11 @@ export abstract class RepositorioDaLoja<D, E> extends RepositorioMongoose<D> {
     return this.listarOnde(tenantId, {});
   }
 
+  /** Os itens da loja entre os identificadores, sem ordem garantida; os de outra loja não vêm. */
+  listarPorIds(tenantId: TenantId, ids: readonly string[]): Promise<E[]> {
+    return this.listarOnde(tenantId, { _id: { $in: [...ids] } });
+  }
+
   /** `null` se o item não existe nessa loja. */
   async buscar(tenantId: TenantId, id: string): Promise<E | null> {
     return converterSeExiste(

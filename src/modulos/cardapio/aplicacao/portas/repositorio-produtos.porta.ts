@@ -18,6 +18,8 @@ export interface RepositorioProdutos {
     tenantId: TenantId,
     categoriaId: string,
   ): Promise<Produto[]>;
+  /** Os produtos da loja entre os identificadores, sem ordem garantida. */
+  listarPorIds(tenantId: TenantId, ids: readonly string[]): Promise<Produto[]>;
   /** `null` se o produto não existe nessa loja. */
   buscar(tenantId: TenantId, produtoId: string): Promise<Produto | null>;
   inserir(tenantId: TenantId, produto: ProdutoNovo): Promise<Produto>;

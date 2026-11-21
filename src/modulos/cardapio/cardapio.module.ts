@@ -36,6 +36,8 @@ import {
   REPOSITORIO_PRODUTOS,
   type RepositorioProdutos,
 } from './aplicacao/portas/repositorio-produtos.porta';
+import { CARDAPIO_PARA_PEDIDO } from './aplicacao/portas/cardapio-para-pedido.porta';
+import { ServicoCardapioParaPedido } from './aplicacao/servico-cardapio-para-pedido';
 import { CardapioControlador } from './infraestrutura/entrada/cardapio.controlador';
 import { CategoriasControlador } from './infraestrutura/entrada/categorias.controlador';
 import { GruposOpcoesControlador } from './infraestrutura/entrada/grupos-opcoes.controlador';
@@ -58,7 +60,8 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
 
 /**
  * Cardápio do painel (RF08): categorias (B7), grupos de opções (B8), produtos (B9) e foto do
- * produto (B10). Cardápio público do cliente final pelo slug (B11, RF01 e RF02).
+ * produto (B10). Cardápio público do cliente final pelo slug (B11, RF01 e RF02). Porta
+ * CARDAPIO_PARA_PEDIDO, que dá ao módulo pedidos os produtos da loja (B16).
  */
 @Module({
   imports: [
@@ -177,6 +180,20 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
           imagens,
         ),
     },
+    {
+      provide: CARDAPIO_PARA_PEDIDO,
+      inject: [
+        REPOSITORIO_PRODUTOS,
+        REPOSITORIO_CATEGORIAS,
+        REPOSITORIO_GRUPOS_OPCOES,
+      ],
+      useFactory: (
+        produtos: RepositorioProdutos,
+        categorias: RepositorioCategorias,
+        grupos: RepositorioGruposOpcoes,
+      ) => new ServicoCardapioParaPedido(produtos, categorias, grupos),
+    },
   ],
+  exports: [CARDAPIO_PARA_PEDIDO],
 })
 export class CardapioModule {}

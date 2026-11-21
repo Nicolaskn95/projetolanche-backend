@@ -36,6 +36,14 @@ export class RepositorioProdutosMemoria implements RepositorioProdutos {
     );
   }
 
+  listarPorIds(tenantId: TenantId, ids: readonly string[]): Promise<Produto[]> {
+    return Promise.resolve(
+      this.daLoja(tenantId)
+        .map((r) => r.produto)
+        .filter(({ id }) => ids.includes(id)),
+    );
+  }
+
   buscar(tenantId: TenantId, produtoId: string): Promise<Produto | null> {
     return Promise.resolve(this.registro(tenantId, produtoId)?.produto ?? null);
   }
