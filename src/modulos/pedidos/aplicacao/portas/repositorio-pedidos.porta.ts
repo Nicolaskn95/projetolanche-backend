@@ -1,4 +1,5 @@
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
 
 /**
@@ -12,14 +13,31 @@ export class ChaveIdempotenciaJaUsada extends Error {
   }
 }
 
+/**
+ * Um dos identificadores únicos do pedido na loja: a chave de idempotência da criação (RNF10) ou o
+ * token da página de acompanhamento (RF17).
+ */
+export type ChavePedido =
+  | { readonly chaveIdempotencia: string }
+  | { readonly tokenAcompanhamento: string };
+
 export interface RepositorioPedidos {
-  /** O pedido da loja criado com a chave (RNF10); `null` se nenhum foi criado com ela. */
-  buscarPorChaveIdempotencia(
+  /** O pedido da loja com a chave; `null` se nenhum pedido da loja a tiver. */
+  buscarPorChave(
     tenantId: TenantId,
-    chaveIdempotencia: string,
+    chave: ChavePedido,
   ): Promise<Pedido | null>;
   /** Grava o pedido na loja. Chave já usada na loja: ChaveIdempotenciaJaUsada. */
   inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido>;
+  /**
+   * Grava a mudança só se o pedido da loja ainda estiver em `mudanca.de` (atualização condicional,
+   * ARQUITETURA.md, seção 11.11, passo 3). `false`: alguém mudou o pedido depois da leitura.
+   */
+  mudarStatus(
+    tenantId: TenantId,
+    pedidoId: string,
+    mudanca: MudancaDeStatus,
+  ): Promise<boolean>;
 }
 
 export const REPOSITORIO_PEDIDOS = Symbol('REPOSITORIO_PEDIDOS');

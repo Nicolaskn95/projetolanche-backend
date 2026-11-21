@@ -6,4 +6,6 @@ import type { NotificadorPedidos } from '../../aplicacao/portas/notificador-pedi
  */
 export class NotificadorPedidosNulo implements NotificadorPedidos {
   pedidoRecebido(): void {}
+
+  pedidoAtualizado(): void {}
 }

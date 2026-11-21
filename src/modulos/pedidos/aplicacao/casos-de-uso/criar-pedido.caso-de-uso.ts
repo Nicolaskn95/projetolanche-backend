@@ -45,10 +45,9 @@ export class CriarPedido {
     tenantId: TenantId,
     entrada: CriarPedidoEntrada,
   ): Promise<Pedido> {
-    const existente = await this.pedidos.buscarPorChaveIdempotencia(
-      tenantId,
-      entrada.chaveIdempotencia,
-    );
+    const existente = await this.pedidos.buscarPorChave(tenantId, {
+      chaveIdempotencia: entrada.chaveIdempotencia,
+    });
     if (existente !== null) return existente;
     try {
       return await this.criar(tenantId, entrada);

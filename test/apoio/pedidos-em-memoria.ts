@@ -4,8 +4,13 @@ import type { NotificadorPedidos } from '../../src/modulos/pedidos/aplicacao/por
 import type { RepositorioContadores } from '../../src/modulos/pedidos/aplicacao/portas/repositorio-contadores.porta';
 import {
   ChaveIdempotenciaJaUsada,
+  type ChavePedido,
   type RepositorioPedidos,
 } from '../../src/modulos/pedidos/aplicacao/portas/repositorio-pedidos.porta';
+import {
+  comMudanca,
+  type MudancaDeStatus,
+} from '../../src/modulos/pedidos/dominio/mudanca-status';
 import type {
   Pedido,
   PedidoNovo,
@@ -19,13 +24,16 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
   /** Chamado antes de cada gravação; o teste o usa para simular outra requisição gravando antes. */
   aoGravar: () => void = () => undefined;
 
-  buscarPorChaveIdempotencia(
+  buscarPorChave(
     tenantId: TenantId,
-    chaveIdempotencia: string,
+    chave: ChavePedido,
   ): Promise<Pedido | null> {
     const pedido = this.pedidos.find(
       (p) =>
-        p.tenantId === tenantId && p.chaveIdempotencia === chaveIdempotencia,
+        p.tenantId === tenantId &&
+        Object.entries(chave).every(
+          ([campo, valor]) => p[campo as keyof ChavePedido] === valor,
+        ),
     );
     return Promise.resolve(pedido === undefined ? null : semTenant(pedido));
   }
@@ -33,7 +41,9 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
   async inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido> {
     this.aoGravar();
     if (
-      await this.buscarPorChaveIdempotencia(tenantId, pedido.chaveIdempotencia)
+      await this.buscarPorChave(tenantId, {
+        chaveIdempotencia: pedido.chaveIdempotencia,
+      })
     ) {
       throw new ChaveIdempotenciaJaUsada();
     }
@@ -44,6 +54,23 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
     };
     this.pedidos.push({ ...gravado, tenantId });
     return gravado;
+  }
+
+  /** Atualização condicional, como o filtro `{ _id, tenantId, status }` do MongoDB. */
+  mudarStatus(
+    tenantId: TenantId,
+    pedidoId: string,
+    mudanca: MudancaDeStatus,
+  ): Promise<boolean> {
+    this.aoGravar();
+    const indice = this.pedidos.findIndex(
+      (p) =>
+        p.tenantId === tenantId && p.id === pedidoId && p.status === mudanca.de,
+    );
+    if (indice >= 0) {
+      this.pedidos[indice] = comMudanca(this.pedidos[indice], mudanca);
+    }
+    return Promise.resolve(indice >= 0);
   }
 }
 
@@ -71,6 +98,7 @@ export class RepositorioContadoresMemoria implements RepositorioContadores {
 /** Guarda o que foi avisado, para o teste conferir. */
 export class NotificadorPedidosMemoria implements NotificadorPedidos {
   readonly recebidos: Pedido[] = [];
+  readonly atualizados: Pedido[] = [];
 
   /** Chamado a cada aviso; o teste o usa para ver se o aviso ocorre fora da transação. */
   aoAvisar: () => void = () => undefined;
@@ -78,6 +106,11 @@ export class NotificadorPedidosMemoria implements NotificadorPedidos {
   pedidoRecebido(pedido: Pedido): void {
     this.aoAvisar();
     this.recebidos.push(pedido);
+  }
+
+  pedidoAtualizado(pedido: Pedido): void {
+    this.aoAvisar();
+    this.atualizados.push(pedido);
   }
 }
 

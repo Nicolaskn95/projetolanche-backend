@@ -8,6 +8,8 @@ import type { Pedido } from '../../dominio/pedido';
 export interface NotificadorPedidos {
   /** Pedido novo para o painel da loja (`pedido:recebido`). */
   pedidoRecebido(pedido: Pedido): void;
+  /** Mudança de status, uma vez por mudança, para o painel e o acompanhamento (`pedido:atualizado`). */
+  pedidoAtualizado(pedido: Pedido): void;
 }
 
 export const NOTIFICADOR_PEDIDOS = Symbol('NOTIFICADOR_PEDIDOS');

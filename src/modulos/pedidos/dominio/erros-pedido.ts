@@ -1,5 +1,8 @@
 import type { DetalheErro } from '../../../contratos';
-import { ErroAplicacao } from '../../../compartilhado/erros/erro-aplicacao';
+import {
+  ErroAplicacao,
+  fabricaErro,
+} from '../../../compartilhado/erros/erro-aplicacao';
 import { fabricaErroDeCampo } from '../../../compartilhado/erros/erro-de-campo';
 import { formatarReais } from './reais';
 
@@ -54,4 +57,16 @@ export const bairroNaoAtendido = fabricaErroDeCampo(
   'A loja não entrega neste bairro. Você pode escolher a Retirada no Local.',
   'entrega.endereco.bairro',
   'Bairro fora da área de entrega.',
+);
+
+/** Token inexistente ou de outra loja (seção 5.3 do ARQUITETURA.md, RNF14). */
+export const pedidoNaoEncontrado = fabricaErro(
+  'PEDIDO_NAO_ENCONTRADO',
+  'Pedido não encontrado.',
+);
+
+/** O cliente só cancela antes da confirmação (RF19; ARQUITETURA.md, seção 11.11, passo 2). */
+export const clienteNaoPodeCancelar = fabricaErro(
+  'TRANSICAO_STATUS_INVALIDA',
+  'O pedido já foi confirmado pela loja. Para cancelar, fale com a loja.',
 );

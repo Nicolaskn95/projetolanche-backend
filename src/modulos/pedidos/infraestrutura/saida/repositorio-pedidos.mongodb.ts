@@ -1,13 +1,16 @@
 import type { HydratedDocument } from 'mongoose';
 
+import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import {
   ChaveIdempotenciaJaUsada,
+  type ChavePedido,
   type RepositorioPedidos,
 } from '../../aplicacao/portas/repositorio-pedidos.porta';
+import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
 import type { DocumentoPedido } from './pedidos.esquema';
 
@@ -28,12 +31,13 @@ export class RepositorioPedidosMongodb
   extends RepositorioMongoose<DocumentoPedido>
   implements RepositorioPedidos
 {
-  async buscarPorChaveIdempotencia(
+  /** Pelos índices únicos `{ tenantId, chaveIdempotencia }` e `{ tenantId, tokenAcompanhamento }` (seção 4.10). */
+  async buscarPorChave(
     tenantId: TenantId,
-    chaveIdempotencia: string,
+    chave: ChavePedido,
   ): Promise<Pedido | null> {
     return converterSeExiste(
-      await this.modelo.findOne({ tenantId, chaveIdempotencia }),
+      await this.modelo.findOne({ ...chave, tenantId }),
       paraPedido,
     );
   }
@@ -55,5 +59,22 @@ export class RepositorioPedidosMongodb
         chaveIdempotencia: () => new ChaveIdempotenciaJaUsada(),
       });
     }
+  }
+
+  /** Filtro `{ _id, tenantId, status lido }`, `$set` e `$push` numa só operação (seção 11.11). */
+  async mudarStatus(
+    tenantId: TenantId,
+    pedidoId: string,
+    { de, registro, campos }: MudancaDeStatus,
+  ): Promise<boolean> {
+    return atualizouUmDocumento(
+      await this.modelo.updateOne(
+        { _id: pedidoId, tenantId, status: de },
+        {
+          $set: { ...campos, status: registro.status },
+          $push: { historicoStatus: registro },
+        },
+      ),
+    );
   }
 }

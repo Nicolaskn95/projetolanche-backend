@@ -1,0 +1,147 @@
+import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-aplicacao';
+import type { TenantId } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import { CancelarPedidoCliente } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
+import { ObterPedidoAcompanhamento } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
+import type { Pedido } from '../../../../../../src/modulos/pedidos/dominio/pedido';
+import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
+import {
+  NotificadorPedidosMemoria,
+  RepositorioPedidosMemoria,
+} from '../../../../../apoio/pedidos-em-memoria';
+import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
+
+const CRIADO_EM = new Date('2026-11-20T22:00:00.000Z');
+const AGORA = new Date('2026-11-20T22:05:00.000Z');
+const TOKEN = 'T'.repeat(43);
+
+async function erroDe(promessa: Promise<unknown>): Promise<ErroAplicacao> {
+  const erro: unknown = await promessa.catch((e: unknown) => e);
+  expect(erro).toBeInstanceOf(ErroAplicacao);
+  return erro as ErroAplicacao;
+}
+
+describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
+  let resolucao: ResolucaoTenantMemoria;
+  let pedidos: RepositorioPedidosMemoria;
+  let notificador: NotificadorPedidosMemoria;
+  let obter: ObterPedidoAcompanhamento;
+  let cancelar: CancelarPedidoCliente;
+  let ana: TenantId;
+
+  function gravar(tenantId: TenantId, campos: Partial<Pedido> = {}): void {
+    pedidos.pedidos.push({
+      ...pedidoDeTeste({
+        tokenAcompanhamento: TOKEN,
+        historicoStatus: [{ status: 'novo', em: CRIADO_EM }],
+        ...campos,
+      }),
+      tenantId,
+    });
+  }
+
+  beforeEach(() => {
+    resolucao = new ResolucaoTenantMemoria();
+    ana = resolucao.cadastrar('lanche-ana', 'aaaaaaaaaaaaaaaaaaaaaaaa');
+    resolucao.cadastrar('lanche-beto', 'bbbbbbbbbbbbbbbbbbbbbbbb');
+    pedidos = new RepositorioPedidosMemoria();
+    notificador = new NotificadorPedidosMemoria();
+    obter = new ObterPedidoAcompanhamento(resolucao, pedidos);
+    cancelar = new CancelarPedidoCliente(
+      resolucao,
+      pedidos,
+      new RelogioFixo(AGORA),
+      notificador,
+    );
+  });
+
+  describe('ObterPedidoAcompanhamento', () => {
+    it('RF17: o pedido da loja do slug, como o cliente o vê', async () => {
+      gravar(ana, { previsaoEm: new Date('2026-11-20T22:40:00.000Z') });
+
+      expect(await obter.executar('lanche-ana', TOKEN)).toMatchObject({
+        numero: 12,
+        status: 'novo',
+        tokenAcompanhamento: TOKEN,
+        previsaoEm: '2026-11-20T22:40:00.000Z',
+        podeCancelar: true,
+      });
+    });
+
+    it('RNF14: o token de outra loja é PEDIDO_NAO_ENCONTRADO', async () => {
+      gravar(ana);
+
+      const erro = await erroDe(obter.executar('lanche-beto', TOKEN));
+
+      expect(erro.codigo).toBe('PEDIDO_NAO_ENCONTRADO');
+      expect(erro.message).toBe('Pedido não encontrado.');
+    });
+
+    it('slug sem loja: LOJA_NAO_ENCONTRADA', async () => {
+      expect((await erroDe(obter.executar('sem-loja', TOKEN))).codigo).toBe(
+        'LOJA_NAO_ENCONTRADA',
+      );
+    });
+  });
+
+  describe('CancelarPedidoCliente', () => {
+    it('RF19: no novo grava cancelado, o registro e o motivo fixo, e avisa uma vez', async () => {
+      gravar(ana);
+
+      const resposta = await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(resposta).toMatchObject({
+        status: 'cancelado',
+        motivoCancelamento: 'Cancelado pelo cliente.',
+        podeCancelar: false,
+      });
+      expect(pedidos.pedidos[0]).toMatchObject({
+        status: 'cancelado',
+        motivoCancelamento: 'Cancelado pelo cliente.',
+        historicoStatus: [
+          { status: 'novo', em: CRIADO_EM },
+          { status: 'cancelado', em: AGORA },
+        ],
+      });
+      expect(notificador.atualizados).toEqual([
+        expect.objectContaining({ id: 'pedido-1', status: 'cancelado' }),
+      ]);
+      expect(notificador.recebidos).toEqual([]);
+    });
+
+    it('RF19: em confirmado responde TRANSICAO_STATUS_INVALIDA, sem gravar nem avisar', async () => {
+      gravar(ana, { status: 'confirmado' });
+
+      const erro = await erroDe(cancelar.executar('lanche-ana', TOKEN));
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(pedidos.pedidos[0].status).toBe('confirmado');
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('seção 11.11: a loja confirmou entre a leitura e a gravação: TRANSICAO_STATUS_INVALIDA, sem aviso', async () => {
+      gravar(ana);
+      pedidos.aoGravar = () => {
+        pedidos.pedidos[0] = { ...pedidos.pedidos[0], status: 'confirmado' };
+      };
+
+      const erro = await erroDe(cancelar.executar('lanche-ana', TOKEN));
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(erro.message).toBe(
+        'O pedido já foi confirmado pela loja. Para cancelar, fale com a loja.',
+      );
+      expect(pedidos.pedidos[0].historicoStatus).toHaveLength(1);
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('RNF14: o token de outra loja é PEDIDO_NAO_ENCONTRADO e o pedido não muda', async () => {
+      gravar(ana);
+
+      const erro = await erroDe(cancelar.executar('lanche-beto', TOKEN));
+
+      expect(erro.codigo).toBe('PEDIDO_NAO_ENCONTRADO');
+      expect(pedidos.pedidos[0].status).toBe('novo');
+    });
+  });
+});

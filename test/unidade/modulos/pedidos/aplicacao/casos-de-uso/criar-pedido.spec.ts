@@ -254,8 +254,8 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     const gravado = pedidos.pedidos;
     pedidos.pedidos = [];
     let primeiraBusca = true;
-    const buscar = pedidos.buscarPorChaveIdempotencia.bind(pedidos);
-    pedidos.buscarPorChaveIdempotencia = (tenantId, chave) => {
+    const buscar = pedidos.buscarPorChave.bind(pedidos);
+    pedidos.buscarPorChave = (tenantId, chave) => {
       if (primeiraBusca) {
         primeiraBusca = false;
         pedidos.pedidos = gravado;

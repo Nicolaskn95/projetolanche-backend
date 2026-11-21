@@ -17,6 +17,11 @@ import {
   REPOSITORIO_PEDIDOS,
   type RepositorioPedidos,
 } from '../../../../../../src/modulos/pedidos/aplicacao/portas/repositorio-pedidos.porta';
+import {
+  cancelamentoPeloCliente,
+  comMudanca,
+  type MudancaDeStatus,
+} from '../../../../../../src/modulos/pedidos/dominio/mudanca-status';
 import type { PedidoNovo } from '../../../../../../src/modulos/pedidos/dominio/pedido';
 import { MODELO_CONTADORES } from '../../../../../../src/modulos/pedidos/infraestrutura/saida/contadores.esquema';
 import {
@@ -121,10 +126,9 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
         criadoEm: expect.any(Date) as Date,
       });
       expect(
-        await pedidos.buscarPorChaveIdempotencia(
-          ANA,
-          pedido().chaveIdempotencia,
-        ),
+        await pedidos.buscarPorChave(ANA, {
+          chaveIdempotencia: pedido().chaveIdempotencia,
+        }),
       ).toEqual(gravado);
       const [documento] = await modelo.find({}).lean();
       expect(documento).toMatchObject({
@@ -181,13 +185,113 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       await pedidos.inserir(ANA, pedido());
 
       expect(
-        await pedidos.buscarPorChaveIdempotencia(
-          BETO,
-          pedido().chaveIdempotencia,
-        ),
+        await pedidos.buscarPorChave(BETO, {
+          chaveIdempotencia: pedido().chaveIdempotencia,
+        }),
       ).toBeNull();
       await pedidos.inserir(BETO, pedido());
       expect(await modelo.countDocuments()).toBe(2);
+    });
+  });
+
+  describe('RepositorioPedidosMongodb: acompanhamento e mudança de status (seção 11.11)', () => {
+    const TOKEN = pedido().tokenAcompanhamento;
+    const MAIS_TARDE = new Date('2026-11-20T22:05:00.000Z');
+    const confirmacao: MudancaDeStatus = {
+      de: 'novo',
+      registro: { status: 'confirmado', em: MAIS_TARDE },
+      campos: { previsaoEm: new Date('2026-11-20T22:45:00.000Z') },
+    };
+
+    it('lê o pedido pelo token, igual ao gravado', async () => {
+      const gravado = await pedidos.inserir(ANA, pedido());
+
+      expect(
+        await pedidos.buscarPorChave(ANA, { tokenAcompanhamento: TOKEN }),
+      ).toEqual(gravado);
+      expect(
+        await pedidos.buscarPorChave(ANA, {
+          tokenAcompanhamento: 'B'.repeat(43),
+        }),
+      ).toBeNull();
+    });
+
+    it('grava status, campos e um registro novo no histórico, como comMudanca', async () => {
+      const gravado = await pedidos.inserir(ANA, pedido());
+      const cancelamento = cancelamentoPeloCliente(gravado, MAIS_TARDE);
+
+      expect(await pedidos.mudarStatus(ANA, gravado.id, cancelamento)).toBe(
+        true,
+      );
+      expect(
+        await pedidos.buscarPorChave(ANA, { tokenAcompanhamento: TOKEN }),
+      ).toEqual(comMudanca(gravado, cancelamento));
+    });
+
+    it('grava os campos da confirmação (previsaoEm) e da conclusão (concluidoEm)', async () => {
+      const gravado = await pedidos.inserir(ANA, pedido());
+
+      await pedidos.mudarStatus(ANA, gravado.id, confirmacao);
+      await pedidos.mudarStatus(ANA, gravado.id, {
+        de: 'confirmado',
+        registro: { status: 'concluido', em: MAIS_TARDE },
+        campos: { concluidoEm: MAIS_TARDE },
+      });
+
+      expect(
+        await pedidos.buscarPorChave(ANA, { tokenAcompanhamento: TOKEN }),
+      ).toMatchObject({
+        status: 'concluido',
+        previsaoEm: confirmacao.campos.previsaoEm,
+        concluidoEm: MAIS_TARDE,
+        motivoCancelamento: null,
+      });
+    });
+
+    it('o status lido já mudou: false, e nada é gravado', async () => {
+      const gravado = await pedidos.inserir(
+        ANA,
+        pedido({ status: 'confirmado' }),
+      );
+
+      expect(await pedidos.mudarStatus(ANA, gravado.id, confirmacao)).toBe(
+        false,
+      );
+      expect(
+        await pedidos.buscarPorChave(ANA, { tokenAcompanhamento: TOKEN }),
+      ).toEqual(gravado);
+    });
+
+    it('cancelamento e confirmação simultâneos: só um vale e o histórico tem um único registro novo', async () => {
+      const gravado = await pedidos.inserir(ANA, pedido());
+
+      const resultados = await Promise.all([
+        pedidos.mudarStatus(
+          ANA,
+          gravado.id,
+          cancelamentoPeloCliente(gravado, MAIS_TARDE),
+        ),
+        pedidos.mudarStatus(ANA, gravado.id, confirmacao),
+      ]);
+
+      expect(resultados.filter(Boolean)).toHaveLength(1);
+      const [documento] = await modelo.find({}).lean();
+      expect(documento.historicoStatus).toHaveLength(2);
+      expect(documento.status).toBe(documento.historicoStatus[1].status);
+    });
+
+    it('RNF14: outra loja não lê o pedido pelo token nem muda o status dele', async () => {
+      const gravado = await pedidos.inserir(ANA, pedido());
+
+      expect(
+        await pedidos.buscarPorChave(BETO, { tokenAcompanhamento: TOKEN }),
+      ).toBeNull();
+      expect(await pedidos.mudarStatus(BETO, gravado.id, confirmacao)).toBe(
+        false,
+      );
+      expect(
+        await pedidos.buscarPorChave(ANA, { tokenAcompanhamento: TOKEN }),
+      ).toEqual(gravado);
     });
   });
 

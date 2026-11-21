@@ -35,7 +35,9 @@ import {
   LOJAS_PARA_PEDIDO,
   type LojasParaPedido,
 } from '../lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
+import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
 import { GravacaoPedido } from './aplicacao/gravacao-pedido';
 import {
   NOTIFICADOR_PEDIDOS,
@@ -63,8 +65,9 @@ import { RepositorioContadoresMongodb } from './infraestrutura/saida/repositorio
 import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pedidos.mongodb';
 
 /**
- * Pedidos: criação pelo cliente final (fatia B17, RF03 a RF06, RNF10). O notificador é o nulo
- * até a fatia B20 ligar o tempo real.
+ * Pedidos: criação pelo cliente final (fatia B17, RF03 a RF06, RNF10), acompanhamento e
+ * cancelamento pelo cliente (fatia B18, RF17, RF19). O notificador é o nulo até a fatia B20
+ * ligar o tempo real.
  */
 @Module({
   imports: [
@@ -146,6 +149,27 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           gravacao,
           notificador,
         ),
+    },
+    {
+      provide: ObterPedidoAcompanhamento,
+      inject: [RESOLUCAO_TENANT, REPOSITORIO_PEDIDOS],
+      useFactory: (resolucao: ResolucaoTenant, pedidos: RepositorioPedidos) =>
+        new ObterPedidoAcompanhamento(resolucao, pedidos),
+    },
+    {
+      provide: CancelarPedidoCliente,
+      inject: [
+        RESOLUCAO_TENANT,
+        REPOSITORIO_PEDIDOS,
+        RELOGIO,
+        NOTIFICADOR_PEDIDOS,
+      ],
+      useFactory: (
+        resolucao: ResolucaoTenant,
+        pedidos: RepositorioPedidos,
+        relogio: Relogio,
+        notificador: NotificadorPedidos,
+      ) => new CancelarPedidoCliente(resolucao, pedidos, relogio, notificador),
     },
   ],
 })
