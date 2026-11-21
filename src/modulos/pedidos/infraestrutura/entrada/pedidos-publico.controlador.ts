@@ -35,7 +35,7 @@ export class PedidosPublicoControlador {
     return this.criarPedido.executar(slug, entrada);
   }
 
-  @Rota(rotaObterPedidoAcompanhamento)
+  @Rota(rotaObterPedidoAcompanhamento, { semCache: true })
   obter(
     @Entrada(rotaObterPedidoAcompanhamento, 'parametros')
     { slug, tokenAcompanhamento }: ParametrosPedidoPublico,

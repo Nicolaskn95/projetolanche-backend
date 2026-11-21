@@ -154,6 +154,15 @@ describe('acompanhamento e cancelamento pelo cliente (aplicação inteira, Mongo
       }
     });
 
+    it('contrato "Sem cache": a resposta vem com Cache-Control no-store', async () => {
+      await gravado();
+
+      const resposta = await obter();
+
+      expect(resposta.status).toBe(200);
+      expect(resposta.headers['cache-control']).toBe('no-store');
+    });
+
     it('E2-2: depois da confirmação (direto no banco), a previsão gravada e podeCancelar false', async () => {
       await gravado();
       await pedidos.updateOne(
