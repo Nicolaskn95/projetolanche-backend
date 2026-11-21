@@ -38,20 +38,31 @@ export function dadosVisiveisDe(
   };
 }
 
-/** Loja no formato do painel. */
-export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
+/**
+ * Pedido mínimo e tempos estimados (RF25), iguais no painel e no cardápio público
+ * ("exibidos no cardápio e no checkout").
+ */
+export function regrasPedidoDe(
+  loja: Loja,
+): Omit<RegrasPedidoPainel, 'pausada'> {
   const {
-    pausada,
     pedidoMinimo,
     tempoEstimadoEntregaMinutos,
     tempoEstimadoRetiradaMinutos,
   } = loja;
   return {
-    id: loja.id,
-    ...dadosVisiveisDe(loja, urls),
-    pausada,
     pedidoMinimo,
     tempoEstimadoEntregaMinutos,
     tempoEstimadoRetiradaMinutos,
+  };
+}
+
+/** Loja no formato do painel. */
+export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
+  return {
+    id: loja.id,
+    ...dadosVisiveisDe(loja, urls),
+    pausada: loja.pausada,
+    ...regrasPedidoDe(loja),
   };
 }

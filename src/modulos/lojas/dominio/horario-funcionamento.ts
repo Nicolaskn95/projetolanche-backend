@@ -128,3 +128,34 @@ export function lojaAbertaEm(
   const minuto = minutoDaSemanaEm(instante);
   return arcosDaSemana(horarios).some((arco) => contem(arco, minuto));
 }
+
+const MILISSEGUNDOS_MINUTO = 60 * 1000;
+
+/**
+ * Minutos até o arco abrir depois do minuto dado, de 1 a uma semana inteira: no minuto exato
+ * da abertura a loja já está aberta, então a próxima abertura desse arco é a da semana seguinte.
+ */
+function minutosAteAbrir(arco: ArcoNaSemana, minutoDaSemana: number): number {
+  return restoPositivo(arco.inicio - minutoDaSemana - 1, MINUTOS_SEMANA) + 1;
+}
+
+/**
+ * Início da primeira faixa que abre depois do instante (RF20; ARQUITETURA.md, seção 11.8),
+ * procurando do dia atual até sete dias à frente: a faixa de hoje que ainda vai abrir conta.
+ * Loja sem nenhuma faixa: `null`. A conta soma minutos ao instante, o que vale porque o fuso
+ * `FUSO_HORARIO_PADRAO` não tem horário de verão.
+ */
+export function proximaAbertura(
+  horarios: HorariosSemana,
+  instante: Date,
+): Date | null {
+  const minuto = minutoDaSemanaEm(instante);
+  const esperas = arcosDaSemana(horarios).map((arco) =>
+    minutosAteAbrir(arco, minuto),
+  );
+  if (esperas.length === 0) return null;
+  const inicioDoMinuto =
+    instante.getTime() -
+    restoPositivo(instante.getTime(), MILISSEGUNDOS_MINUTO);
+  return new Date(inicioDoMinuto + Math.min(...esperas) * MILISSEGUNDOS_MINUTO);
+}

@@ -6,9 +6,10 @@ import {
   type ResolucaoTenant,
 } from '../../../compartilhado/tenant/resolucao-tenant.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
+import { disponibilidadeParaPedidos } from '../dominio/disponibilidade';
 import { lojaAbertaEm } from '../dominio/horario-funcionamento';
 import type { Loja } from '../dominio/loja';
-import { dadosVisiveisDe } from './loja-painel';
+import { dadosVisiveisDe, regrasPedidoDe } from './loja-painel';
 import type { LojasPublicas } from './portas/lojas-publicas.porta';
 import type { RepositorioLojas } from './portas/repositorio-lojas.porta';
 
@@ -18,10 +19,15 @@ function existente(loja: Loja | null): Loja {
   return loja;
 }
 
+/** Datas trafegam como texto ISO 8601 em UTC (ARQUITETURA.md, seção 1.4). */
+function emTextoIso(instante: Date | null): string | null {
+  return instante === null ? null : instante.toISOString();
+}
+
 /**
  * Loja para o cliente final: resolve o slug no tenantId (ResolucaoTenant) e devolve os dados
- * públicos da loja, com `aberta` pelo horário de funcionamento no instante do relógio.
- * Na etapa 1, `aberta` considera só o horário (ARQUITETURA.md, seção 12.1).
+ * públicos da loja no instante do relógio: `aberta` só pelo horário de funcionamento (RF23) e a
+ * disponibilidade para pedidos (RF20, RF24, E2-9), mais o pedido mínimo e os tempos (RF25).
  */
 export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
   constructor(
@@ -36,9 +42,14 @@ export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
 
   async obter(tenantId: TenantId): Promise<LojaPublica> {
     const loja = existente(await this.repositorio.buscarPorId(tenantId));
+    const agora = this.relogio.agora();
+    const disponibilidade = disponibilidadeParaPedidos(loja, agora);
     return {
       ...dadosVisiveisDe(loja, this.urls),
-      aberta: lojaAbertaEm(loja.horarios, this.relogio.agora()),
+      aberta: lojaAbertaEm(loja.horarios, agora),
+      ...disponibilidade,
+      proximaAberturaEm: emTextoIso(disponibilidade.proximaAberturaEm),
+      ...regrasPedidoDe(loja),
     };
   }
 }

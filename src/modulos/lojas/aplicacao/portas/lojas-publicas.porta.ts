@@ -3,7 +3,8 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 
 /**
  * Porta oferecida pelo módulo lojas ao cardápio público (exportada pelo LojasModule): os dados
- * da loja que o cliente final vê, com `aberta` calculada no instante atual (RF23).
+ * da loja que o cliente final vê, com `aberta` (RF23) e a disponibilidade para pedidos (RF20)
+ * calculadas no instante atual, mais o pedido mínimo e os tempos estimados (RF25).
  */
 export interface LojasPublicas {
   /** Loja inexistente: LOJA_NAO_ENCONTRADA. */

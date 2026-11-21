@@ -1,5 +1,6 @@
 /**
  * Etapa 1 - RF01 (navegação no cardápio) e RF02 (personalização do item), leitura pública por slug.
+ * Etapa 2 - RF20 (loja indisponível) e RF25 (pedido mínimo e tempos), acrescentados à loja.
  *
  * O cliente final não tem login. A loja é identificada apenas pelo slug da URL (RNF03, RNF08).
  * Uma única chamada devolve tudo o que a página do cardápio precisa: dados e tema da loja,
@@ -10,12 +11,34 @@ import { z } from 'zod';
 import {
   centavosSchema,
   corHexSchema,
+  dataHoraSchema,
   formatoSlugSchema,
   idSchema,
   telefoneSchema,
 } from '../comum/primitivos';
 import type { DefinicaoRota } from '../comum/rotas';
-import { enderecoLojaSchema, horariosSemanaSchema } from '../lojas/lojas.contrato';
+import {
+  enderecoLojaSchema,
+  horariosSemanaSchema,
+  tempoEstimadoMinutosSchema,
+} from '../lojas/lojas.contrato';
+
+// ---------------------------------------------------------------------------
+// Disponibilidade para pedidos (RF20), etapa 2
+// ---------------------------------------------------------------------------
+
+/**
+ * Por que a loja não recebe pedidos agora (RF20):
+ * - `sem_endereco`: a loja ainda não tem endereço cadastrado (resposta da dúvida E2-9, ARQUITETURA.md,
+ *   seção 12.4); vale até o lojista preencher os dados da loja, inclusive para lojas antigas.
+ * - `pausada`: pausa manual (RF24).
+ * - `fechada`: fora do horário (RF23).
+ * Quando mais de um vale, a ordem acima decide: `sem_endereco` vence `pausada`, que vence `fechada`.
+ * `bloqueada` (RF14) e a inadimplência (RF33) entram na etapa 6 (dúvidas 3, 13 e 14 da seção 12.2).
+ */
+export const MOTIVOS_INDISPONIBILIDADE = ['sem_endereco', 'pausada', 'fechada'] as const;
+export const motivoIndisponibilidadeSchema = z.enum(MOTIVOS_INDISPONIBILIDADE);
+export type MotivoIndisponibilidade = z.infer<typeof motivoIndisponibilidadeSchema>;
 
 // ---------------------------------------------------------------------------
 // Loja vista pelo cliente final
@@ -33,9 +56,29 @@ export const lojaPublicaSchema = z.object({
   horarios: horariosSemanaSchema,
   /**
    * Se a loja está dentro do horário de funcionamento neste instante, calculado no servidor
-   * no fuso `FUSO_HORARIO_PADRAO` (RF23). Pausa, bloqueio e próxima abertura entram na etapa 2 (RF20, RF24).
+   * no fuso `FUSO_HORARIO_PADRAO` (RF23). Considera só o horário; a pausa fica em `recebendoPedidos`.
    */
   aberta: z.boolean(),
+  /**
+   * Etapa 2 (RF20): se o checkout pode ser concluído agora. `true` somente com a loja com endereço
+   * cadastrado (E2-9), dentro do horário e sem pausa. Calculado no servidor; o front-end não recalcula. O servidor confere de novo
+   * ao criar o pedido (LOJA_INDISPONIVEL).
+   */
+  recebendoPedidos: z.boolean(),
+  /** Etapa 2 (RF20): `null` quando `recebendoPedidos` é `true`. */
+  motivoIndisponibilidade: motivoIndisponibilidadeSchema.nullable(),
+  /**
+   * Etapa 2 (RF20): início da próxima faixa de horário, nos próximos 7 dias, quando o motivo é `fechada`.
+   * `null` quando a loja está recebendo, quando o motivo é `sem_endereco` ou `pausada` (não têm hora para
+   * acabar) ou quando não tem nenhuma faixa de horário.
+   */
+  proximaAberturaEm: dataHoraSchema.nullable(),
+  /** Etapa 2 (RF25): mínimo do subtotal, em centavos. Zero = sem mínimo. */
+  pedidoMinimo: centavosSchema,
+  /** Etapa 2 (RF25): `null` = não informado pelo lojista. */
+  tempoEstimadoEntregaMinutos: tempoEstimadoMinutosSchema.nullable(),
+  /** Etapa 2 (RF25): `null` = não informado pelo lojista. */
+  tempoEstimadoRetiradaMinutos: tempoEstimadoMinutosSchema.nullable(),
 });
 export type LojaPublica = z.infer<typeof lojaPublicaSchema>;
 
@@ -109,6 +152,8 @@ export const rotaObterCardapioPublico = {
     'Produtos esgotados e opções esgotadas vêm marcados, não são omitidos. ' +
     'Categorias inativas e categorias sem produto são omitidas. ' +
     'Slug fora do formato é VALIDACAO; slug sem loja é LOJA_NAO_ENCONTRADA. ' +
+    'A partir da etapa 2, a loja traz também a disponibilidade para pedidos (RF20), o pedido mínimo e os ' +
+    'tempos estimados (RF25). ' +
     'A resposta não pode ficar em cache por mais de 5 segundos (critério de aceite do RF08).',
   entrada: { parametros: parametrosLojaPublicaSchema },
   saida: { status: 200, corpo: cardapioPublicoSchema },

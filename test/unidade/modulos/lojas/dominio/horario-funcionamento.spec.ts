@@ -8,6 +8,7 @@ import {
   faixasSobrepostas,
   garantirHorariosSemSobreposicao,
   lojaAbertaEm,
+  proximaAbertura,
 } from '../../../../../src/modulos/lojas/dominio/horario-funcionamento';
 
 /** Semana com os sete dias vazios, mais as faixas informadas ("HH:mm-HH:mm"). */
@@ -327,5 +328,98 @@ describe('garantirHorariosSemSobreposicao', () => {
         },
       ],
     });
+  });
+});
+
+describe('proximaAbertura (RF20, fuso America/Sao_Paulo)', () => {
+  const proxima = (horarios: HorariosSemana, instante: string) =>
+    proximaAbertura(horarios, emSaoPaulo(instante));
+
+  it('é a faixa de hoje que ainda vai abrir', () => {
+    expect(
+      proxima(
+        semana({ sexta: ['11:00-14:00', '18:00-22:00'] }),
+        '2026-11-13T15:00',
+      ),
+    ).toEqual(emSaoPaulo('2026-11-13T18:00'));
+  });
+
+  it('é a primeira faixa de hoje quando nenhuma abriu ainda, e não a seguinte', () => {
+    expect(
+      proxima(
+        semana({ sexta: ['18:00-22:00', '11:00-14:00'] }),
+        '2026-11-13T08:00',
+      ),
+    ).toEqual(emSaoPaulo('2026-11-13T11:00'));
+  });
+
+  it('é amanhã quando a de hoje já fechou', () => {
+    expect(
+      proxima(
+        semana({ sexta: ['18:00-22:00'], sabado: ['17:00-23:00'] }),
+        '2026-11-13T22:00',
+      ),
+    ).toEqual(emSaoPaulo('2026-11-14T17:00'));
+  });
+
+  it('às 03:00 de sábado, depois da faixa de sexta 18:00 a 02:00, é a de sábado', () => {
+    expect(
+      proxima(
+        semana({ sexta: ['18:00-02:00'], sabado: ['18:00-02:00'] }),
+        '2026-11-14T03:00',
+      ),
+    ).toEqual(emSaoPaulo('2026-11-14T18:00'));
+  });
+
+  it('de sábado para domingo, dando a volta na semana', () => {
+    expect(
+      proxima(
+        semana({ domingo: ['10:00-14:00'], sabado: ['18:00-23:00'] }),
+        '2026-11-14T23:30',
+      ),
+    ).toEqual(emSaoPaulo('2026-11-15T10:00'));
+  });
+
+  it('pode ser daqui a seis dias', () => {
+    expect(
+      proxima(semana({ quinta: ['18:00-22:00'] }), '2026-11-13T09:00'),
+    ).toEqual(emSaoPaulo('2026-11-19T18:00'));
+  });
+
+  it('no instante exato da abertura a loja está aberta, e a próxima é a da semana seguinte', () => {
+    const sexta = semana({ sexta: ['18:00-22:00'] });
+
+    expect(lojaAbertaEm(sexta, emSaoPaulo('2026-11-13T18:00'))).toBe(true);
+    expect(proxima(sexta, '2026-11-13T18:00')).toEqual(
+      emSaoPaulo('2026-11-20T18:00'),
+    );
+  });
+
+  it('um minuto antes da abertura, é a abertura de hoje', () => {
+    expect(
+      proxima(semana({ sexta: ['18:00-22:00'] }), '2026-11-13T17:59'),
+    ).toEqual(emSaoPaulo('2026-11-13T18:00'));
+  });
+
+  it('conta a partir do minuto do instante, sem levar os segundos para a abertura', () => {
+    expect(
+      proximaAbertura(
+        semana({ sexta: ['18:00-22:00'] }),
+        new Date('2026-11-13T17:59:42.500-03:00'),
+      ),
+    ).toEqual(emSaoPaulo('2026-11-13T18:00'));
+  });
+
+  it('usa a hora de São Paulo, não a UTC', () => {
+    expect(
+      proximaAbertura(
+        semana({ sabado: ['10:00-14:00'] }),
+        new Date('2026-11-14T02:00:00.000Z'),
+      ),
+    ).toEqual(new Date('2026-11-14T13:00:00.000Z'));
+  });
+
+  it('loja sem nenhuma faixa não tem próxima abertura', () => {
+    expect(proxima(semana(), '2026-11-13T15:00')).toBeNull();
   });
 });

@@ -1,6 +1,12 @@
-import { lojaPublicaSchema } from '../../../../../src/contratos';
+import {
+  lojaPublicaSchema,
+  type EnderecoLoja,
+} from '../../../../../src/contratos';
 import { ErroAplicacao } from '../../../../../src/compartilhado/erros/erro-aplicacao';
-import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../../src/compartilhado/tenant/tenant-id';
 import { ServicoLojasPublicas } from '../../../../../src/modulos/lojas/aplicacao/servico-lojas-publicas';
 import { novaLoja } from '../../../../../src/modulos/lojas/dominio/loja';
 import {
@@ -9,6 +15,16 @@ import {
 } from '../../../../apoio/gravacao-imagens.memoria';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
 import { RepositorioLojasMemoria } from '../../../../apoio/repositorio-lojas.memoria';
+
+const ENDERECO: EnderecoLoja = {
+  cep: '01310100',
+  logradouro: 'Avenida Paulista',
+  numero: '1000',
+  complemento: null,
+  bairro: 'Bela Vista',
+  cidade: 'São Paulo',
+  uf: 'SP',
+};
 
 /** Sábado, 14/11/2026, 19:30 em São Paulo. */
 const SABADO_19H30 = new Date('2026-11-14T22:30:00.000Z');
@@ -76,6 +92,88 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       endereco: null,
       horarios: ana.horarios,
       aberta: false,
+      recebendoPedidos: false,
+      motivoIndisponibilidade: 'sem_endereco',
+      proximaAberturaEm: null,
+      pedidoMinimo: 0,
+      tempoEstimadoEntregaMinutos: null,
+      tempoEstimadoRetiradaMinutos: null,
+    });
+  });
+
+  it('RF25: traz o pedido mínimo e os tempos estimados gravados pelo lojista', async () => {
+    const ana = await cadastrar('ana');
+    await repositorio.atualizar(ana.id, {
+      pedidoMinimo: 3000,
+      tempoEstimadoEntregaMinutos: 45,
+      tempoEstimadoRetiradaMinutos: 20,
+    });
+
+    expect(await servico.obter(ana.id)).toMatchObject({
+      pedidoMinimo: 3000,
+      tempoEstimadoEntregaMinutos: 45,
+      tempoEstimadoRetiradaMinutos: 20,
+    });
+  });
+
+  describe('disponibilidade para pedidos (RF20, RF24), pelo relógio', () => {
+    const disponibilidade = async (tenantId: TenantId) => {
+      const loja = lojaPublicaSchema.parse(await servico.obter(tenantId));
+      return {
+        aberta: loja.aberta,
+        recebendoPedidos: loja.recebendoPedidos,
+        motivoIndisponibilidade: loja.motivoIndisponibilidade,
+        proximaAberturaEm: loja.proximaAberturaEm,
+      };
+    };
+
+    async function lojaComEndereco(sabado: string[]): Promise<TenantId> {
+      const ana = await cadastrar('ana');
+      await repositorio.atualizar(ana.id, {
+        endereco: ENDERECO,
+        horarios: {
+          ...ana.horarios,
+          sabado: sabado.map((faixa) => {
+            const [abertura, fechamento] = faixa.split('-');
+            return { abertura, fechamento };
+          }),
+        },
+      });
+      return ana.id;
+    }
+
+    it('dentro do horário e sem pausa: recebe pedidos', async () => {
+      const id = await lojaComEndereco(['18:00-23:00']);
+
+      expect(await disponibilidade(id)).toEqual({
+        aberta: true,
+        recebendoPedidos: true,
+        motivoIndisponibilidade: null,
+        proximaAberturaEm: null,
+      });
+    });
+
+    it('fora do horário: fechada, com a próxima abertura em ISO 8601 UTC', async () => {
+      const id = await lojaComEndereco(['21:00-23:00']);
+
+      expect(await disponibilidade(id)).toEqual({
+        aberta: false,
+        recebendoPedidos: false,
+        motivoIndisponibilidade: 'fechada',
+        proximaAberturaEm: '2026-11-15T00:00:00.000Z',
+      });
+    });
+
+    it('pausada dentro do horário: aberta continua sendo só o horário', async () => {
+      const id = await lojaComEndereco(['18:00-23:00']);
+      await repositorio.atualizar(id, { pausada: true });
+
+      expect(await disponibilidade(id)).toEqual({
+        aberta: true,
+        recebendoPedidos: false,
+        motivoIndisponibilidade: 'pausada',
+        proximaAberturaEm: null,
+      });
     });
   });
 
