@@ -1,5 +1,8 @@
 import type { EnderecoEntrega } from '../../../../../src/contratos';
-import { incluirEndereco } from '../../../../../src/modulos/clientes/dominio/enderecos';
+import {
+  enderecosNovos,
+  incluirEndereco,
+} from '../../../../../src/modulos/clientes/dominio/enderecos';
 
 const casa: EnderecoEntrega = {
   cep: '01310100',
@@ -52,5 +55,24 @@ describe('incluirEndereco: endereços do cliente sem repetir (RF16)', () => {
       comComplemento,
       casa,
     ]);
+  });
+});
+
+describe('enderecosNovos: o que o pedido acrescenta aos endereços salvos (RF16)', () => {
+  const trabalho = { ...casa, cep: '04538133' };
+
+  it('Retirada, sem endereço: nada a acrescentar', () => {
+    expect(enderecosNovos([casa], null)).toEqual([]);
+  });
+
+  it('endereço ainda não salvo: só ele', () => {
+    expect(enderecosNovos([casa], trabalho)).toEqual([trabalho]);
+    expect(enderecosNovos([], casa)).toEqual([casa]);
+  });
+
+  it('mesmo CEP, número e complemento de um salvo: nada a acrescentar', () => {
+    expect(
+      enderecosNovos([trabalho, casa], { ...casa, pontoReferencia: 'Portão' }),
+    ).toEqual([]);
   });
 });

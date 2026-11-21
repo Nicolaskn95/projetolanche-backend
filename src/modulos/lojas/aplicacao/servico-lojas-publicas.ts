@@ -14,7 +14,7 @@ import type { LojasPublicas } from './portas/lojas-publicas.porta';
 import type { RepositorioLojas } from './portas/repositorio-lojas.porta';
 
 /** Loja inexistente pelo slug ou pelo tenantId: LOJA_NAO_ENCONTRADA. */
-function existente(loja: Loja | null): Loja {
+export function existente(loja: Loja | null): Loja {
   if (loja === null) throw lojaNaoEncontrada();
   return loja;
 }

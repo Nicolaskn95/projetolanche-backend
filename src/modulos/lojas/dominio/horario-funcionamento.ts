@@ -117,6 +117,20 @@ function minutoDaSemanaEm(instante: Date): number {
   return diaDaSemana * MINUTOS_DIA + partes.hour * 60 + partes.minute;
 }
 
+/** Dia da semana e hora de parede ("18:00") do instante no fuso `FUSO_HORARIO_PADRAO`. */
+export function diaEHoraEm(instante: Date): {
+  readonly dia: DiaSemana;
+  readonly hora: string;
+} {
+  const minuto = minutoDaSemanaEm(instante);
+  const doDia = minuto % MINUTOS_DIA;
+  const doisDigitos = (valor: number) => String(valor).padStart(2, '0');
+  return {
+    dia: DIAS_SEMANA[Math.floor(minuto / MINUTOS_DIA)],
+    hora: `${doisDigitos(Math.floor(doDia / 60))}:${doisDigitos(doDia % 60)}`,
+  };
+}
+
 /**
  * A loja está aberta no instante, pelo horário de funcionamento no fuso `FUSO_HORARIO_PADRAO`:
  * vale a faixa do dia e a do dia anterior que atravessa a meia-noite.

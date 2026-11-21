@@ -21,3 +21,16 @@ export function incluirEndereco<E extends ChaveEndereco>(
     ? [...salvos]
     : [...salvos, novo];
 }
+
+/**
+ * O que um pedido acrescenta aos endereços salvos do cliente: o endereço do Delivery, quando ainda
+ * não está na lista; nada na Retirada (`null`).
+ */
+export function enderecosNovos<E extends ChaveEndereco>(
+  salvos: readonly E[],
+  novo: E | null,
+): E[] {
+  return novo === null
+    ? []
+    : incluirEndereco(salvos, novo).slice(salvos.length);
+}

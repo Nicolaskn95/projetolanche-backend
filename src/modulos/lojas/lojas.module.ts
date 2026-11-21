@@ -8,6 +8,7 @@ import { ConfigurarLoja } from './aplicacao/casos-de-uso/configurar-loja.caso-de
 import { TrocarLogo } from './aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import { RESOLUCAO_TENANT } from '../../compartilhado/tenant/resolucao-tenant.porta';
+import { LOJAS_PARA_PEDIDO } from './aplicacao/portas/lojas-para-pedido.porta';
 import { LOJAS_PUBLICAS } from './aplicacao/portas/lojas-publicas.porta';
 import { LOJAS } from './aplicacao/portas/lojas.porta';
 import {
@@ -15,6 +16,7 @@ import {
   type RepositorioLojas,
 } from './aplicacao/portas/repositorio-lojas.porta';
 import { ServicoLojas } from './aplicacao/servico-lojas';
+import { ServicoLojasParaPedido } from './aplicacao/servico-lojas-para-pedido';
 import { ServicoLojasPublicas } from './aplicacao/servico-lojas-publicas';
 import { LojaControlador } from './infraestrutura/entrada/loja.controlador';
 import {
@@ -27,6 +29,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
  * Loja: a porta LOJAS para os outros módulos (o cadastro cria a loja por ela) e as rotas do painel
  * de dados, horários e cor (fatia B5) e do logo (fatia B6). Para o cardápio público (fatia B11),
  * a resolução do tenant pelo slug (RESOLUCAO_TENANT) e os dados públicos da loja (LOJAS_PUBLICAS).
+ * Para a criação do pedido (fatia B17), a disponibilidade e as regras de pedido (LOJAS_PARA_PEDIDO).
  */
 @Module({
   imports: [
@@ -57,6 +60,12 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
     },
     { provide: RESOLUCAO_TENANT, useExisting: ServicoLojasPublicas },
     { provide: LOJAS_PUBLICAS, useExisting: ServicoLojasPublicas },
+    {
+      provide: LOJAS_PARA_PEDIDO,
+      inject: [REPOSITORIO_LOJAS, RELOGIO],
+      useFactory: (repositorio: RepositorioLojas, relogio: Relogio) =>
+        new ServicoLojasParaPedido(repositorio, relogio),
+    },
     ...[ConfigurarLoja, TrocarLogo].map((CasoDeUso) => ({
       provide: CasoDeUso,
       inject: [REPOSITORIO_LOJAS, GravacaoImagens],
@@ -64,6 +73,6 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
         new CasoDeUso(repositorio, imagens),
     })),
   ],
-  exports: [LOJAS, RESOLUCAO_TENANT, LOJAS_PUBLICAS],
+  exports: [LOJAS, RESOLUCAO_TENANT, LOJAS_PUBLICAS, LOJAS_PARA_PEDIDO],
 })
 export class LojasModule {}
