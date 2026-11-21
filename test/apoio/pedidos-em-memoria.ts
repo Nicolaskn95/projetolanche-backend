@@ -122,17 +122,21 @@ export class RepositorioContadoresMemoria implements RepositorioContadores {
 export class NotificadorPedidosMemoria implements NotificadorPedidos {
   readonly recebidos: Pedido[] = [];
   readonly atualizados: Pedido[] = [];
+  /** A loja de cada aviso, na ordem em que foram dados. */
+  readonly lojasAvisadas: TenantId[] = [];
 
   /** Chamado a cada aviso; o teste o usa para ver se o aviso ocorre fora da transação. */
   aoAvisar: () => void = () => undefined;
 
-  pedidoRecebido(pedido: Pedido): void {
+  pedidoRecebido(tenantId: TenantId, pedido: Pedido): void {
     this.aoAvisar();
+    this.lojasAvisadas.push(tenantId);
     this.recebidos.push(pedido);
   }
 
-  pedidoAtualizado(pedido: Pedido): void {
+  pedidoAtualizado(tenantId: TenantId, pedido: Pedido): void {
     this.aoAvisar();
+    this.lojasAvisadas.push(tenantId);
     this.atualizados.push(pedido);
   }
 }

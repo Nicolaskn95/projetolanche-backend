@@ -135,6 +135,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(notificador.atualizados).toEqual([
         expect.objectContaining({ id: 'pedido-1', status: 'confirmado' }),
       ]);
+      expect(notificador.lojasAvisadas).toEqual([ANA]);
     });
 
     it('transição fora da seção 5.1: TRANSICAO_STATUS_INVALIDA com o status atual, sem gravar nem avisar', async () => {

@@ -26,9 +26,10 @@ export class GuardaTokenAcesso implements CanActivate {
       .switchToHttp()
       .getRequest<RequisicaoAutenticada>();
     const token = extrairTokenBearer(requisicao.headers.authorization);
-    const conteudo = token === null ? null : this.verificador.verificar(token);
-    if (conteudo === null) throw naoAutenticado();
-    gravarSessaoAtual(requisicao, conteudo);
+    const verificado =
+      token === null ? null : this.verificador.verificar(token);
+    if (verificado === null) throw naoAutenticado();
+    gravarSessaoAtual(requisicao, verificado.conteudo);
     return true;
   }
 }

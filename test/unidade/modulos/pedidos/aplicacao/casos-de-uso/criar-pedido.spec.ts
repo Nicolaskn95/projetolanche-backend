@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 import type {
   CriarPedidoEntrada,
   EnderecoEntrega,
@@ -15,6 +17,10 @@ import type {
 } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
 import { CriarPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { GravacaoPedido } from '../../../../../../src/modulos/pedidos/aplicacao/gravacao-pedido';
+import type { NotificadorPedidos } from '../../../../../../src/modulos/pedidos/aplicacao/portas/notificador-pedidos.porta';
+import { NotificadorPedidosSocketio } from '../../../../../../src/modulos/pedidos/infraestrutura/saida/notificador-pedidos.socketio';
+import { EmissorTempoRealMemoria } from '../../../../../apoio/emissor-tempo-real.memoria';
+import { RegistroFalso } from '../../../../../apoio/registro.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import {
   NotificadorPedidosMemoria,
@@ -93,6 +99,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   let unidade: UnidadeTrabalhoFalsa;
   let notificador: NotificadorPedidosMemoria;
   let criar: CriarPedido;
+  let criarCom: (avisos: NotificadorPedidos) => CriarPedido;
 
   beforeEach(async () => {
     resolucao = new ResolucaoTenantMemoria();
@@ -128,22 +135,44 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     clientes = new RepositorioClientesMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     notificador = new NotificadorPedidosMemoria();
-    criar = new CriarPedido(
-      resolucao,
-      pedidos,
-      lojas,
-      new GerirZonasEntrega(zonas),
-      cardapio,
-      new GravacaoPedido(
-        unidade,
-        contadores,
-        new ServicoClientes(clientes),
+    criarCom = (avisos) =>
+      new CriarPedido(
+        resolucao,
         pedidos,
-        new TokensAleatoriosFalso('acompanhar'),
-        new RelogioFixo(AGORA),
-      ),
-      notificador,
-    );
+        lojas,
+        new GerirZonasEntrega(zonas),
+        cardapio,
+        new GravacaoPedido(
+          unidade,
+          contadores,
+          new ServicoClientes(clientes),
+          pedidos,
+          new TokensAleatoriosFalso('acompanhar'),
+          new RelogioFixo(AGORA),
+        ),
+        avisos,
+      );
+    criar = criarCom(notificador);
+  });
+
+  it('RNF02: o emissor do tempo real que lança não muda a resposta nem desfaz a gravação', async () => {
+    const esperado = await criarCom(notificador).executar('ana', entrada());
+    pedidos.pedidos = [];
+    contadores.valores.clear();
+    const emissor = new EmissorTempoRealMemoria();
+    emissor.falhar = true;
+    Logger.overrideLogger(new RegistroFalso());
+
+    try {
+      const resposta = await criarCom(
+        new NotificadorPedidosSocketio(emissor),
+      ).executar('ana', entrada());
+
+      expect(resposta).toEqual(esperado);
+      expect(pedidos.pedidos).toHaveLength(1);
+    } finally {
+      Logger.overrideLogger(false);
+    }
   });
 
   it('cria o pedido novo da loja do slug e devolve a visão do cliente (RF17)', async () => {
@@ -224,8 +253,9 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   it('RF09: avisa uma vez, com o pedido gravado', async () => {
     await criar.executar('ana', entrada());
 
-    const { tenantId: _tenantId, ...gravado } = pedidos.pedidos[0];
+    const { tenantId, ...gravado } = pedidos.pedidos[0];
     expect(notificador.recebidos).toEqual([gravado]);
+    expect(notificador.lojasAvisadas).toEqual([tenantId]);
   });
 
   it('RNF10: a mesma chave de novo devolve o mesmo pedido, sem gravar, conferir nem avisar de novo', async () => {

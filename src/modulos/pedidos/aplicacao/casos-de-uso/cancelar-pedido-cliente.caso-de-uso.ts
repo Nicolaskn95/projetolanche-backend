@@ -39,7 +39,7 @@ export class CancelarPedidoCliente {
       throw clienteNaoPodeCancelar();
     }
     const cancelado = comMudanca(pedido, mudanca);
-    this.notificador.pedidoAtualizado(cancelado);
+    this.notificador.pedidoAtualizado(tenantId, cancelado);
     return pedidoPublicoDe(cancelado);
   }
 }

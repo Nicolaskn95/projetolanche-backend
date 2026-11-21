@@ -38,7 +38,7 @@ export class MudancaNoPainel {
       throw transicaoInvalida((await this.daLoja(tenantId, pedidoId)).status);
     }
     const mudado = comMudanca(pedido, mudanca);
-    this.notificador.pedidoAtualizado(mudado);
+    this.notificador.pedidoAtualizado(tenantId, mudado);
     return pedidoPainelDe(mudado);
   }
 

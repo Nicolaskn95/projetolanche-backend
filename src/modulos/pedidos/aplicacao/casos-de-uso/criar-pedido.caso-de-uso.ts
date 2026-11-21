@@ -67,7 +67,7 @@ export class CriarPedido {
       await this.lerContexto(tenantId, entrada),
     );
     const pedido = await this.gravacao.gravar(tenantId, entrada, conferido);
-    this.notificador.pedidoRecebido(pedido);
+    this.notificador.pedidoRecebido(tenantId, pedido);
     return pedido;
   }
 

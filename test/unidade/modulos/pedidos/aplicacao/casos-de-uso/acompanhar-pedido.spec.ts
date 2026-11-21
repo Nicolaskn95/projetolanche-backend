@@ -106,6 +106,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       expect(notificador.atualizados).toEqual([
         expect.objectContaining({ id: 'pedido-1', status: 'cancelado' }),
       ]);
+      expect(notificador.lojasAvisadas).toEqual([ana]);
       expect(notificador.recebidos).toEqual([]);
     });
 

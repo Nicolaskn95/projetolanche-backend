@@ -15,6 +15,7 @@ import {
   type EnderecoEntrega,
   type PedidoPublico,
 } from '../../../../../../src/contratos';
+import type { TenantId } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { MODELO_CATEGORIAS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/categorias.esquema';
 import { MODELO_GRUPOS_OPCOES } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/grupos-opcoes.esquema';
 import { MODELO_PRODUTOS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/produtos.esquema';
@@ -83,7 +84,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
   let pedidos: Model<DocumentoPedido>;
   let clientes: Model<DocumentoCliente>;
   let contadores: Model<DocumentoContador>;
-  let aviso: jest.SpyInstance<void, [Pedido]>;
+  let aviso: jest.SpyInstance<void, [TenantId, Pedido]>;
   let tokenAna: string;
   let burger: string;
   let bacon: { grupoId: string; opcaoId: string };
@@ -394,7 +395,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
       const pedido = await criado('lanche-ped-ana', entrada());
 
       expect(aviso).toHaveBeenCalledTimes(1);
-      expect(aviso.mock.calls[0][0]).toMatchObject({
+      expect(aviso.mock.calls[0][1]).toMatchObject({
         numero: 1,
         tokenAcompanhamento: pedido.tokenAcompanhamento,
         id: expect.stringMatching(/^[0-9a-f]{24}$/) as string,

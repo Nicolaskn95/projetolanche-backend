@@ -6,6 +6,11 @@ import {
   UNIDADE_TRABALHO,
   type UnidadeTrabalho,
 } from '../../compartilhado/banco/unidade-trabalho.porta';
+import {
+  EMISSOR_TEMPO_REAL,
+  type EmissorTempoReal,
+} from '../../compartilhado/tempo-real/emissor-tempo-real.porta';
+import { TempoRealModule } from '../../compartilhado/tempo-real/tempo-real.module';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import {
   RESOLUCAO_TENANT,
@@ -56,13 +61,14 @@ import {
   REPOSITORIO_PEDIDOS,
   type RepositorioPedidos,
 } from './aplicacao/portas/repositorio-pedidos.porta';
+import { CanalAcompanhamentoSocketio } from './infraestrutura/entrada/canal-acompanhamento.socketio';
 import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
 import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
 import {
   contadoresEsquema,
   MODELO_CONTADORES,
 } from './infraestrutura/saida/contadores.esquema';
-import { NotificadorPedidosNulo } from './infraestrutura/saida/notificador-pedidos.nulo';
+import { NotificadorPedidosSocketio } from './infraestrutura/saida/notificador-pedidos.socketio';
 import {
   MODELO_PEDIDOS,
   pedidosEsquema,
@@ -73,8 +79,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
 /**
  * Pedidos: criação pelo cliente final (fatia B17, RF03 a RF06, RNF10), acompanhamento e
  * cancelamento pelo cliente (fatia B18, RF17, RF19), Kanban, recusa e cancelamento pelo lojista
- * (fatia B19, RF09, RF26). O notificador é o nulo até a fatia B20
- * ligar o tempo real.
+ * (fatia B19, RF09, RF26) e o tempo real: canal `/acompanhamento` e avisos pelo Socket.io
+ * (fatia B20, RF09, RF17).
  */
 @Module({
   imports: [
@@ -86,6 +92,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     CardapioModule,
     EntregasModule,
     ClientesModule,
+    TempoRealModule,
   ],
   controllers: [PedidosPublicoControlador, PedidosPainelControlador],
   providers: [
@@ -99,7 +106,13 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
       MODELO_CONTADORES,
       RepositorioContadoresMongodb,
     ),
-    { provide: NOTIFICADOR_PEDIDOS, useValue: new NotificadorPedidosNulo() },
+    CanalAcompanhamentoSocketio,
+    {
+      provide: NOTIFICADOR_PEDIDOS,
+      inject: [EMISSOR_TEMPO_REAL],
+      useFactory: (emissor: EmissorTempoReal) =>
+        new NotificadorPedidosSocketio(emissor),
+    },
     {
       provide: GravacaoPedido,
       inject: [

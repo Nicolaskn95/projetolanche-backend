@@ -47,7 +47,7 @@ describe('acompanhamento e cancelamento pelo cliente (aplicação inteira, Mongo
   let app: INestApplication<App>;
   let pedidos: Model<DocumentoPedido>;
   let repositorio: RepositorioPedidos;
-  let aviso: jest.SpyInstance<void, [Pedido]>;
+  let aviso: jest.SpyInstance<void, [TenantId, Pedido]>;
   let ana: TenantId;
 
   const caminho = (slug: string, token: string) =>
@@ -226,7 +226,7 @@ describe('acompanhamento e cancelamento pelo cliente (aplicação inteira, Mongo
         ],
       });
       expect(aviso).toHaveBeenCalledTimes(1);
-      expect(aviso.mock.calls[0][0]).toMatchObject({
+      expect(aviso.mock.calls[0][1]).toMatchObject({
         id: pedido.id,
         status: 'cancelado',
       });

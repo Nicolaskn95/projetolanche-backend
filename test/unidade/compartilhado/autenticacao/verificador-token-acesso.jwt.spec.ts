@@ -1,3 +1,5 @@
+import { sign } from 'jsonwebtoken';
+
 import { VerificadorTokenAcessoJwt } from '../../../../src/compartilhado/autenticacao/verificador-token-acesso.jwt';
 import { EmissorTokenAcessoJwt } from '../../../../src/modulos/autenticacao/infraestrutura/saida/emissor-token-acesso.jwt';
 import { CONFIGURACAO_TESTE } from '../../../apoio/configuracao-teste';
@@ -19,8 +21,21 @@ describe('VerificadorTokenAcessoJwt', () => {
     new RelogioFixo(),
   );
 
-  it('devolve só o conteudoTokenAcessoSchema, sem iat nem exp', () => {
-    expect(verificador.verificar(assinarToken(LOJISTA))).toEqual(LOJISTA);
+  it('devolve só o conteudoTokenAcessoSchema, sem iat nem exp, e o instante do exp', () => {
+    expect(verificador.verificar(assinarToken(LOJISTA))).toEqual({
+      conteudo: LOJISTA,
+      expiraEm: new Date((AGORA_SEGUNDOS + 900) * 1000),
+    });
+  });
+
+  it('RNF08: devolve null ao token sem exp, que não teria fim', () => {
+    const semExp = sign(
+      { ...LOJISTA, iat: AGORA_SEGUNDOS },
+      CONFIGURACAO_TESTE.jwtSegredo,
+      { algorithm: 'HS256' },
+    );
+
+    expect(verificador.verificar(semExp)).toBeNull();
   });
 
   it('aceita o token do emissor real com o relógio do sistema', () => {
@@ -33,14 +48,14 @@ describe('VerificadorTokenAcessoJwt', () => {
       900,
     ).emitir(LOJISTA);
 
-    expect(doSistema.verificar(token)).toEqual(LOJISTA);
+    expect(doSistema.verificar(token)?.conteudo).toEqual(LOJISTA);
   });
 
   it('confere a validade pelo relógio da aplicação', () => {
     expect(
       verificador.verificar(
         assinarToken(LOJISTA, { iat: AGORA_SEGUNDOS - 899 }),
-      ),
+      )?.conteudo,
     ).toEqual(LOJISTA);
     expect(
       verificador.verificar(

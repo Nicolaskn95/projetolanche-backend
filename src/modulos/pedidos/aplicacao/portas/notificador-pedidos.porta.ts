@@ -1,3 +1,4 @@
+import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { Pedido } from '../../dominio/pedido';
 
 /**
@@ -6,10 +7,10 @@ import type { Pedido } from '../../dominio/pedido';
  * desfaz o pedido nem muda a resposta.
  */
 export interface NotificadorPedidos {
-  /** Pedido novo para o painel da loja (`pedido:recebido`). */
-  pedidoRecebido(pedido: Pedido): void;
+  /** Pedido novo para o painel da loja `tenantId` (`pedido:recebido`). */
+  pedidoRecebido(tenantId: TenantId, pedido: Pedido): void;
   /** Mudança de status, uma vez por mudança, para o painel e o acompanhamento (`pedido:atualizado`). */
-  pedidoAtualizado(pedido: Pedido): void;
+  pedidoAtualizado(tenantId: TenantId, pedido: Pedido): void;
 }
 
 export const NOTIFICADOR_PEDIDOS = Symbol('NOTIFICADOR_PEDIDOS');

@@ -59,7 +59,7 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
   let painel: ReturnType<typeof clientePainel>;
   let pedidos: Model<DocumentoPedido>;
   let repositorio: RepositorioPedidos;
-  let aviso: jest.SpyInstance<void, [Pedido]>;
+  let aviso: jest.SpyInstance<void, [TenantId, Pedido]>;
   let tokenAna: string;
   let tokenBeto: string;
   let ana: TenantId;
