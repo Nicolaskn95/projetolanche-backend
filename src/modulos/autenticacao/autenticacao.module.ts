@@ -16,6 +16,10 @@ import {
   type FilaEmail,
 } from '../../compartilhado/email/fila-email.porta';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
+import {
+  TOKENS_ALEATORIOS,
+  type TokensAleatorios,
+} from '../../compartilhado/tokens/tokens-aleatorios.porta';
 import { LOJAS, type Lojas } from '../lojas/aplicacao/portas/lojas.porta';
 import { LojasModule } from '../lojas/lojas.module';
 import { CadastrarLojista } from './aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
@@ -97,7 +101,12 @@ import {
       RepositorioTokensRedefinicaoMongodb,
     ),
     { provide: HASH_SENHA, useClass: HashSenhaArgon2 },
-    { provide: TOKENS_OPACOS, useClass: TokensOpacosCrypto },
+    {
+      provide: TOKENS_OPACOS,
+      inject: [TOKENS_ALEATORIOS],
+      useFactory: (aleatorios: TokensAleatorios) =>
+        new TokensOpacosCrypto(aleatorios),
+    },
     {
       provide: EMISSOR_TOKEN_ACESSO,
       inject: [CONFIGURACAO],

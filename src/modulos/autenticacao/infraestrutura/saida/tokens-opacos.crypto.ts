@@ -1,19 +1,20 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
-import { Injectable } from '@nestjs/common';
-
+import type { TokensAleatorios } from '../../../../compartilhado/tokens/tokens-aleatorios.porta';
 import type {
   TokenOpacoGerado,
   TokensOpacos,
 } from '../../aplicacao/portas/tokens-opacos.porta';
 
-const BYTES_TOKEN = 32;
-
-/** 32 bytes aleatórios em base64url; no banco, o SHA-256 em hexadecimal. */
-@Injectable()
+/**
+ * O texto aleatório vem de `compartilhado/tokens/` (32 bytes em base64url); no banco, o SHA-256
+ * em hexadecimal.
+ */
 export class TokensOpacosCrypto implements TokensOpacos {
+  constructor(private readonly aleatorios: TokensAleatorios) {}
+
   gerar(): TokenOpacoGerado {
-    const token = randomBytes(BYTES_TOKEN).toString('base64url');
+    const token = this.aleatorios.gerar();
     return { token, hash: this.hashDe(token) };
   }
 

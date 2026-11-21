@@ -9,12 +9,13 @@ import { ConfiguracaoModule } from '../../src/compartilhado/configuracao/configu
 import { FilasModule } from '../../src/compartilhado/filas/filas.module';
 import { LimiteRequisicoesModule } from '../../src/compartilhado/limite-requisicoes/limite-requisicoes.module';
 import { TempoModule } from '../../src/compartilhado/tempo/tempo.module';
+import { TokensModule } from '../../src/compartilhado/tokens/tokens.module';
 
 /**
  * Compila os módulos pedidos contra o MongoDB de teste, como a aplicação faria. O FilasModule
  * aponta as filas que algum módulo registre para o Redis de teste; o LimiteRequisicoesModule dá às
- * rotas com limite o contador no mesmo Redis. O TempoModule e o AutenticacaoCompartilhadaModule dão
- * às guardas das rotas de qualquer módulo com controlador o relógio e o verificador de token.
+ * rotas com limite o contador no mesmo Redis. O TokensModule dá o gerador de tokens aleatórios. O TempoModule e o
+ * AutenticacaoCompartilhadaModule dão às guardas das rotas de qualquer módulo com controlador o relógio e o verificador de token.
  */
 export async function compilarComBanco(
   ...modulos: (Type | DynamicModule)[]
@@ -26,6 +27,7 @@ export async function compilarComBanco(
       FilasModule,
       LimiteRequisicoesModule,
       TempoModule,
+      TokensModule,
       AutenticacaoCompartilhadaModule,
       ...modulos,
     ],

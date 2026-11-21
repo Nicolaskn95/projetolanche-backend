@@ -6,6 +6,7 @@ import { ConfiguracaoModule } from './compartilhado/configuracao/configuracao.mo
 import { FilasModule } from './compartilhado/filas/filas.module';
 import { LimiteRequisicoesModule } from './compartilhado/limite-requisicoes/limite-requisicoes.module';
 import { TempoModule } from './compartilhado/tempo/tempo.module';
+import { TokensModule } from './compartilhado/tokens/tokens.module';
 import { AutenticacaoModule } from './modulos/autenticacao/autenticacao.module';
 import { CardapioModule } from './modulos/cardapio/cardapio.module';
 import { EntregasModule } from './modulos/entregas/entregas.module';
@@ -16,6 +17,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
   imports: [
     ConfiguracaoModule,
     TempoModule,
+    TokensModule,
     BancoModule,
     FilasModule,
     LimiteRequisicoesModule,
