@@ -302,6 +302,17 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       },
     );
 
+    it('resposta 300 com corpo válido não é sucesso: ProvedorIndisponivel', async () => {
+      simulado.responder('GET', '/v1/payments/55', {
+        status: 300,
+        corpo: { status: 'approved', transaction_amount: 1 },
+      });
+
+      await expect(
+        provedor.consultarPagamento('t', '55'),
+      ).rejects.toBeInstanceOf(ProvedorIndisponivel);
+    });
+
     it('pagamento inexistente (404): ProvedorIndisponivel, resposta fora do esperado', async () => {
       simulado.responder('GET', '/v1/payments/55', { status: 404, corpo: {} });
 
