@@ -1,8 +1,8 @@
+import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 
 import { vencimentoNoProvedor } from '../../dominio/cobranca';
 
-import { rotaReceberWebhookPixMercadoPago } from '../../../../contratos';
 import type { ConfiguracaoMercadoPago } from '../../../../compartilhado/configuracao/configuracao';
 import { lerJson } from '../../../../compartilhado/http/ler-json';
 import { comTempoLimite } from '../../../../compartilhado/tempo/com-tempo-limite';
@@ -24,15 +24,20 @@ import {
 import {
   assinaturaMercadoPagoValida,
   centavosParaReais,
-  converterStatusPagamento,
+  codigosDoErro,
+  converterStatusOrder,
+  duracaoEmMinutos,
   reaisParaCentavos,
+  resumoDoErro,
 } from './conversoes-mercado-pago';
 
 /** Tempo máximo de cada chamada ao provedor (seção 11.14, suposição da seção 12.1). */
 export const TEMPO_LIMITE_PROVEDOR_MS = 10_000;
 
-/** Código do Mercado Pago para "pagamento já estornado" (documentação de estornos). */
-const CODIGO_JA_ESTORNADO = '4296';
+/** Código da API de Orders para "order já estornada" (referência de estorno de order). */
+const CODIGO_JA_ESTORNADO = 'order_already_refunded';
+
+const registro = new Logger('ProvedorPixMercadoPago');
 
 interface Resposta {
   readonly status: number;
@@ -55,18 +60,28 @@ const tokensSchema = z.object({
 const tokensComContaSchema = tokensSchema.extend({
   user_id: z.union([z.number(), z.string()]),
 });
+const valorSchema = z.string().regex(/^\d+(\.\d+)?$/);
 const cobrancaSchema = z.object({
-  id: z.union([z.number(), z.string()]),
-  point_of_interaction: z.object({
-    transaction_data: z.object({ qr_code: z.string().min(1) }),
+  id: z.string().min(1),
+  transactions: z.object({
+    payments: z
+      .array(
+        z.object({
+          payment_method: z.object({ qr_code: z.string().min(1) }),
+        }),
+      )
+      .min(1),
   }),
 });
 const pagamentoSchema = z.object({
   status: z.string(),
-  transaction_amount: z.number(),
+  status_detail: z.string().optional(),
+  total_amount: valorSchema,
 });
-const erroEstornoSchema = z.object({
-  cause: z.array(z.object({ code: z.union([z.number(), z.string()]) })),
+const transacaoSchema = z.object({
+  transactions: z.object({
+    payments: z.array(z.object({ id: z.string().min(1) })).min(1),
+  }),
 });
 
 /** O primeiro valor de um parâmetro que pode vir repetido (cabeçalho ou query). */
@@ -76,11 +91,7 @@ function textoUnico(valor: unknown): string | undefined {
 }
 
 function respostaJaEstornado(corpo: unknown): boolean {
-  const erro = erroEstornoSchema.safeParse(corpo);
-  return (
-    erro.success &&
-    erro.data.cause.some(({ code }) => String(code) === CODIGO_JA_ESTORNADO)
-  );
+  return codigosDoErro(corpo).includes(CODIGO_JA_ESTORNADO);
 }
 
 /**
@@ -93,7 +104,6 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
 
   constructor(
     private readonly configuracao: ConfiguracaoMercadoPago,
-    private readonly urlApiPublica: string,
     private readonly relogio: Relogio,
     private readonly tempoLimiteMs: number = TEMPO_LIMITE_PROVEDOR_MS,
   ) {}
@@ -138,29 +148,38 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     tokenAcesso: string,
     cobranca: NovaCobranca,
   ): Promise<Cobranca> {
+    const agora = this.relogio.agora().getTime();
     const resposta = await this.chamar({
       metodo: 'POST',
-      caminho: '/v1/payments',
+      caminho: '/v1/orders',
       tokenAcesso,
       chaveIdempotencia: cobranca.chaveIdempotencia,
       corpo: {
-        transaction_amount: centavosParaReais(cobranca.valor),
-        description: cobranca.descricao,
-        payment_method_id: 'pix',
-        payer: { email: this.configuracao.emailPagador },
-        notification_url:
-          this.urlApiPublica + rotaReceberWebhookPixMercadoPago.caminho,
+        type: 'online',
+        processing_mode: 'automatic',
         external_reference: cobranca.referencia,
-        date_of_expiration: vencimentoNoProvedor(cobranca.expiraEm)
-          .toISOString()
-          .replace('Z', '+00:00'),
+        total_amount: centavosParaReais(cobranca.valor),
+        description: cobranca.descricao,
+        payer: { email: this.configuracao.emailPagador },
+        transactions: {
+          payments: [
+            {
+              amount: centavosParaReais(cobranca.valor),
+              payment_method: { id: 'pix', type: 'bank_transfer' },
+              expiration_time: duracaoEmMinutos(
+                agora,
+                vencimentoNoProvedor(cobranca.expiraEm).getTime(),
+              ),
+            },
+          ],
+        },
       },
     });
     this.recusarCredenciais(resposta);
     const dados = this.ler(cobrancaSchema, resposta);
     return {
-      idExterno: String(dados.id),
-      copiaECola: dados.point_of_interaction.transaction_data.qr_code,
+      idExterno: dados.id,
+      copiaECola: dados.transactions.payments[0].payment_method.qr_code,
     };
   }
 
@@ -170,14 +189,14 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
   ): Promise<PagamentoConsultado> {
     const resposta = await this.chamar({
       metodo: 'GET',
-      caminho: `/v1/payments/${encodeURIComponent(idExterno)}`,
+      caminho: `/v1/orders/${encodeURIComponent(idExterno)}`,
       tokenAcesso,
     });
     this.recusarCredenciais(resposta);
     const dados = this.ler(pagamentoSchema, resposta);
     return {
-      situacao: converterStatusPagamento(dados.status),
-      valor: reaisParaCentavos(dados.transaction_amount),
+      situacao: converterStatusOrder(dados.status, dados.status_detail),
+      valor: reaisParaCentavos(dados.total_amount),
     };
   }
 
@@ -186,12 +205,22 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     idExterno: string,
     chaveIdempotencia: string,
   ): Promise<void> {
+    const idOrder = encodeURIComponent(idExterno);
+    const consulta = await this.chamar({
+      metodo: 'GET',
+      caminho: `/v1/orders/${idOrder}`,
+      tokenAcesso,
+    });
+    this.recusarCredenciais(consulta);
+    const { transactions } = this.ler(transacaoSchema, consulta);
     const resposta = await this.chamar({
       metodo: 'POST',
-      caminho: `/v1/payments/${encodeURIComponent(idExterno)}/refunds`,
+      caminho: `/v1/orders/${idOrder}/refund`,
       tokenAcesso,
       chaveIdempotencia,
-      corpo: {},
+      corpo: {
+        transactions: transactions.payments.map(({ id }) => ({ id })),
+      },
     });
     this.recusarCredenciais(resposta);
     if (resposta.status < 300 || respostaJaEstornado(resposta.corpo)) return;
@@ -203,6 +232,9 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     consulta,
   }: RequisicaoNotificacao): NotificacaoValidada {
     const idDados = textoUnico(consulta['data.id']);
+    // Aviso IPN legado (`?id=...&topic=...`): sem `data.id` nem corpo útil, só se confirma.
+    if (idDados === undefined && textoUnico(consulta['topic']) !== undefined)
+      return { tipo: 'ignorar' };
     const valida = assinaturaMercadoPagoValida({
       segredo: this.configuracao.segredoWebhook,
       assinatura: textoUnico(cabecalhos['x-signature']),
@@ -210,7 +242,7 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
       idDados,
     });
     if (!valida || idDados === undefined) return { tipo: 'invalida' };
-    if (textoUnico(consulta['type']) !== 'payment') return { tipo: 'ignorar' };
+    if (textoUnico(consulta['type']) !== 'order') return { tipo: 'ignorar' };
     return { tipo: 'pagamento', idExterno: idDados };
   }
 
@@ -238,9 +270,9 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     };
   }
 
-  /** 401 e 403 com o token da loja (seção 11.14). */
+  /** Só o 401 é token da loja recusado; o 403 (ex.: pagador, código 4390) não revoga a conexão. */
   private recusarCredenciais({ status }: Resposta): void {
-    if (status === 401 || status === 403) throw new CredenciaisRecusadas();
+    if (status === 401) throw new CredenciaisRecusadas();
   }
 
   /** Corpo de sucesso no formato esperado; qualquer outra resposta é falha do provedor. */
@@ -263,6 +295,11 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
       );
     } catch {
       throw new ProvedorIndisponivel();
+    }
+    if (resposta.status >= 400) {
+      registro.warn(
+        `Mercado Pago respondeu ${resposta.status} em ${chamada.metodo} ${caminhoSemId(chamada.caminho)}: ${resumoDoErro(resposta.corpo)}`,
+      );
     }
     if (resposta.status >= 500) throw new ProvedorIndisponivel();
     return resposta;
@@ -293,4 +330,9 @@ function cabecalhosDe(
     ...(tokenAcesso && { Authorization: `Bearer ${tokenAcesso}` }),
     ...(chaveIdempotencia && { 'X-Idempotency-Key': chaveIdempotencia }),
   };
+}
+
+/** O caminho sem o identificador (que não é segredo, mas não precisa ir para o log). */
+function caminhoSemId(caminho: string): string {
+  return caminho.replace(/^(\/v1\/orders)\/[^/]+/, '$1/{id}');
 }

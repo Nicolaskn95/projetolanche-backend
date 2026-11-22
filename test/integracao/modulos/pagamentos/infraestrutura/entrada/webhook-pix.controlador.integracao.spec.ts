@@ -70,8 +70,12 @@ const ROTA = '/api/webhooks/pix/mercado-pago';
 const ID_EXTERNO = '555';
 const COBRADO = 3500;
 const CRIADO = new Date('2026-11-21T22:00:00.000Z');
-const PAGAMENTO_NO_PROVEDOR = `/v1/payments/${ID_EXTERNO}`;
-const APROVADO = { status: 'approved', transaction_amount: 35 };
+const PAGAMENTO_NO_PROVEDOR = `/v1/orders/${ID_EXTERNO}`;
+const APROVADO = {
+  status: 'processed',
+  status_detail: 'accredited',
+  total_amount: '35.00',
+};
 
 type Simulado = Awaited<ReturnType<typeof subirMercadoPagoSimulado>>;
 type Lojas = Model<{
@@ -124,7 +128,7 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
   function notificar(
     consulta: Record<string, string> = {
       'data.id': ID_EXTERNO,
-      type: 'payment',
+      type: 'order',
     },
     cabecalhos: Record<string, string> = {},
   ) {
@@ -136,7 +140,7 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
       .post(ROTA)
       .query(consulta)
       .set({ ...padrao, ...cabecalhos })
-      .send({ action: 'payment.updated', data: { id: ID_EXTERNO } });
+      .send({ action: 'order.processed', data: { id: ID_EXTERNO } });
   }
 
   async function idDaLoja(slug: string): Promise<TenantId> {
@@ -305,7 +309,7 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
           'x-signature': `ts=1700000000,v1=${createHmac('sha256', 'outro').update(`id:${ID_EXTERNO};request-id:req-1;ts:1700000000;`).digest('hex')}`,
         },
       ],
-      ['sem data.id', { type: 'payment' }, {}],
+      ['sem data.id', { type: 'order' }, {}],
     ])(
       'notificação %s: ASSINATURA_WEBHOOK_INVALIDA, sem ler o banco nem enfileirar',
       async (_caso, consulta, cabecalhos) => {
@@ -326,6 +330,19 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
         expect(simulado.recebidas).toEqual([]);
       },
     );
+
+    it('aviso IPN legado (?id&topic): 200, sem enfileirar nem consultar o provedor', async () => {
+      const enfileirar = jest.spyOn(filaNotificacoes, 'enfileirar');
+
+      const resposta = await notificar({ id: ID_EXTERNO, topic: 'payment' });
+
+      expect(resposta.status).toBe(200);
+      expect(confirmacaoWebhookSchema.parse(resposta.body)).toEqual({
+        recebido: true,
+      });
+      expect(enfileirar).not.toHaveBeenCalled();
+      expect(simulado.recebidas).toEqual([]);
+    });
 
     it('válida e de outro tipo: 200, sem enfileirar', async () => {
       const enfileirar = jest.spyOn(filaNotificacoes, 'enfileirar');
@@ -494,7 +511,11 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
       const cobranca = await semear(ana);
       simulado.responder('GET', PAGAMENTO_NO_PROVEDOR, {
         status: 200,
-        corpo: { status: 'approved', transaction_amount: 34.99 },
+        corpo: {
+          status: 'processed',
+          status_detail: 'accredited',
+          total_amount: '34.99',
+        },
       });
 
       expect(await executar()).toMatchObject({ tipo: 'valor_divergente' });
@@ -510,7 +531,11 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
       });
       simulado.responder('GET', PAGAMENTO_NO_PROVEDOR, {
         status: 200,
-        corpo: { status: 'approved', transaction_amount: 34.99 },
+        corpo: {
+          status: 'processed',
+          status_detail: 'accredited',
+          total_amount: '34.99',
+        },
       });
 
       expect(await executar()).toMatchObject({

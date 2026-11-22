@@ -1,6 +1,9 @@
 import { createHmac } from 'node:crypto';
 
+import { Logger } from '@nestjs/common';
+
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
+import { RegistroFalso } from '../../../../../apoio/registro.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import {
   subirMercadoPagoSimulado,
@@ -31,7 +34,6 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
   const montar = (tempoLimiteMs?: number) =>
     new ProvedorPixMercadoPago(
       { ...CONFIGURACAO_TESTE.mercadoPago, urlApi: simulado.url },
-      'http://api.publica.teste',
       new RelogioFixo(AGORA),
       tempoLimiteMs,
     );
@@ -167,81 +169,102 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       descricao: 'Pedido na Lanche Ana',
       referencia: 'chave-do-pedido',
       chaveIdempotencia: 'chave-do-pedido-1999',
-      expiraEm: new Date('2026-11-21T12:15:00.000Z'),
+      expiraEm: new Date('2026-11-21T12:30:00.000Z'),
     };
     const sucesso = {
       status: 201,
       corpo: {
-        id: 123456789,
-        status: 'pending',
-        point_of_interaction: {
-          transaction_data: { qr_code: '000201copiaecola' },
+        id: 'ORD01ABC',
+        status: 'action_required',
+        status_detail: 'waiting_transfer',
+        transactions: {
+          payments: [
+            {
+              id: 'PAY01ABC',
+              payment_method: { qr_code: '000201copiaecola' },
+            },
+          ],
         },
       },
     };
 
-    it('cria a cobrança PIX e devolve id, Copia e Cola ', async () => {
-      simulado.responder('POST', '/v1/payments', sucesso);
+    it('cria a order PIX e devolve id da order e Copia e Cola', async () => {
+      simulado.responder('POST', '/v1/orders', sucesso);
 
-      expect(await provedor.criarCobranca('APP_USR-loja', cobranca)).toEqual({
-        idExterno: '123456789',
+      expect(await provedor.criarCobranca('TOKEN', cobranca)).toEqual({
+        idExterno: 'ORD01ABC',
         copiaECola: '000201copiaecola',
       });
     });
 
-    it('envia o token da loja, a idempotência, o valor em reais, a notificação e só o e-mail fixo do pagador (RF04, RNF09)', async () => {
-      simulado.responder('POST', '/v1/payments', sucesso);
+    it('envia o token da loja, a idempotência, valores em texto, a expiração em duração e só o e-mail fixo do pagador (RF04, RNF09)', async () => {
+      simulado.responder('POST', '/v1/orders', sucesso);
 
-      await provedor.criarCobranca('APP_USR-loja', cobranca);
+      await provedor.criarCobranca('TOKEN', cobranca);
 
-      expect(ultima().cabecalhos['authorization']).toBe('Bearer APP_USR-loja');
+      expect(ultima().cabecalhos['authorization']).toBe('Bearer TOKEN');
       expect(ultima().cabecalhos['x-idempotency-key']).toBe(
         'chave-do-pedido-1999',
       );
       expect(ultima().corpo).toEqual({
-        transaction_amount: 19.99,
-        description: 'Pedido na Lanche Ana',
-        payment_method_id: 'pix',
-        payer: { email: 'pagador@projetolanche.local' },
-        notification_url:
-          'http://api.publica.teste/api/webhooks/pix/mercado-pago',
+        type: 'online',
+        processing_mode: 'automatic',
         external_reference: 'chave-do-pedido',
-        date_of_expiration: '2026-11-21T12:16:00.000+00:00',
+        total_amount: '19.99',
+        description: 'Pedido na Lanche Ana',
+        payer: { email: 'pagador@projetolanche.local' },
+        transactions: {
+          payments: [
+            {
+              amount: '19.99',
+              payment_method: { id: 'pix', type: 'bank_transfer' },
+              expiration_time: 'PT31M',
+            },
+          ],
+        },
       });
     });
 
-    it.each([401, 403])(
-      'token recusado (%i): CredenciaisRecusadas',
-      async (status) => {
-        simulado.responder('POST', '/v1/payments', { status, corpo: {} });
+    it('token recusado (401): CredenciaisRecusadas', async () => {
+      simulado.responder('POST', '/v1/orders', { status: 401, corpo: {} });
 
-        await expect(
-          provedor.criarCobranca('t', cobranca),
-        ).rejects.toBeInstanceOf(CredenciaisRecusadas);
-      },
-    );
+      await expect(
+        provedor.criarCobranca('t', cobranca),
+      ).rejects.toBeInstanceOf(CredenciaisRecusadas);
+    });
 
-    it('5xx: ProvedorIndisponivel', async () => {
-      simulado.responder('POST', '/v1/payments', { status: 500 });
+    it('403 (ex.: pagador, código 4390): não é credencial recusada, é ProvedorIndisponivel', async () => {
+      simulado.responder('POST', '/v1/orders', {
+        status: 403,
+        corpo: { cause: [{ code: 4390, description: 'payer' }] },
+      });
 
       await expect(
         provedor.criarCobranca('t', cobranca),
       ).rejects.toBeInstanceOf(ProvedorIndisponivel);
     });
 
-    it.each([['sem o Copia e Cola', { id: 1 }]])(
-      'resposta %s: ProvedorIndisponivel',
-      async (_caso, corpo) => {
-        simulado.responder('POST', '/v1/payments', { status: 201, corpo });
+    it('5xx: ProvedorIndisponivel', async () => {
+      simulado.responder('POST', '/v1/orders', { status: 500 });
 
-        await expect(
-          provedor.criarCobranca('t', cobranca),
-        ).rejects.toBeInstanceOf(ProvedorIndisponivel);
-      },
-    );
+      await expect(
+        provedor.criarCobranca('t', cobranca),
+      ).rejects.toBeInstanceOf(ProvedorIndisponivel);
+    });
+
+    it.each([
+      ['sem o Copia e Cola', { id: 'ORD1', transactions: { payments: [] } }],
+      ['sem id', { transactions: sucesso.corpo.transactions }],
+    ])('resposta %s: ProvedorIndisponivel', async (_caso, corpo) => {
+      simulado.responder('POST', '/v1/orders', { status: 201, corpo });
+
+      await expect(
+        provedor.criarCobranca('t', cobranca),
+      ).rejects.toBeInstanceOf(ProvedorIndisponivel);
+    });
 
     it('resposta que não é JSON: ProvedorIndisponivel', async () => {
-      simulado.responder('POST', '/v1/payments', {
+      simulado.responder('POST', '/v1/orders', {
         status: 201,
         texto: '<html>',
       });
@@ -250,144 +273,207 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
         provedor.criarCobranca('t', cobranca),
       ).rejects.toBeInstanceOf(ProvedorIndisponivel);
     });
+
+    it('registra status e causa do erro, sem token nem o identificador (RNF13)', async () => {
+      const registro = new RegistroFalso();
+      Logger.overrideLogger(registro);
+      simulado.responder('POST', '/v1/orders', {
+        status: 403,
+        corpo: {
+          message: 'Invalid user',
+          cause: [{ code: 4390, description: 'payer' }],
+        },
+      });
+
+      await provedor.criarCobranca('TOKEN-SEGREDO', cobranca).catch(() => 0);
+      Logger.overrideLogger(false);
+
+      expect(registro.avisos).toEqual([
+        'Mercado Pago respondeu 403 em POST /v1/orders: Invalid user | 4390 payer ProvedorPixMercadoPago',
+      ]);
+    });
+
+    it('registra também o 400', async () => {
+      const registro = new RegistroFalso();
+      Logger.overrideLogger(registro);
+      simulado.responder('POST', '/v1/orders', {
+        status: 400,
+        corpo: { message: 'ruim' },
+      });
+
+      await provedor.criarCobranca('t', cobranca).catch(() => 0);
+      Logger.overrideLogger(false);
+
+      expect(registro.avisos).toHaveLength(1);
+    });
+
+    it('registra o caminho de consulta sem o identificador da order', async () => {
+      const registro = new RegistroFalso();
+      Logger.overrideLogger(registro);
+      simulado.responder('GET', '/v1/orders/ORD55', {
+        status: 404,
+        corpo: { errors: [{ code: 'order_not_found', message: 'sem order' }] },
+      });
+
+      await provedor.consultarPagamento('t', 'ORD55').catch(() => 0);
+      Logger.overrideLogger(false);
+
+      expect(registro.avisos).toEqual([
+        'Mercado Pago respondeu 404 em GET /v1/orders/{id}: order_not_found sem order ProvedorPixMercadoPago',
+      ]);
+    });
   });
 
   describe('consultarPagamento', () => {
     it.each([
-      ['approved', 'aprovado'],
-      ['pending', 'pendente'],
-      ['in_process', 'pendente'],
-      ['refunded', 'estornado'],
-      ['rejected', 'outra'],
+      ['action_required', 'waiting_transfer', 'pendente'],
+      ['processed', 'accredited', 'aprovado'],
+      ['refunded', 'refunded', 'estornado'],
+      ['canceled', 'canceled', 'outra'],
     ])(
-      'status %s vira %s, com o valor em centavos',
-      async (status, situacao) => {
-        simulado.responder('GET', '/v1/payments/55', {
+      'order %s/%s vira %s, com o valor em centavos',
+      async (status, detalhe, situacao) => {
+        simulado.responder('GET', '/v1/orders/ORD55', {
           status: 200,
-          corpo: { status, transaction_amount: 19.99 },
+          corpo: { status, status_detail: detalhe, total_amount: '19.99' },
         });
 
-        expect(await provedor.consultarPagamento('APP_USR-loja', '55')).toEqual(
-          {
-            situacao,
-            valor: 1999,
-          },
-        );
-        expect(ultima().cabecalhos['authorization']).toBe(
-          'Bearer APP_USR-loja',
-        );
+        expect(await provedor.consultarPagamento('TOKEN', 'ORD55')).toEqual({
+          situacao,
+          valor: 1999,
+        });
+        expect(ultima().cabecalhos['authorization']).toBe('Bearer TOKEN');
       },
     );
 
-    it.each([401, 403])(
-      'token recusado (%i): CredenciaisRecusadas',
-      async (status) => {
-        simulado.responder('GET', '/v1/payments/55', { status, corpo: {} });
-
-        await expect(
-          provedor.consultarPagamento('t', '55'),
-        ).rejects.toBeInstanceOf(CredenciaisRecusadas);
-      },
-    );
-
-    it('resposta 300 com corpo válido não é sucesso: ProvedorIndisponivel', async () => {
-      simulado.responder('GET', '/v1/payments/55', {
-        status: 300,
-        corpo: { status: 'approved', transaction_amount: 1 },
-      });
-
+    it('token recusado (401): CredenciaisRecusadas; 403 não', async () => {
+      simulado.responder('GET', '/v1/orders/ORD55', { status: 401, corpo: {} });
       await expect(
-        provedor.consultarPagamento('t', '55'),
+        provedor.consultarPagamento('t', 'ORD55'),
+      ).rejects.toBeInstanceOf(CredenciaisRecusadas);
+
+      simulado.responder('GET', '/v1/orders/ORD55', { status: 403, corpo: {} });
+      await expect(
+        provedor.consultarPagamento('t', 'ORD55'),
       ).rejects.toBeInstanceOf(ProvedorIndisponivel);
     });
 
-    it('pagamento inexistente (404): ProvedorIndisponivel, resposta fora do esperado', async () => {
-      simulado.responder('GET', '/v1/payments/55', { status: 404, corpo: {} });
+    it('resposta 300 com corpo válido não é sucesso: ProvedorIndisponivel', async () => {
+      simulado.responder('GET', '/v1/orders/ORD55', {
+        status: 300,
+        corpo: { status: 'processed', total_amount: '1.00' },
+      });
 
       await expect(
-        provedor.consultarPagamento('t', '55'),
+        provedor.consultarPagamento('t', 'ORD55'),
+      ).rejects.toBeInstanceOf(ProvedorIndisponivel);
+    });
+
+    it('valor que não é decimal em texto: ProvedorIndisponivel', async () => {
+      simulado.responder('GET', '/v1/orders/ORD55', {
+        status: 200,
+        corpo: { status: 'processed', total_amount: 'dez' },
+      });
+
+      await expect(
+        provedor.consultarPagamento('t', 'ORD55'),
+      ).rejects.toBeInstanceOf(ProvedorIndisponivel);
+    });
+
+    it('order inexistente (404): ProvedorIndisponivel, resposta fora do esperado', async () => {
+      simulado.responder('GET', '/v1/orders/ORD55', { status: 404, corpo: {} });
+
+      await expect(
+        provedor.consultarPagamento('t', 'ORD55'),
       ).rejects.toBeInstanceOf(ProvedorIndisponivel);
     });
   });
 
   describe('estornar', () => {
-    it('estorno integral: corpo vazio, token da loja e idempotência do estorno', async () => {
-      simulado.responder('POST', '/v1/payments/55/refunds', {
-        status: 201,
-        corpo: { id: 1 },
-      });
+    const ORDER = {
+      status: 200,
+      corpo: { transactions: { payments: [{ id: 'PAY55' }] } },
+    };
+    const CONSULTA = '/v1/orders/ORD55';
+    const REEMBOLSO = '/v1/orders/ORD55/refund';
+    beforeEach(() => simulado.responder('GET', CONSULTA, ORDER));
 
-      await provedor.estornar('APP_USR-loja', '55', 'estorno-abc');
+    it('estorno integral: transação da order, token da loja e idempotência do estorno', async () => {
+      simulado.responder('POST', REEMBOLSO, { status: 201, corpo: {} });
 
-      expect(ultima().corpo).toEqual({});
-      expect(ultima().cabecalhos['authorization']).toBe('Bearer APP_USR-loja');
+      await provedor.estornar('TOKEN', 'ORD55', 'estorno-abc');
+
+      expect(ultima().corpo).toEqual({ transactions: [{ id: 'PAY55' }] });
+      expect(ultima().cabecalhos['authorization']).toBe('Bearer TOKEN');
       expect(ultima().cabecalhos['x-idempotency-key']).toBe('estorno-abc');
     });
 
-    it('pagamento já estornado conta como sucesso', async () => {
-      simulado.responder('POST', '/v1/payments/55/refunds', {
-        status: 404,
-        corpo: { message: 'Charge-already-refunded', cause: [{ code: 4296 }] },
+    it('order já estornada conta como sucesso', async () => {
+      simulado.responder('POST', REEMBOLSO, {
+        status: 409,
+        corpo: { errors: [{ code: 'order_already_refunded' }] },
       });
 
-      await expect(provedor.estornar('t', '55', 'e')).resolves.toBeUndefined();
+      await expect(
+        provedor.estornar('t', 'ORD55', 'e'),
+      ).resolves.toBeUndefined();
     });
 
     it('outra recusa do provedor: EstornoRecusado', async () => {
-      simulado.responder('POST', '/v1/payments/55/refunds', {
-        status: 400,
-        corpo: { message: 'saldo insuficiente', cause: [{ code: 2000 }] },
+      simulado.responder('POST', REEMBOLSO, {
+        status: 409,
+        corpo: { errors: [{ code: 'cannot_refund_order' }] },
       });
 
-      await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
         EstornoRecusado,
       );
     });
 
     it('recusa sem corpo no formato conhecido: EstornoRecusado', async () => {
-      simulado.responder('POST', '/v1/payments/55/refunds', {
-        status: 400,
-        texto: 'x',
-      });
+      simulado.responder('POST', REEMBOLSO, { status: 400, texto: 'x' });
 
-      await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
         EstornoRecusado,
       );
     });
 
-    it.each([401, 403])(
-      'token recusado (%i): CredenciaisRecusadas',
-      async (status) => {
-        simulado.responder('POST', '/v1/payments/55/refunds', {
-          status,
-          corpo: {},
-        });
+    it('401 na consulta ou no estorno: CredenciaisRecusadas; 403 no estorno: EstornoRecusado', async () => {
+      simulado.responder('POST', REEMBOLSO, { status: 401, corpo: {} });
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
+        CredenciaisRecusadas,
+      );
 
-        await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
-          CredenciaisRecusadas,
-        );
-      },
-    );
-
-    it('300 e 500 são fora do sucesso: EstornoRecusado e ProvedorIndisponivel', async () => {
-      simulado.responder('POST', '/v1/payments/55/refunds', {
-        status: 300,
-        corpo: {},
-      });
-      await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
+      simulado.responder('POST', REEMBOLSO, { status: 403, corpo: {} });
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
         EstornoRecusado,
       );
 
-      simulado.responder('POST', '/v1/payments/55/refunds', { status: 500 });
-      await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
+      simulado.responder('GET', CONSULTA, { status: 401, corpo: {} });
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
+        CredenciaisRecusadas,
+      );
+    });
+
+    it('order sem transação: ProvedorIndisponivel', async () => {
+      simulado.responder('GET', CONSULTA, {
+        status: 200,
+        corpo: { transactions: { payments: [] } },
+      });
+
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
         ProvedorIndisponivel,
       );
     });
 
-    it('5xx: ProvedorIndisponivel', async () => {
-      simulado.responder('POST', '/v1/payments/55/refunds', { status: 502 });
+    it('300 e 500 são fora do sucesso: EstornoRecusado e ProvedorIndisponivel', async () => {
+      simulado.responder('POST', REEMBOLSO, { status: 300, corpo: {} });
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
+        EstornoRecusado,
+      );
 
-      await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
+      simulado.responder('POST', REEMBOLSO, { status: 500 });
+      await expect(provedor.estornar('t', 'ORD55', 'e')).rejects.toBeInstanceOf(
         ProvedorIndisponivel,
       );
     });
@@ -395,9 +481,9 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
 
   describe('tempo esgotado e erro de rede', () => {
     it('resposta mais lenta que o limite: ProvedorIndisponivel', async () => {
-      simulado.responder('GET', '/v1/payments/55', {
+      simulado.responder('GET', '/v1/orders/55', {
         status: 200,
-        corpo: { status: 'approved', transaction_amount: 1 },
+        corpo: { status: 'processed', total_amount: '1.00' },
         esperaMs: 300,
       });
 
@@ -412,7 +498,6 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       await fora.fechar();
       const semServidor = new ProvedorPixMercadoPago(
         { ...CONFIGURACAO_TESTE.mercadoPago, urlApi: urlFora },
-        'http://api.publica.teste',
         new RelogioFixo(AGORA),
       );
 
@@ -434,7 +519,7 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
             'x-signature': assinar('55', 'r1', '1'),
             'x-request-id': 'r1',
           },
-          consulta: { 'data.id': '55', type: 'payment' },
+          consulta: { 'data.id': '55', type: 'order' },
         }),
       ).toEqual({ tipo: 'pagamento', idExterno: '55' });
     });
@@ -449,6 +534,39 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
           consulta: { 'data.id': '55', type: 'merchant_order' },
         }),
       ).toEqual({ tipo: 'ignorar' });
+    });
+
+    it('aviso IPN legado (topic, sem data.id): ignorar, mesmo sem assinatura', () => {
+      expect(
+        provedor.validarNotificacao({
+          cabecalhos: { 'x-signature': 'ts=1,v1=abc' },
+          consulta: { id: '55', topic: 'payment' },
+        }),
+      ).toEqual({ tipo: 'ignorar' });
+    });
+
+    it('notificação de pagamento antiga (type=payment): ignorar', () => {
+      expect(
+        provedor.validarNotificacao({
+          cabecalhos: {
+            'x-signature': assinar('55', 'r1', '1'),
+            'x-request-id': 'r1',
+          },
+          consulta: { 'data.id': '55', type: 'payment' },
+        }),
+      ).toEqual({ tipo: 'ignorar' });
+    });
+
+    it('data.id alfanumérico da order em maiúsculas: assinado em minúsculas (documentação)', () => {
+      expect(
+        provedor.validarNotificacao({
+          cabecalhos: {
+            'x-signature': assinar('ord01abc', 'r1', '1'),
+            'x-request-id': 'r1',
+          },
+          consulta: { 'data.id': 'ORD01ABC', type: 'order' },
+        }),
+      ).toEqual({ tipo: 'pagamento', idExterno: 'ORD01ABC' });
     });
 
     it('sem o tipo na query: ignorar', () => {
@@ -467,18 +585,18 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       [
         'assinatura errada',
         { 'x-signature': 'ts=1,v1=' + 'a'.repeat(64), 'x-request-id': 'r1' },
-        { 'data.id': '55', type: 'payment' },
+        { 'data.id': '55', type: 'order' },
       ],
-      ['sem cabeçalhos', {}, { 'data.id': '55', type: 'payment' }],
+      ['sem cabeçalhos', {}, { 'data.id': '55', type: 'order' }],
       [
         'sem data.id',
         { 'x-signature': assinar('55', 'r1', '1'), 'x-request-id': 'r1' },
-        { type: 'payment' },
+        { type: 'order' },
       ],
       [
         'data.id de outro pagamento',
         { 'x-signature': assinar('55', 'r1', '1'), 'x-request-id': 'r1' },
-        { 'data.id': '56', type: 'payment' },
+        { 'data.id': '56', type: 'order' },
       ],
     ])(
       '%s: inválida, mesmo sendo de outro tipo',
@@ -499,7 +617,7 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
             'x-signature': [assinar('55', 'r1', '1')],
             'x-request-id': ['r1'],
           },
-          consulta: { 'data.id': ['55'], type: ['payment'] },
+          consulta: { 'data.id': ['55'], type: ['order'] },
         }),
       ).toEqual({ tipo: 'pagamento', idExterno: '55' });
     });
@@ -511,7 +629,7 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
             'x-signature': assinar('55', 'r1', '1'),
             'x-request-id': 'r1',
           },
-          consulta: { 'data.id': { a: 1 }, type: 'payment' },
+          consulta: { 'data.id': { a: 1 }, type: 'order' },
         }),
       ).toEqual({ tipo: 'invalida' });
     });

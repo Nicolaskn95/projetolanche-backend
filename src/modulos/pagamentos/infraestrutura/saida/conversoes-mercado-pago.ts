@@ -1,31 +1,70 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+import { z } from 'zod';
+
 import type { SituacaoNoProvedor } from '../../aplicacao/portas/provedor-pix.porta';
 
-/** Centavos inteiros para reais com duas casas, o formato do Mercado Pago. */
-export function centavosParaReais(centavos: number): number {
-  return centavos / 100;
+/** Centavos inteiros para reais em texto com duas casas, o formato da API de Orders ("19.99"). */
+export function centavosParaReais(centavos: number): string {
+  return (centavos / 100).toFixed(2);
 }
 
-/** Reais do Mercado Pago para centavos inteiros, arredondando para o centavo. */
-export function reaisParaCentavos(reais: number): number {
-  return Math.round(reais * 100);
+/** Reais em texto da API de Orders para centavos inteiros, arredondando para o centavo. */
+export function reaisParaCentavos(reais: string): number {
+  return Math.round(Number(reais) * 100);
 }
 
-/** Status do pagamento no Mercado Pago para a situação da porta (seção 11.14). */
-export function converterStatusPagamento(status: string): SituacaoNoProvedor {
-  switch (status) {
-    case 'approved':
-      return 'aprovado';
-    case 'pending':
-    case 'in_process':
-      return 'pendente';
-    case 'refunded':
-      return 'estornado';
-    default:
-      return 'outra';
-  }
+/** Duração ISO 8601 em minutos inteiros (`expiration_time`), arredondando para cima. */
+export function duracaoEmMinutos(deMs: number, ateMs: number): string {
+  return `PT${Math.ceil((ateMs - deMs) / 60_000)}M`;
 }
+
+/**
+ * Status da order no Mercado Pago para a situação da porta. Só o que a documentação confirma:
+ * `action_required` (aguardando o PIX), `processed`/`accredited` (pago) e `refunded` (estornado).
+ */
+export function converterStatusOrder(
+  status: string,
+  detalhe: string | undefined,
+): SituacaoNoProvedor {
+  if (status === 'action_required') return 'pendente';
+  if (status === 'refunded') return 'estornado';
+  if (status === 'processed' && detalhe === 'accredited') return 'aprovado';
+  return 'outra';
+}
+
+/** Códigos e mensagens de um corpo de erro do Mercado Pago, para o log (sem o corpo inteiro). */
+export function resumoDoErro(corpo: unknown): string {
+  const itens = erroSchema.safeParse(corpo);
+  if (!itens.success) return '';
+  const { cause = [], errors = [], message } = itens.data;
+  const partes = [...cause, ...errors].map(
+    ({ code, description, message: texto }) =>
+      `${String(code ?? '')} ${description ?? texto ?? ''}`.trim(),
+  );
+  return [message, ...partes].filter(Boolean).join(' | ');
+}
+
+/** Códigos de um corpo de erro (`cause[].code` ou `errors[].code`). */
+export function codigosDoErro(corpo: unknown): string[] {
+  const itens = erroSchema.safeParse(corpo);
+  if (!itens.success) return [];
+  const { cause = [], errors = [] } = itens.data;
+  return [...cause, ...errors].flatMap(({ code }) =>
+    code === undefined ? [] : [String(code)],
+  );
+}
+
+const itemErroSchema = z.object({
+  code: z.union([z.number(), z.string()]).optional(),
+  description: z.string().optional(),
+  message: z.string().optional(),
+});
+const erroSchema = z.object({
+  message: z.string().optional(),
+  cause: z.array(itemErroSchema).optional(),
+  errors: z.array(itemErroSchema).optional(),
+});
 
 export interface DadosAssinatura {
   readonly segredo: string;

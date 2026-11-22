@@ -101,11 +101,7 @@ const urlRetorno = (configuracao: Configuracao) =>
       provide: PROVEDOR_PIX,
       inject: [CONFIGURACAO, RELOGIO],
       useFactory: (configuracao: Configuracao, relogio: Relogio) =>
-        new ProvedorPixMercadoPago(
-          configuracao.mercadoPago,
-          configuracao.urlApiPublica,
-          relogio,
-        ),
+        new ProvedorPixMercadoPago(configuracao.mercadoPago, relogio),
     },
     provedorRepositorio(
       REPOSITORIO_ESTADOS_CONEXAO_PIX,

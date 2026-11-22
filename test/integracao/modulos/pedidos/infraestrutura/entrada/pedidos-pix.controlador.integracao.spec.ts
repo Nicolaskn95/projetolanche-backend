@@ -68,7 +68,7 @@ const SABADO_19H30 = new Date('2026-11-14T22:30:00.000Z');
 /** Validade do pedido: 30 minutos depois da criação (o provedor recebe 1 minuto a mais). */
 const VALIDADE_DO_PEDIDO = '2026-11-14T23:00:00.000Z';
 const TEMPO_LIMITE_TESTE_MS = 500;
-const COBRANCA = '/v1/payments';
+const COBRANCA = '/v1/orders';
 const SEM_DIA = {
   domingo: [],
   segunda: [],
@@ -158,10 +158,15 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
     simulado.responder('POST', COBRANCA, {
       status: 201,
       corpo: {
-        id,
-        status: 'pending',
-        point_of_interaction: {
-          transaction_data: { qr_code: '00020126580014br.gov.bcb.pix0136' },
+        id: String(id),
+        status: 'action_required',
+        transactions: {
+          payments: [
+            {
+              id: 'PAY1',
+              payment_method: { qr_code: '00020126580014br.gov.bcb.pix0136' },
+            },
+          ],
         },
       },
       ...extra,
@@ -228,7 +233,6 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         PROVEDOR_PIX,
         new ProvedorPixMercadoPago(
           configuracao.mercadoPago,
-          configuracao.urlApiPublica,
           relogio,
           TEMPO_LIMITE_TESTE_MS,
         ),
@@ -322,7 +326,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         expiraEm: new Date(VALIDADE_DO_PEDIDO),
       });
       expect(cobrancasRecebidas()[0].corpo).toMatchObject({
-        transaction_amount: 40,
+        total_amount: '40.00',
         description: 'Pedido na Lanche pix-ana',
       });
     });
@@ -578,7 +582,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       .expect(404);
   });
   describe('seção 11.18 e RF19: expiração, varredura e cancelamento antes do pagamento', () => {
-    const NO_PROVEDOR = '/v1/payments/1234567890';
+    const NO_PROVEDOR = '/v1/orders/1234567890';
     const caminhoPedido = (token: string) =>
       `/api/publico/lojas/lanche-pix-ana/pedidos/${token}`;
     const pedidoGravado = () =>
@@ -622,7 +626,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       const pagamento = (await pagamentos.findOne({}).lean())!;
       simulado.responder('GET', NO_PROVEDOR, {
         status: 200,
-        corpo: { status: 'pending', transaction_amount: 40 },
+        corpo: { status: 'action_required', total_amount: '40.00' },
       });
 
       const resultado = await app
@@ -658,8 +662,14 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
   });
 
   describe('seção 11.19 e RF26: estorno do pedido PIX pago', () => {
-    const NO_PROVEDOR = '/v1/payments/1234567890';
-    const ESTORNO = `${NO_PROVEDOR}/refunds`;
+    const NO_PROVEDOR = '/v1/orders/1234567890';
+    const ESTORNO = `${NO_PROVEDOR}/refund`;
+    beforeEach(() =>
+      simulado.responder('GET', NO_PROVEDOR, {
+        status: 200,
+        corpo: { transactions: { payments: [{ id: 'PAY1' }] } },
+      }),
+    );
     const pagamentoGravado = () => pagamentos.findOne({}).lean();
     const estornosRecebidos = () =>
       simulado.recebidas.filter(({ caminho }) => caminho === ESTORNO);
@@ -695,10 +705,15 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
     const aprovadoComOutroValor = () =>
       simulado.responder('GET', NO_PROVEDOR, {
         status: 200,
-        corpo: { status: 'approved', transaction_amount: 39.99 },
+        corpo: {
+          status: 'processed',
+          status_detail: 'accredited',
+          total_amount: '39.99',
+          transactions: { payments: [{ id: 'PAY1' }] },
+        },
       });
 
-    it('E3-7 b, RF26: o PIX aprovado com outro valor visto na expiração: pedido cancelado, reconsulta e estorno sem valor (inteiro), pagamento estornado', async () => {
+    it('E3-7 b, RF26: o PIX aprovado com outro valor visto na expiração: pedido cancelado, reconsulta e estorno inteiro, só com a transação da order, pagamento estornado', async () => {
       await criado(entrada());
       const pagamento = (await pagamentos.findOne({}).lean())!;
       aprovadoComOutroValor();
@@ -718,7 +733,9 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       expect((await pagamentoGravado())?.situacao).toBe('estornado');
       expect(await statusDoPedido()).toBe('cancelado');
       expect(estornosRecebidos()).toHaveLength(1);
-      expect(estornosRecebidos()[0].corpo).toEqual({});
+      expect(estornosRecebidos()[0].corpo).toEqual({
+        transactions: [{ id: 'PAY1' }],
+      });
     });
 
     it('E3-7 b: o cliente cancela aguardando o PIX e o provedor tinha aprovado outro valor: a reconsulta leva ao estorno', async () => {
@@ -963,7 +980,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         'estorno_falhou',
       );
       expect(
-        simulado.recebidas.filter(({ caminho }) => caminho.includes('refunds')),
+        simulado.recebidas.filter(({ caminho }) => caminho.includes('/refund')),
       ).toEqual([]);
       expect(log).toHaveBeenCalled();
       expect(atualizado).toHaveBeenLastCalledWith(
@@ -974,7 +991,11 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
     });
 
     it('seção 11.15, item 5: reconectada com outra conta, o estorno cai em estorno_falhou; com a mesma conta, é feito', async () => {
-      const NO_REEMBOLSO = '/v1/payments/1234567890/refunds';
+      const NO_REEMBOLSO = '/v1/orders/1234567890/refund';
+      simulado.responder('GET', '/v1/orders/1234567890', {
+        status: 200,
+        corpo: { transactions: { payments: [{ id: 'PAY1' }] } },
+      });
       simulado.responder('POST', NO_REEMBOLSO, { status: 201, corpo: {} });
       for (const [idConta, esperado] of [
         ['112233', 'estorno_falhou'],

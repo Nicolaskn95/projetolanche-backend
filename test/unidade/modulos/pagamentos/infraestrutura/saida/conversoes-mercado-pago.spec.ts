@@ -3,43 +3,98 @@ import { createHmac } from 'node:crypto';
 import {
   assinaturaMercadoPagoValida,
   centavosParaReais,
-  converterStatusPagamento,
+  codigosDoErro,
+  converterStatusOrder,
+  duracaoEmMinutos,
   reaisParaCentavos,
+  resumoDoErro,
 } from '../../../../../../src/modulos/pagamentos/infraestrutura/saida/conversoes-mercado-pago';
 
 describe('centavosParaReais e reaisParaCentavos', () => {
   it.each([
-    [1, 0.01],
-    [1999, 19.99],
-    [3500, 35],
-    [0, 0],
-    [10, 0.1],
-  ])('%i centavos <-> %d reais', (centavos, reais) => {
+    [1, '0.01'],
+    [1999, '19.99'],
+    [3500, '35.00'],
+    [0, '0.00'],
+    [10, '0.10'],
+    [150, '1.50'],
+  ])('%i centavos <-> "%s" reais', (centavos, reais) => {
     expect(centavosParaReais(centavos)).toBe(reais);
     expect(reaisParaCentavos(reais)).toBe(centavos);
   });
 
   it('arredonda para o centavo mais próximo ao voltar', () => {
-    expect(reaisParaCentavos(19.989999999999998)).toBe(1999);
-    expect(reaisParaCentavos(0.004)).toBe(0);
-    expect(reaisParaCentavos(0.005)).toBe(1);
-    expect(reaisParaCentavos(1.234)).toBe(123);
+    expect(reaisParaCentavos('19.989999999999998')).toBe(1999);
+    expect(reaisParaCentavos('0.004')).toBe(0);
+    expect(reaisParaCentavos('0.005')).toBe(1);
+    expect(reaisParaCentavos('1.234')).toBe(123);
   });
 });
 
-describe('converterStatusPagamento (seção 11.14)', () => {
+describe('duracaoEmMinutos', () => {
   it.each([
-    ['approved', 'aprovado'],
-    ['pending', 'pendente'],
-    ['in_process', 'pendente'],
-    ['refunded', 'estornado'],
-    ['rejected', 'outra'],
-    ['cancelled', 'outra'],
-    ['authorized', 'outra'],
-    ['charged_back', 'outra'],
-    ['', 'outra'],
-  ])('%j vira %s', (status, situacao) => {
-    expect(converterStatusPagamento(status)).toBe(situacao);
+    [0, 31 * 60_000, 'PT31M'],
+    [0, 31 * 60_000 + 1, 'PT32M'],
+    [1000, 1000 + 60_000, 'PT1M'],
+  ])('de %i a %i ms: %s', (de, ate, esperado) => {
+    expect(duracaoEmMinutos(de, ate)).toBe(esperado);
+  });
+});
+
+describe('converterStatusOrder (documentação de orders)', () => {
+  it.each([
+    ['action_required', 'waiting_transfer', 'pendente'],
+    ['processed', 'accredited', 'aprovado'],
+    ['refunded', 'refunded', 'estornado'],
+    ['refunded', undefined, 'estornado'],
+    ['processed', 'partially_refunded', 'outra'],
+    ['processed', undefined, 'outra'],
+    ['canceled', 'canceled', 'outra'],
+    ['expired', 'expired', 'outra'],
+    ['', undefined, 'outra'],
+  ])('%j / %j vira %s', (status, detalhe, situacao) => {
+    expect(converterStatusOrder(status, detalhe)).toBe(situacao);
+  });
+});
+
+describe('resumoDoErro e codigosDoErro (log sem o corpo inteiro)', () => {
+  it('formato cause (payments)', () => {
+    const corpo = {
+      message: 'Invalid user identification',
+      cause: [{ code: 4390, description: 'payer inválido', data: 'x' }],
+    };
+
+    expect(resumoDoErro(corpo)).toBe(
+      'Invalid user identification | 4390 payer inválido',
+    );
+    expect(codigosDoErro(corpo)).toEqual(['4390']);
+  });
+
+  it('formato errors (orders)', () => {
+    const corpo = {
+      errors: [{ code: 'order_not_found', message: 'sem order' }],
+    };
+
+    expect(resumoDoErro(corpo)).toBe('order_not_found sem order');
+    expect(codigosDoErro(corpo)).toEqual(['order_not_found']);
+  });
+
+  it('descrição vazia não cai para a mensagem do item', () => {
+    expect(
+      resumoDoErro({
+        errors: [
+          { code: 1, description: '', message: 'm' },
+          { code: 0, description: 'zero' },
+        ],
+      }),
+    ).toBe('1 | 0 zero');
+  });
+
+  it('item sem código e sem texto, e corpo desconhecido', () => {
+    expect(resumoDoErro({ errors: [{}] })).toBe('');
+    expect(codigosDoErro({ errors: [{}] })).toEqual([]);
+    expect(resumoDoErro('texto')).toBe('');
+    expect(codigosDoErro(undefined)).toEqual([]);
   });
 });
 
