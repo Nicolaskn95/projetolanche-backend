@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-/** Códigos de erro das etapas 0 a 2. Novos códigos são acrescentados aqui a cada etapa. */
+/** Códigos de erro das etapas 0 a 3. Novos códigos são acrescentados aqui a cada etapa. */
 export const CODIGOS_ERRO = [
   // Genéricos
   'VALIDACAO',
@@ -46,6 +46,12 @@ export const CODIGOS_ERRO = [
   'PEDIDO_MINIMO_NAO_ATINGIDO',
   'TROCO_INSUFICIENTE',
   'TRANSICAO_STATUS_INVALIDA',
+  // Etapa 3 - PIX (RF06, RF10, RF26, RF29, seção 5.4, RNF08)
+  'PIX_INDISPONIVEL',
+  'PROVEDOR_PIX_INDISPONIVEL',
+  'ESTADO_CONEXAO_INVALIDO',
+  'CONEXAO_PIX_RECUSADA',
+  'ASSINATURA_WEBHOOK_INVALIDA',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -61,6 +67,7 @@ export type CodigoErro = z.infer<typeof codigoErroSchema>;
  * - 404: recurso inexistente ou de outra loja (nunca se revela que existe em outra loja).
  * - 409: conflito com o estado atual (unicidade, recurso em uso).
  * - 422: entrada bem formada que viola uma regra de negócio.
+ * - 503 (etapa 3): o provedor PIX não respondeu ou falhou; repetir a mesma requisição é seguro.
  */
 export const STATUS_HTTP_POR_CODIGO_ERRO = {
   VALIDACAO: 400,
@@ -93,6 +100,11 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   PEDIDO_MINIMO_NAO_ATINGIDO: 422,
   TROCO_INSUFICIENTE: 422,
   TRANSICAO_STATUS_INVALIDA: 422,
+  PIX_INDISPONIVEL: 409,
+  PROVEDOR_PIX_INDISPONIVEL: 503,
+  ESTADO_CONEXAO_INVALIDO: 422,
+  CONEXAO_PIX_RECUSADA: 422,
+  ASSINATURA_WEBHOOK_INVALIDA: 401,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

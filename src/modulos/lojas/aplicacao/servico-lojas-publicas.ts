@@ -6,6 +6,7 @@ import {
   type ResolucaoTenant,
 } from '../../../compartilhado/tenant/resolucao-tenant.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
+import { pixDisponivel } from '../dominio/conexao-pix';
 import { disponibilidadeParaPedidos } from '../dominio/disponibilidade';
 import { lojaAbertaEm } from '../dominio/horario-funcionamento';
 import type { Loja } from '../dominio/loja';
@@ -50,6 +51,7 @@ export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
       ...disponibilidade,
       proximaAberturaEm: emTextoIso(disponibilidade.proximaAberturaEm),
       ...regrasPedidoDe(loja),
+      pixDisponivel: pixDisponivel(loja.provedorPix),
     };
   }
 }

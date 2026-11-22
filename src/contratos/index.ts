@@ -10,6 +10,8 @@
  * - Etapa 1: autenticacao (RF21, RF22), lojas (RF23, RF12), cardapio (RF08, RF01, RF02)
  * - Etapa 2: lojas (RF24, RF25), cardapio-publico (RF20), entregas (RF11, RF16),
  *   pedidos (RF03 a RF06, RF09, RF17, RF19, RF26, RNF10), tempo-real (RF09, RF17)
+ * - Etapa 3: pagamentos (RF29, RF10, RF26, seção 5.4, RNF05); PIX acrescentado a pedidos (RF06) e à loja
+ *   pública (RF06, RF29)
  */
 
 // Base comum
@@ -36,3 +38,6 @@ export * from './pedidos/pedidos.contrato';
 export * from './pedidos/pedidos-publico.contrato';
 export * from './pedidos/pedidos-painel.contrato';
 export * from './tempo-real/tempo-real.contrato';
+
+// Etapa 3
+export * from './pagamentos/pagamentos.contrato';

@@ -1,0 +1,112 @@
+import type { ProvedorPix as NomeProvedorPix } from '../../../../contratos';
+
+/** Credenciais OAuth da conta do lojista no provedor (RF29). Em texto puro só na memória (RNF08). */
+export interface CredenciaisProvedor {
+  readonly idConta: string;
+  readonly tokenAcesso: string;
+  readonly tokenRenovacao: string;
+  /** Validade do token de acesso. */
+  readonly expiraEm: Date;
+}
+
+/** Credenciais renovadas: a conta é a mesma. */
+export type CredenciaisRenovadas = Omit<CredenciaisProvedor, 'idConta'>;
+
+export interface NovaCobranca {
+  /** Centavos inteiros (reais só dentro do adaptador). */
+  readonly valor: number;
+  readonly descricao: string;
+  /** Referência externa: a chave de idempotência do pedido. */
+  readonly referencia: string;
+  /** Repetir a mesma chave devolve a mesma cobrança (RNF10). */
+  readonly chaveIdempotencia: string;
+  readonly expiraEm: Date;
+}
+
+export interface Cobranca {
+  readonly idExterno: string;
+  readonly copiaECola: string;
+  /** A validade que o provedor registrou. */
+  readonly expiraEm: Date;
+}
+
+export type SituacaoNoProvedor =
+  'pendente' | 'aprovado' | 'estornado' | 'outra';
+
+export interface PagamentoConsultado {
+  readonly situacao: SituacaoNoProvedor;
+  /** Centavos inteiros. */
+  readonly valor: number;
+}
+
+/** Cabeçalhos e query string crus da requisição do webhook (RNF08). */
+export interface RequisicaoNotificacao {
+  readonly cabecalhos: Readonly<Record<string, string | string[] | undefined>>;
+  readonly consulta: Readonly<Record<string, unknown>>;
+}
+
+export type NotificacaoValidada =
+  | { readonly tipo: 'pagamento'; readonly idExterno: string }
+  | { readonly tipo: 'ignorar' }
+  | { readonly tipo: 'invalida' };
+
+/** O provedor não respondeu a tempo, falhou na rede ou respondeu 5xx. Repetir é seguro. */
+export class ProvedorIndisponivel extends Error {
+  constructor() {
+    super('O provedor PIX não está disponível.');
+    this.name = 'ProvedorIndisponivel';
+  }
+}
+
+/** O provedor recusou o token da loja (401 ou 403): revogado ou renovação sem efeito. */
+export class CredenciaisRecusadas extends Error {
+  constructor() {
+    super('O provedor PIX recusou as credenciais da loja.');
+    this.name = 'CredenciaisRecusadas';
+  }
+}
+
+/** O provedor recusou o código de autorização do OAuth. */
+export class CodigoRecusado extends Error {
+  constructor() {
+    super('O provedor PIX recusou o código de autorização.');
+    this.name = 'CodigoRecusado';
+  }
+}
+
+/** O provedor recusou o estorno. */
+export class EstornoRecusado extends Error {
+  constructor() {
+    super('O provedor PIX recusou o estorno.');
+    this.name = 'EstornoRecusado';
+  }
+}
+
+/**
+ * Porta do provedor PIX (ARQUITETURA.md, seção 11.14; requisito novo do dono, seção 12.5). Só o
+ * adaptador conhece URL, cabeçalho, campo ou status de um provedor. As operações que falam com o
+ * provedor lançam os erros tipados acima.
+ */
+export interface ProvedorPix {
+  readonly nome: NomeProvedorPix;
+  montarUrlAutorizacao(estado: string, urlRetorno: string): string;
+  trocarCodigo(
+    codigo: string,
+    urlRetorno: string,
+  ): Promise<CredenciaisProvedor>;
+  renovarCredenciais(tokenRenovacao: string): Promise<CredenciaisRenovadas>;
+  criarCobranca(tokenAcesso: string, cobranca: NovaCobranca): Promise<Cobranca>;
+  consultarPagamento(
+    tokenAcesso: string,
+    idExterno: string,
+  ): Promise<PagamentoConsultado>;
+  /** Estorno integral; pagamento já estornado conta como sucesso. */
+  estornar(
+    tokenAcesso: string,
+    idExterno: string,
+    chaveIdempotencia: string,
+  ): Promise<void>;
+  validarNotificacao(requisicao: RequisicaoNotificacao): NotificacaoValidada;
+}
+
+export const PROVEDOR_PIX = Symbol('PROVEDOR_PIX');

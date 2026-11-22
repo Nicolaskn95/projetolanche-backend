@@ -10,6 +10,8 @@ export interface LojaParaPedido extends Pick<
 > {
   /** Mensagem de LOJA_INDISPONIVEL (RF20, RF24, E2-9); `null` quando a loja recebe pedidos. */
   readonly indisponibilidade: string | null;
+  /** A loja está com o provedor PIX conectado (RF06, RF29). */
+  readonly pixDisponivel: boolean;
 }
 
 /**

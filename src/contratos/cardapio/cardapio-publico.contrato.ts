@@ -1,6 +1,7 @@
 /**
  * Etapa 1 - RF01 (navegação no cardápio) e RF02 (personalização do item), leitura pública por slug.
  * Etapa 2 - RF20 (loja indisponível) e RF25 (pedido mínimo e tempos), acrescentados à loja.
+ * Etapa 3 - RF06 e RF29 (PIX disponível), acrescentado à loja.
  *
  * O cliente final não tem login. A loja é identificada apenas pelo slug da URL (RNF03, RNF08).
  * Uma única chamada devolve tudo o que a página do cardápio precisa: dados e tema da loja,
@@ -79,6 +80,11 @@ export const lojaPublicaSchema = z.object({
   tempoEstimadoEntregaMinutos: tempoEstimadoMinutosSchema.nullable(),
   /** Etapa 2 (RF25): `null` = não informado pelo lojista. */
   tempoEstimadoRetiradaMinutos: tempoEstimadoMinutosSchema.nullable(),
+  /**
+   * Etapa 3 (RF06, RF29): `true` quando a loja tem o provedor PIX conectado (situação `conectado`); só então o
+   * checkout oferece PIX Online. Dinheiro e Cartão na Entrega são sempre oferecidos (E3-3).
+   */
+  pixDisponivel: z.boolean(),
 });
 export type LojaPublica = z.infer<typeof lojaPublicaSchema>;
 

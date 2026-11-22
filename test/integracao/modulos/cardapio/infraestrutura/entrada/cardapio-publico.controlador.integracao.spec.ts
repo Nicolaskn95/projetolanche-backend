@@ -280,6 +280,12 @@ describe('GET /api/publico/lojas/:slug/cardapio (RF01, RF02; aplicação inteira
       };
     }
 
+    it('RF29 (seção 11.15): sem provedor PIX conectado, pixDisponivel é false', async () => {
+      expect((await cardapioDe('lanche-pub-ana')).loja.pixDisponivel).toBe(
+        false,
+      );
+    });
+
     const SEM_ENDERECO = {
       recebendoPedidos: false,
       motivoIndisponibilidade: 'sem_endereco',

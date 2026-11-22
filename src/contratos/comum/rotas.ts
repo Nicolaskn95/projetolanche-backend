@@ -17,8 +17,10 @@ export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  * - `lojista`: token de acesso de um usuário com papel lojista; o `tenantId` vem do token.
  * - `super_admin`: token de acesso de um usuário com papel Super Admin.
  * - `cookie_renovacao`: apenas o cookie de renovação da sessão, sem token de acesso.
+ * - `webhook` (etapa 3): chamada por um serviço externo (o provedor PIX), sem sessão. A assinatura da
+ *   notificação é conferida antes de qualquer processamento (RNF08). O front-end nunca chama estas rotas.
  */
-export type Acesso = 'publico' | 'lojista' | 'super_admin' | 'cookie_renovacao';
+export type Acesso = 'publico' | 'lojista' | 'super_admin' | 'cookie_renovacao' | 'webhook';
 
 export interface EntradaRota {
   /** Parâmetros do caminho (os trechos `:nome`). */

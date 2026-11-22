@@ -285,6 +285,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
         motivoCancelamento: null,
         previsaoEm: null,
         podeCancelar: true,
+        pix: null,
       });
       const [documento] = await pedidos.find({}).lean();
       expect(documento).toMatchObject({
@@ -689,6 +690,19 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
       expect(erro.detalhes.map((d) => d.campo)).toEqual([
         'pagamento.trocoPara',
       ]);
+      await nadaGravado();
+    });
+
+    it('RF06, RF29 (seção 11.16, passo 8a): PIX com a loja sem o provedor conectado responde 409 PIX_INDISPONIVEL no campo pagamento.forma', async () => {
+      const erro = erroDa(
+        await enviar(
+          'lanche-ped-ana',
+          entrada({ pagamento: { forma: 'pix' } }),
+        ),
+        409,
+        'PIX_INDISPONIVEL',
+      );
+      expect(erro.detalhes.map((d) => d.campo)).toEqual(['pagamento.forma']);
       await nadaGravado();
     });
 

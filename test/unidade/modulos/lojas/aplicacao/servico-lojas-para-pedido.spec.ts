@@ -3,8 +3,11 @@ import { ErroAplicacao } from '../../../../../src/compartilhado/erros/erro-aplic
 import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
 import { ServicoLojasParaPedido } from '../../../../../src/modulos/lojas/aplicacao/servico-lojas-para-pedido';
 import { novaLoja } from '../../../../../src/modulos/lojas/dominio/loja';
+import {
+  CONEXAO_PIX_DE_TESTE,
+  RepositorioLojasMemoria,
+} from '../../../../apoio/repositorio-lojas.memoria';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
-import { RepositorioLojasMemoria } from '../../../../apoio/repositorio-lojas.memoria';
 
 const ENDERECO: EnderecoLoja = {
   cep: '01310100',
@@ -52,6 +55,7 @@ describe('ServicoLojasParaPedido (porta LojasParaPedido; ARQUITETURA-BACKEND.md,
 
     expect(await servico.obter(id)).toEqual({
       indisponibilidade: null,
+      pixDisponivel: false,
       pedidoMinimo: 3000,
       tempoEstimadoEntregaMinutos: 40,
       tempoEstimadoRetiradaMinutos: 15,
@@ -84,6 +88,24 @@ describe('ServicoLojasParaPedido (porta LojasParaPedido; ARQUITETURA-BACKEND.md,
     expect((await servico.obter(loja.id)).indisponibilidade).toBe(
       'A loja ainda não está recebendo pedidos.',
     );
+  });
+
+  it.each([
+    ['sem conexão', null, false],
+    ['conectada', CONEXAO_PIX_DE_TESTE, true],
+    [
+      'com as credenciais recusadas',
+      {
+        ...CONEXAO_PIX_DE_TESTE,
+        credenciaisRecusadasEm: new Date('2026-11-14T00:00:00.000Z'),
+      },
+      false,
+    ],
+  ])('RF29: pixDisponivel com a loja %s', async (_caso, conexao, esperado) => {
+    const id = await lojaAberta();
+    repositorio.conectarPix(id, conexao);
+
+    expect((await servico.obter(id)).pixDisponivel).toBe(esperado);
   });
 
   it('loja que não existe mais: LOJA_NAO_ENCONTRADA', async () => {

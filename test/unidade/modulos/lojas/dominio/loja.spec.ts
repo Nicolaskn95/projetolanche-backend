@@ -18,6 +18,7 @@ describe('novaLoja', () => {
       pedidoMinimo: 0,
       tempoEstimadoEntregaMinutos: null,
       tempoEstimadoRetiradaMinutos: null,
+      provedorPix: null,
       horarios: {
         domingo: [],
         segunda: [],

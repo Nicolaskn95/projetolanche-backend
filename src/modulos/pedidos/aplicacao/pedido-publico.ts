@@ -18,5 +18,7 @@ export function pedidoPublicoDe(pedido: Pedido): PedidoPublico {
       previsao.toISOString(),
     ),
     podeCancelar: clientePodeCancelar(status),
+    // B23 passa a preencher com o Copia e Cola do pedido aguardando pagamento.
+    pix: null,
   };
 }

@@ -16,6 +16,7 @@ describe('pedidoPublicoDe (RF17)', () => {
       motivoCancelamento: null,
       previsaoEm: null,
       podeCancelar: true,
+      pix: null,
     });
   });
 

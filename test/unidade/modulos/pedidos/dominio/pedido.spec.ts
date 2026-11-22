@@ -57,6 +57,7 @@ const contexto = (
   campos: Partial<ContextoDoPedido> = {},
 ): ContextoDoPedido => ({
   indisponibilidade: null,
+  pixDisponivel: false,
   pedidoMinimo: 0,
   zona: { taxa: 500 },
   produtos: [LANCHE],
@@ -72,6 +73,40 @@ function erroDe(conferir: () => unknown): ErroAplicacao {
   }
   throw new Error('A conferência não recusou.');
 }
+
+describe('conferirPedido, forma PIX (seção 11.16, passo 8a; RF06, RF29)', () => {
+  const pix = entrada({ pagamento: { forma: 'pix' } });
+
+  it('loja sem o provedor conectado: PIX_INDISPONIVEL no campo pagamento.forma', () => {
+    const erro = erroDe(() => conferirPedido(pix, contexto()));
+
+    expect(erro.codigo).toBe('PIX_INDISPONIVEL');
+    expect(erro.message).toBe(
+      'Esta loja não está aceitando PIX agora. Escolha outra forma de pagamento.',
+    );
+    expect(erro.detalhes.map((d) => d.campo)).toEqual(['pagamento.forma']);
+  });
+
+  it('loja com o provedor conectado: aceita, sem troco', () => {
+    const conferido = conferirPedido(pix, contexto({ pixDisponivel: true }));
+
+    expect(conferido).toMatchObject({ formaPagamento: 'pix', trocoPara: null });
+  });
+
+  it('Dinheiro e Cartão seguem aceitos sem o provedor (E3-3)', () => {
+    expect(conferirPedido(entrada(), contexto()).formaPagamento).toBe(
+      'cartao_entrega',
+    );
+  });
+
+  it('o pedido mínimo é conferido antes do PIX (ordem da seção 11.10)', () => {
+    const erro = erroDe(() =>
+      conferirPedido(pix, contexto({ pedidoMinimo: 99999 })),
+    );
+
+    expect(erro.codigo).toBe('PEDIDO_MINIMO_NAO_ATINGIDO');
+  });
+});
 
 describe('conferirPedido (ARQUITETURA.md, seção 11.10, passos 4 a 8)', () => {
   it('Delivery: itens copiados, taxa da zona e total = subtotal + taxa (seção 5.2, RF11)', () => {

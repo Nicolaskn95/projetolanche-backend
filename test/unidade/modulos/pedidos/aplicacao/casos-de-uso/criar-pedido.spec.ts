@@ -54,6 +54,7 @@ const LANCHE: ProdutoParaPedido = {
 };
 const RECEBENDO: LojaParaPedido = {
   indisponibilidade: null,
+  pixDisponivel: false,
   pedidoMinimo: 0,
   tempoEstimadoEntregaMinutos: null,
   tempoEstimadoRetiradaMinutos: null,
@@ -196,6 +197,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
       motivoCancelamento: null,
       previsaoEm: null,
       podeCancelar: true,
+      pix: null,
     });
     expect(lojasConsultadas).toEqual([ana]);
     expect(produtosPedidos).toEqual([['p-lanche']]);
@@ -378,6 +380,18 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
       expect(notificador.recebidos).toEqual([]);
     },
   );
+
+  it('RF29, seção 11.16: PIX com a loja sem o provedor conectado responde PIX_INDISPONIVEL, sem gravar nem consumir o número', async () => {
+    const erro = await erroDe(
+      criar.executar('ana', entrada({ pagamento: { forma: 'pix' } })),
+    );
+
+    expect(erro.codigo).toBe('PIX_INDISPONIVEL');
+    expect(erro.detalhes.map((d) => d.campo)).toEqual(['pagamento.forma']);
+    expect(pedidos.pedidos).toHaveLength(0);
+    expect(contadores.valores.size).toBe(0);
+    expect(notificador.recebidos).toHaveLength(0);
+  });
 
   it('slug sem loja: LOJA_NAO_ENCONTRADA', async () => {
     expect((await erroDe(criar.executar('ninguem', entrada()))).codigo).toBe(

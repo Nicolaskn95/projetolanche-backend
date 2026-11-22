@@ -1,5 +1,6 @@
 import type { Relogio } from '../../../compartilhado/tempo/relogio.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
+import { pixDisponivel } from '../dominio/conexao-pix';
 import { disponibilidadeParaPedidos } from '../dominio/disponibilidade';
 import { mensagemIndisponibilidade } from '../dominio/mensagem-indisponibilidade';
 import { regrasPedidoDe } from './loja-painel';
@@ -26,6 +27,7 @@ export class ServicoLojasParaPedido implements LojasParaPedido {
       indisponibilidade: mensagemIndisponibilidade(
         disponibilidadeParaPedidos(loja, this.relogio.agora()),
       ),
+      pixDisponivel: pixDisponivel(loja.provedorPix),
       ...regrasPedidoDe(loja),
     };
   }

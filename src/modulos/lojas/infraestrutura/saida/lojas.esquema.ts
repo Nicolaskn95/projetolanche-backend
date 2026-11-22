@@ -3,9 +3,11 @@ import { Schema } from 'mongoose';
 import {
   COR_PRINCIPAL_PADRAO,
   DIAS_SEMANA,
+  PROVEDORES_PIX,
   type EnderecoLoja,
   type HorariosSemana,
 } from '../../../../contratos';
+import type { ConexaoPix } from '../../dominio/conexao-pix';
 import type { SituacaoLoja } from '../../dominio/loja';
 
 /** Coleção `lojas` (ARQUITETURA-BANCO.md, seção 4.2). O `_id` da loja é o tenantId. */
@@ -24,7 +26,7 @@ export interface DocumentoLoja {
   pedidoMinimo: number;
   tempoEstimadoEntregaMinutos: number | null;
   tempoEstimadoRetiradaMinutos: number | null;
-  mercadoPago: object | null;
+  provedorPix: ConexaoPix | null;
   whatsapp: {
     instancia: string | null;
     situacao: 'desconectado' | 'conectando' | 'conectado';
@@ -70,7 +72,18 @@ const enderecoEsquema = new Schema<EnderecoLoja>(
   },
   { _id: false },
 );
-const objetoOpcional = { type: Schema.Types.Mixed, default: null };
+const provedorPixEsquema = new Schema<ConexaoPix>(
+  {
+    provedor: { type: String, enum: PROVEDORES_PIX, required: true },
+    idConta: textoObrigatorio,
+    tokenAcessoCifrado: textoObrigatorio,
+    tokenRenovacaoCifrado: textoObrigatorio,
+    expiraEm: { type: Date, required: true },
+    conectadoEm: { type: Date, required: true },
+    credenciaisRecusadasEm: { type: Date, default: null },
+  },
+  { _id: false },
+);
 const inteiroOpcional = { type: Number, default: null };
 
 export const lojasEsquema = new Schema<DocumentoLoja>(
@@ -90,8 +103,7 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
     pedidoMinimo: { type: Number, required: true, default: 0 },
     tempoEstimadoEntregaMinutos: inteiroOpcional,
     tempoEstimadoRetiradaMinutos: inteiroOpcional,
-    // Provisório, etapa 3.
-    mercadoPago: objetoOpcional,
+    provedorPix: { type: provedorPixEsquema, default: null },
     // Provisório, etapa 4.
     whatsapp: {
       instancia: textoOpcional,

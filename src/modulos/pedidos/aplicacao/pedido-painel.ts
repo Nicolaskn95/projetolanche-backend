@@ -24,6 +24,8 @@ export function pedidoPainelDe(pedido: Pedido): PedidoPainel {
       forma: pedido.formaPagamento,
       trocoPara,
       troco: converterSeExiste(trocoPara, (para) => para - total),
+      // B23 passa a preencher com o pagamento PIX do pedido.
+      pix: null,
     },
     acoes: acoesDoLojista(status, tipo),
   };

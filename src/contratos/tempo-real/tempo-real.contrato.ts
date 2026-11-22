@@ -71,8 +71,10 @@ export const eventoPedidoRecebido = {
   nome: 'pedido:recebido',
   canal: '/painel',
   descricao:
-    'Um pedido chegou ao status `novo` (RF09): na etapa 2, logo depois de criado. O painel põe o pedido na ' +
-    'coluna Novo e toca o alerta sonoro. Emitido uma vez por pedido, nunca na repetição idempotente da criação (RNF10).',
+    'Um pedido chegou ao status `novo` (RF09): com Dinheiro ou Cartão, logo depois de criado; com PIX (etapa 3), ' +
+    'quando o pagamento é confirmado (seção 5.4: "dispara o alerta no painel"; RF10). O painel põe o pedido na ' +
+    'coluna Novo e toca o alerta sonoro. Emitido uma vez por pedido, nunca na repetição idempotente da criação nem ' +
+    'na notificação repetida do provedor (RNF10).',
   carga: cargaPedidoPainelSchema,
 } as const satisfies DefinicaoEventoTempoReal;
 
@@ -81,7 +83,9 @@ export const eventoPedidoAtualizadoPainel = {
   canal: '/painel',
   descricao:
     'O status de um pedido mudou, pelo lojista ou pelo cliente cancelando (RF19). O painel troca o pedido pelo ' +
-    'da carga, que já traz `acoes` recalculadas; pedido recusado ou cancelado sai das colunas (seção 5.1).',
+    'da carga, que já traz `acoes` recalculadas; pedido recusado ou cancelado sai das colunas (seção 5.1). ' +
+    'Etapa 3: também quando o estorno de um PIX termina (`pagamento.pix.situacao` = `estornado` ou ' +
+    '`estorno_falhou`, RF26) e quando um pedido PIX nunca pago é cancelado; pedido que não está na tela é ignorado.',
   carga: cargaPedidoPainelSchema,
 } as const satisfies DefinicaoEventoTempoReal;
 
@@ -90,6 +94,7 @@ export const eventoPedidoAtualizadoAcompanhamento = {
   canal: '/acompanhamento',
   descricao:
     'O status do pedido mudou (RF17). A página troca o pedido pelo da carga, sem recarregar. Emitido junto com ' +
-    '`eventoPedidoAtualizadoPainel`, para a mesma mudança.',
+    '`eventoPedidoAtualizadoPainel`, para a mesma mudança. Etapa 3: também quando o PIX é confirmado ' +
+    '(`aguardando_pagamento` → `novo`) ou expira (→ `cancelado`, seção 5.4).',
   carga: cargaPedidoPublicoSchema,
 } as const satisfies DefinicaoEventoTempoReal;

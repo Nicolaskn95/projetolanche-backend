@@ -65,7 +65,7 @@ export function calcularTotais(
 export function pagamentoDoPedido(
   pagamento: PagamentoPedidoEntrada,
   total: number,
-): PagamentoPedido {
+): Omit<PagamentoPedido, 'pix'> {
   const trocoPara = pagamento.forma === 'dinheiro' ? pagamento.trocoPara : null;
   if (trocoPara === null) {
     return { forma: pagamento.forma, trocoPara: null, troco: null };

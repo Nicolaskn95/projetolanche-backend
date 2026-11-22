@@ -7,6 +7,7 @@ import {
   type Telefone,
   type TempoEstimadoMinutos,
 } from '../../../contratos';
+import type { ConexaoPix } from './conexao-pix';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 
 /** Situação comercial da loja (seção 6 dos requisitos). */
@@ -14,7 +15,7 @@ export type SituacaoLoja = 'teste' | 'ativa' | 'inadimplente' | 'bloqueada';
 
 /**
  * Loja (tenant), com os campos usados até a fatia B12. Os campos das etapas seguintes
- * (WhatsApp, Mercado Pago) ganham o padrão no esquema do banco.
+ * (WhatsApp) ganham o padrão no esquema do banco.
  */
 export interface Loja {
   readonly id: TenantId;
@@ -37,6 +38,8 @@ export interface Loja {
   readonly tempoEstimadoEntregaMinutos: TempoEstimadoMinutos | null;
   /** Minutos de 1 a 240 (RF25); `null` = não informado. */
   readonly tempoEstimadoRetiradaMinutos: TempoEstimadoMinutos | null;
+  /** Conexão com o provedor PIX (RF29); `null` = não conectado. */
+  readonly provedorPix: ConexaoPix | null;
 }
 
 /** O que o lojista altera pelo painel. O slug não muda depois do cadastro (RF21). */
@@ -90,6 +93,7 @@ export function novaLoja(dados: DadosLojaNova): LojaNova {
     pedidoMinimo: 0,
     tempoEstimadoEntregaMinutos: null,
     tempoEstimadoRetiradaMinutos: null,
+    provedorPix: null,
   };
 }
 

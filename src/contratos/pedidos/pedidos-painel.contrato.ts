@@ -1,5 +1,7 @@
 /**
- * Etapa 2 - Pedidos no painel do lojista: Kanban (RF09) e recusa e cancelamento (RF26, sem estorno).
+ * Etapa 2 - Pedidos no painel do lojista: Kanban (RF09) e recusa e cancelamento (RF26).
+ * Etapa 3 - Estorno automático do PIX na recusa e no cancelamento (RF26, seção 5.4); pedido PIX só aparece
+ * depois de pago (RF10).
  *
  * Todas as rotas daqui são do painel: os pedidos são sempre os da loja da sessão.
  * A mudança de status é atômica e condicionada ao status lido (ARQUITETURA.md, seção 11.11), para que só as
@@ -97,7 +99,9 @@ export const rotaRecusarPedido = {
   acesso: 'lojista',
   descricao:
     'Recusa um pedido `novo` (RF26), com o motivo enviado ao cliente. Em outro status, TRANSICAO_STATUS_INVALIDA. ' +
-    'Sem estorno na etapa 2 (não há PIX).',
+    'Etapa 3: pedido pago por PIX tem o estorno integral pedido ao provedor automaticamente (RF26, seção 5.4); a ' +
+    'resposta já traz `pagamento.pix.situacao` = `estorno_pendente`, e o resultado chega depois pelo tempo real ' +
+    '(ARQUITETURA.md, seção 11.19).',
   entrada: { parametros: parametrosPedidoPainelSchema, corpo: motivoPedidoEntradaSchema },
   saida: { status: 200, corpo: pedidoPainelSchema },
   erros: [
@@ -115,7 +119,8 @@ export const rotaCancelarPedidoLoja = {
   descricao:
     'Cancela um pedido em andamento (RF26): de `confirmado` até `saiu_para_entrega` ou `pronto_para_retirada`, ' +
     'com o motivo enviado ao cliente. No `novo` o lojista só recusa (`rotaRecusarPedido`). Em outro status, ' +
-    'TRANSICAO_STATUS_INVALIDA. Sem estorno na etapa 2.',
+    'TRANSICAO_STATUS_INVALIDA. Etapa 3: pedido pago por PIX tem o estorno integral pedido automaticamente, como ' +
+    'em `rotaRecusarPedido` (RF26, seção 5.4).',
   entrada: { parametros: parametrosPedidoPainelSchema, corpo: motivoPedidoEntradaSchema },
   saida: { status: 200, corpo: pedidoPainelSchema },
   erros: [

@@ -25,4 +25,14 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     urlPublica: 'http://imagens.teste/projetolanche',
   },
   viacepUrl: 'http://nao-usado/ws',
+  urlApiPublica: 'http://api.teste',
+  criptografiaChaveCredenciais: Buffer.alloc(32, 7).toString('base64'),
+  mercadoPago: {
+    idCliente: 'id-cliente',
+    segredoCliente: 'segredo-cliente',
+    segredoWebhook: 'segredo-webhook',
+    urlApi: 'http://nao-usado-mp',
+    urlAutorizacao: 'http://nao-usado-mp/autorizacao',
+    emailPagador: 'pagador@projetolanche.local',
+  },
 };

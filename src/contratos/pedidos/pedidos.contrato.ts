@@ -14,6 +14,7 @@
 import { z } from 'zod';
 
 import { cepSchema, centavosSchema, dataHoraSchema, idSchema, telefoneSchema, ufSchema } from '../comum/primitivos';
+import { provedorPixSchema, situacaoPagamentoPixSchema } from '../pagamentos/pagamentos.contrato';
 
 // ---------------------------------------------------------------------------
 // Status do pedido (seção 5.1): exatamente os nove, nesta ordem
@@ -53,7 +54,9 @@ export const ROTULOS_STATUS_PEDIDO = {
  * - Cliente (RF19): só cancela, e só em `aguardando_pagamento` ou `novo`.
  * - Lojista (RF09, RF26): avança, recusa só em `novo` e cancela de `confirmado` em diante. No `novo` ele
  *   só recusa (resposta da dúvida E2-4, ARQUITETURA.md, seção 12.4).
- * - `aguardando_pagamento` só existe com PIX (etapa 3); na etapa 2 todo pedido nasce `novo`.
+ * - `aguardando_pagamento` só existe com PIX: o pedido PIX nasce nele (etapa 3); os demais nascem `novo`.
+ *   Só o sistema o tira dali: o pagamento confirmado leva a `novo` e a expiração do PIX, a `cancelado`
+ *   (seção 5.4); o cliente também pode cancelar (RF19).
  */
 export const TRANSICOES_STATUS_PEDIDO = {
   aguardando_pagamento: ['novo', 'cancelado'],
@@ -92,8 +95,11 @@ export const TIPOS_ENTREGA = ['delivery', 'retirada'] as const;
 export const tipoEntregaSchema = z.enum(TIPOS_ENTREGA);
 export type TipoEntrega = z.infer<typeof tipoEntregaSchema>;
 
-/** Formas de pagamento da etapa 2 (RF06). `pix` entra na etapa 3. */
-export const FORMAS_PAGAMENTO = ['dinheiro', 'cartao_entrega'] as const;
+/**
+ * Formas de pagamento (RF06). `pix` (PIX Online) entra na etapa 3 e só é aceito com a loja conectada ao
+ * provedor PIX (`lojaPublicaSchema.pixDisponivel`, RF29). Dinheiro e Cartão na Entrega são sempre aceitos (E3-3).
+ */
+export const FORMAS_PAGAMENTO = ['dinheiro', 'cartao_entrega', 'pix'] as const;
 export const formaPagamentoSchema = z.enum(FORMAS_PAGAMENTO);
 export type FormaPagamento = z.infer<typeof formaPagamentoSchema>;
 
@@ -204,6 +210,17 @@ export const pagamentoPedidoSchema = z.object({
   trocoPara: centavosSchema.nullable(),
   /** Troco a levar: `trocoPara - total` (seção 5.3). `null` quando `trocoPara` é `null`. */
   troco: centavosSchema.nullable(),
+  /**
+   * Etapa 3. Só com a forma `pix`; `null` nas demais. RF10: `aprovado` diz que o PIX foi confirmado
+   * automaticamente pelo provedor. RF26: depois de recusar ou cancelar um pedido pago, `estorno_pendente`,
+   * `estornado` ou `estorno_falhou` é o resultado do estorno.
+   */
+  pix: z
+    .object({
+      provedor: provedorPixSchema,
+      situacao: situacaoPagamentoPixSchema,
+    })
+    .nullable(),
 });
 export type PagamentoPedido = z.infer<typeof pagamentoPedidoSchema>;
 
@@ -231,6 +248,19 @@ export const pedidoPublicoSchema = z.object({
   previsaoEm: dataHoraSchema.nullable(),
   /** `true` em `aguardando_pagamento` e `novo` (RF19); o botão de cancelar só aparece com `true`. */
   podeCancelar: z.boolean(),
+  /**
+   * Etapa 3 (RF06: "QR Code e Copia e Cola no próprio app"). Presente só com o pedido em
+   * `aguardando_pagamento` e o pagamento `pendente`; `null` em qualquer outro caso, inclusive depois de pago.
+   * O front-end gera a imagem do QR Code a partir de `copiaECola` (seção 3.9 do front-end).
+   */
+  pix: z
+    .object({
+      /** Código PIX Copia e Cola (BR Code), como o provedor devolveu. */
+      copiaECola: z.string().min(1),
+      /** Fim da validade (seção 5.4: 15 minutos). Depois dele o servidor cancela o pedido sem pagamento. */
+      expiraEm: dataHoraSchema,
+    })
+    .nullable(),
 });
 export type PedidoPublico = z.infer<typeof pedidoPublicoSchema>;
 

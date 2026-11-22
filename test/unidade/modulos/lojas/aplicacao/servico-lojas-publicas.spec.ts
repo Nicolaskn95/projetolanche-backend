@@ -14,7 +14,10 @@ import {
   URL_IMAGENS_TESTE,
 } from '../../../../apoio/gravacao-imagens.memoria';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
-import { RepositorioLojasMemoria } from '../../../../apoio/repositorio-lojas.memoria';
+import {
+  CONEXAO_PIX_DE_TESTE,
+  RepositorioLojasMemoria,
+} from '../../../../apoio/repositorio-lojas.memoria';
 
 const ENDERECO: EnderecoLoja = {
   cep: '01310100',
@@ -98,7 +101,26 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       pedidoMinimo: 0,
       tempoEstimadoEntregaMinutos: null,
       tempoEstimadoRetiradaMinutos: null,
+      pixDisponivel: false,
     });
+  });
+
+  it.each([
+    ['sem conexão', null, false],
+    ['conectada', CONEXAO_PIX_DE_TESTE, true],
+    [
+      'com as credenciais recusadas',
+      {
+        ...CONEXAO_PIX_DE_TESTE,
+        credenciaisRecusadasEm: new Date('2026-11-14T00:00:00.000Z'),
+      },
+      false,
+    ],
+  ])('RF29: pixDisponivel com a loja %s', async (_caso, conexao, esperado) => {
+    const id = (await cadastrar('ana')).id;
+    repositorio.conectarPix(id, conexao);
+
+    expect((await servico.obter(id)).pixDisponivel).toBe(esperado);
   });
 
   it('RF25: traz o pedido mínimo e os tempos estimados gravados pelo lojista', async () => {

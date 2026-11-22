@@ -26,6 +26,14 @@ const ambienteValido = {
   ARMAZENAMENTO_ESTILO_CAMINHO: 'true',
   ARMAZENAMENTO_URL_PUBLICA: 'http://localhost:9000/projetolanche',
   VIACEP_URL: 'https://viacep.com.br/ws',
+  URL_API_PUBLICA: 'http://localhost:3001',
+  CRIPTOGRAFIA_CHAVE_CREDENCIAIS: Buffer.alloc(32, 7).toString('base64'),
+  MERCADO_PAGO_ID_CLIENTE: 'id-cliente',
+  MERCADO_PAGO_SEGREDO_CLIENTE: 'segredo-cliente',
+  MERCADO_PAGO_SEGREDO_WEBHOOK: 'segredo-webhook',
+  MERCADO_PAGO_URL_API: 'https://api.mercadopago.com',
+  MERCADO_PAGO_URL_AUTORIZACAO: 'https://auth.mercadopago.com/authorization',
+  MERCADO_PAGO_EMAIL_PAGADOR: 'pagador@projetolanche.local',
 };
 
 describe('lerConfiguracao', () => {
@@ -59,7 +67,63 @@ describe('lerConfiguracao', () => {
         urlPublica: 'http://localhost:9000/projetolanche',
       },
       viacepUrl: 'https://viacep.com.br/ws',
+      urlApiPublica: 'http://localhost:3001',
+      criptografiaChaveCredenciais: Buffer.alloc(32, 7).toString('base64'),
+      mercadoPago: {
+        idCliente: 'id-cliente',
+        segredoCliente: 'segredo-cliente',
+        segredoWebhook: 'segredo-webhook',
+        urlApi: 'https://api.mercadopago.com',
+        urlAutorizacao: 'https://auth.mercadopago.com/authorization',
+        emailPagador: 'pagador@projetolanche.local',
+      },
     });
+  });
+
+  it.each([
+    ['curta demais', Buffer.alloc(31, 7).toString('base64')],
+    ['longa demais', Buffer.alloc(33, 7).toString('base64')],
+    ['fora de base64', 'isto não é base64!'],
+    ['vazia', ''],
+  ])(
+    'recusa a subida com a chave das credenciais %s (RNF08)',
+    (_caso, chave) => {
+      expect(() =>
+        lerConfiguracao({
+          ...ambienteValido,
+          CRIPTOGRAFIA_CHAVE_CREDENCIAIS: chave,
+        }),
+      ).toThrow('CRIPTOGRAFIA_CHAVE_CREDENCIAIS');
+    },
+  );
+
+  it.each([
+    'URL_API_PUBLICA',
+    'MERCADO_PAGO_URL_API',
+    'MERCADO_PAGO_URL_AUTORIZACAO',
+  ])('recusa %s terminada em barra', (variavel) => {
+    expect(() =>
+      lerConfiguracao({ ...ambienteValido, [variavel]: 'http://x.teste/' }),
+    ).toThrow(variavel);
+  });
+
+  it.each([
+    'MERCADO_PAGO_ID_CLIENTE',
+    'MERCADO_PAGO_SEGREDO_CLIENTE',
+    'MERCADO_PAGO_SEGREDO_WEBHOOK',
+  ])('recusa %s vazia', (variavel) => {
+    expect(() =>
+      lerConfiguracao({ ...ambienteValido, [variavel]: '' }),
+    ).toThrow(variavel);
+  });
+
+  it('recusa MERCADO_PAGO_EMAIL_PAGADOR que não é e-mail', () => {
+    expect(() =>
+      lerConfiguracao({
+        ...ambienteValido,
+        MERCADO_PAGO_EMAIL_PAGADOR: 'nao-e-email',
+      }),
+    ).toThrow('MERCADO_PAGO_EMAIL_PAGADOR');
   });
 
   it('lê o estilo de endereço do R2 (sem estilo caminho)', () => {

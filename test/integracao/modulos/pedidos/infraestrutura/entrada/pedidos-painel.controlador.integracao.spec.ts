@@ -476,6 +476,7 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
         forma: 'dinheiro',
         trocoPara: 2000,
         troco: 500,
+        pix: null,
       });
     });
   });

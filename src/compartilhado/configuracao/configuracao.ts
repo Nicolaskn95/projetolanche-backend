@@ -33,6 +33,16 @@ const urlBaseSchema = urlHttpSchema.refine(
   'Não termine com barra.',
 );
 
+// 32 bytes em base64 (AES-256): o tamanho certo é conferido pelo decodificador do Node.
+const chaveAes256Schema = z
+  .string()
+  .refine(
+    (chave) =>
+      /^[A-Za-z0-9+/]+={0,2}$/.test(chave) &&
+      Buffer.from(chave, 'base64').length === 32,
+    'Use 32 bytes em base64.',
+  );
+
 const ambienteSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -64,6 +74,15 @@ const ambienteSchema = z
     ARMAZENAMENTO_URL_PUBLICA: urlBaseSchema,
     // A consulta é VIACEP_URL + "/" + cep + "/json/" (ARQUITETURA.md, seção 9.2; RF16).
     VIACEP_URL: urlBaseSchema,
+    // Etapa 3 (seção 9.2): PIX.
+    URL_API_PUBLICA: urlBaseSchema,
+    CRIPTOGRAFIA_CHAVE_CREDENCIAIS: chaveAes256Schema,
+    MERCADO_PAGO_ID_CLIENTE: textoObrigatorioSchema,
+    MERCADO_PAGO_SEGREDO_CLIENTE: textoObrigatorioSchema,
+    MERCADO_PAGO_SEGREDO_WEBHOOK: textoObrigatorioSchema,
+    MERCADO_PAGO_URL_API: urlBaseSchema,
+    MERCADO_PAGO_URL_AUTORIZACAO: urlBaseSchema,
+    MERCADO_PAGO_EMAIL_PAGADOR: z.email('Use um endereço de e-mail.'),
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const credenciais = credenciaisSmtp(SMTP_USUARIO, SMTP_SENHA);
@@ -107,6 +126,19 @@ export interface ConfiguracaoArmazenamento {
   readonly urlPublica: string;
 }
 
+/** Aplicação da plataforma no Mercado Pago (RF29, RNF08); o resto do sistema não lê isto. */
+export interface ConfiguracaoMercadoPago {
+  readonly idCliente: string;
+  readonly segredoCliente: string;
+  readonly segredoWebhook: string;
+  /** Base da API, sem barra no fim. */
+  readonly urlApi: string;
+  /** Página de autorização OAuth, sem barra no fim. */
+  readonly urlAutorizacao: string;
+  /** E-mail fixo do pagador: o RF04 não coleta e-mail do cliente (RNF09). */
+  readonly emailPagador: string;
+}
+
 export interface Configuracao {
   readonly ambiente: 'development' | 'test' | 'production';
   readonly porta: number;
@@ -128,6 +160,11 @@ export interface Configuracao {
   readonly armazenamento: ConfiguracaoArmazenamento;
   /** Base da API do ViaCEP, sem barra no fim (RF16, RNF16). */
   readonly viacepUrl: string;
+  /** Endereço público da API, sem barra no fim: base da URL de notificação do provedor PIX. */
+  readonly urlApiPublica: string;
+  /** Chave AES-256-GCM das credenciais OAuth dos lojistas: 32 bytes em base64 (RNF08). */
+  readonly criptografiaChaveCredenciais: string;
+  readonly mercadoPago: ConfiguracaoMercadoPago;
 }
 
 /** Token de injeção da configuração já validada. */
@@ -175,6 +212,16 @@ export function lerConfiguracao(
       urlPublica: variaveis.ARMAZENAMENTO_URL_PUBLICA,
     },
     viacepUrl: variaveis.VIACEP_URL,
+    urlApiPublica: variaveis.URL_API_PUBLICA,
+    criptografiaChaveCredenciais: variaveis.CRIPTOGRAFIA_CHAVE_CREDENCIAIS,
+    mercadoPago: {
+      idCliente: variaveis.MERCADO_PAGO_ID_CLIENTE,
+      segredoCliente: variaveis.MERCADO_PAGO_SEGREDO_CLIENTE,
+      segredoWebhook: variaveis.MERCADO_PAGO_SEGREDO_WEBHOOK,
+      urlApi: variaveis.MERCADO_PAGO_URL_API,
+      urlAutorizacao: variaveis.MERCADO_PAGO_URL_AUTORIZACAO,
+      emailPagador: variaveis.MERCADO_PAGO_EMAIL_PAGADOR,
+    },
   };
 }
 

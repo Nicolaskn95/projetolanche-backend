@@ -27,7 +27,12 @@ describe('pedidoPainelDe (RF09)', () => {
       itens: [ITEM],
       endereco: null,
       total: 1500,
-      pagamento: { forma: 'cartao_entrega', trocoPara: null, troco: null },
+      pagamento: {
+        forma: 'cartao_entrega',
+        trocoPara: null,
+        troco: null,
+        pix: null,
+      },
       acoes: {
         proximoStatus: 'confirmado',
         podeRecusar: true,

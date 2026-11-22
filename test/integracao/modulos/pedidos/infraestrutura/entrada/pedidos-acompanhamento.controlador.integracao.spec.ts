@@ -147,6 +147,7 @@ describe('acompanhamento e cancelamento pelo cliente (aplicação inteira, Mongo
         motivoCancelamento: null,
         previsaoEm: null,
         podeCancelar: true,
+        pix: null,
       });
       const texto = JSON.stringify(resposta.body);
       for (const pessoal of ['Carla', '13999990000', 'Rua XV', 'cliente']) {

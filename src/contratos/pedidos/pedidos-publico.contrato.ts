@@ -84,7 +84,10 @@ export const entregaPedidoEntradaSchema = z.discriminatedUnion('tipo', [
 ]);
 export type EntregaPedidoEntrada = z.infer<typeof entregaPedidoEntradaSchema>;
 
-/** Forma de pagamento (RF06, etapa 2: sem PIX). */
+/**
+ * Forma de pagamento (RF06). `pix` (etapa 3) só com a loja conectada ao provedor PIX (PIX_INDISPONIVEL,
+ * campo `pagamento.forma`); o pedido nasce em `aguardando_pagamento` com o QR Code em `pedidoPublicoSchema.pix`.
+ */
 export const pagamentoPedidoEntradaSchema = z.discriminatedUnion('forma', [
   z.object({
     forma: z.literal('dinheiro'),
@@ -92,6 +95,7 @@ export const pagamentoPedidoEntradaSchema = z.discriminatedUnion('forma', [
     trocoPara: centavosSchema.min(1, 'Informe para quanto precisa de troco.').nullable(),
   }),
   z.object({ forma: z.literal('cartao_entrega') }),
+  z.object({ forma: z.literal('pix') }),
 ]);
 export type PagamentoPedidoEntrada = z.infer<typeof pagamentoPedidoEntradaSchema>;
 
@@ -130,12 +134,16 @@ export const rotaCriarPedido = {
   caminho: '/api/publico/lojas/:slug/pedidos',
   acesso: 'publico',
   descricao:
-    'Cria o pedido com Dinheiro ou Cartão na Entrega, já no status `novo`, e avisa o painel em tempo real. ' +
+    'Cria o pedido. Com Dinheiro ou Cartão na Entrega, já no status `novo`, e avisa o painel em tempo real. Com ' +
+    'PIX (etapa 3, ARQUITETURA.md, seção 11.16), gera a cobrança no provedor na hora (RNF02), grava o pedido em ' +
+    '`aguardando_pagamento` com o QR Code em `pix` e **não** avisa o painel (RF10: só aparece depois de pago). ' +
     'Recalcula tudo no servidor (seção 5.2, RNF08) e confere, nesta ordem (ARQUITETURA.md, seção 11.10): loja ' +
     'recebendo pedidos (LOJA_INDISPONIVEL, RF20), bairro atendido no Delivery (BAIRRO_NAO_ATENDIDO, RF20), itens, ' +
     'opções e preços iguais aos que o cliente viu (CARRINHO_DESATUALIZADO, seção 5.6, com um detalhe por item no ' +
     'campo `itens.<i>`), pedido mínimo sobre o subtotal, só no Delivery (PEDIDO_MINIMO_NAO_ATINGIDO, RF25, dúvida ' +
-    'E2-5) e troco (TROCO_INSUFICIENTE, seção 5.3, campo `pagamento.trocoPara`). Nenhum erro cria pedido. ' +
+    'E2-5), troco (TROCO_INSUFICIENTE, seção 5.3, campo `pagamento.trocoPara`), PIX com a loja conectada ' +
+    '(PIX_INDISPONIVEL, RF06, RF29, campo `pagamento.forma`) e a cobrança gerada no provedor ' +
+    '(PROVEDOR_PIX_INDISPONIVEL; repetir com a mesma chave é seguro). Nenhum erro cria pedido. ' +
     'Idempotente (RNF10): uma `chaveIdempotencia` já usada na loja devolve 201 com o pedido já criado, sem conferir ' +
     'nada de novo. Sujeita a limite de requisições por IP (RNF08).',
   entrada: { parametros: parametrosLojaPublicaSchema, corpo: criarPedidoEntradaSchema },
@@ -148,6 +156,8 @@ export const rotaCriarPedido = {
     'CARRINHO_DESATUALIZADO',
     'PEDIDO_MINIMO_NAO_ATINGIDO',
     'TROCO_INSUFICIENTE',
+    'PIX_INDISPONIVEL',
+    'PROVEDOR_PIX_INDISPONIVEL',
     'LIMITE_REQUISICOES',
   ],
 } as const satisfies DefinicaoRota;
@@ -158,7 +168,8 @@ export const rotaObterPedidoAcompanhamento = {
   acesso: 'publico',
   descricao:
     'Devolve o pedido para a página de acompanhamento (RF17): status, itens, total e previsão (`previsaoEm`, ' +
-    'preenchida a partir da confirmação). Token inexistente ou de outra loja é PEDIDO_NAO_ENCONTRADO. Sem cache.',
+    'preenchida a partir da confirmação). Em `aguardando_pagamento`, também o PIX Copia e Cola e a validade ' +
+    '(`pix`, RF06). Token inexistente ou de outra loja é PEDIDO_NAO_ENCONTRADO. Sem cache.',
   entrada: { parametros: parametrosPedidoPublicoSchema },
   saida: { status: 200, corpo: pedidoPublicoSchema },
   erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'PEDIDO_NAO_ENCONTRADO'],
@@ -172,7 +183,9 @@ export const rotaCancelarPedidoCliente = {
     'O cliente cancela o pedido (RF19), só em `aguardando_pagamento` ou `novo`. O motivo gravado é fixo ' +
     '("Cancelado pelo cliente."), porque o status Cancelado leva motivo (seção 5.1). Em qualquer outro status ' +
     'responde TRANSICAO_STATUS_INVALIDA com a mensagem para falar com a loja (RF19). Avisa o painel e a página de ' +
-    'acompanhamento em tempo real.',
+    'acompanhamento em tempo real. Etapa 3: em `aguardando_pagamento`, o pagamento PIX passa a `cancelado` (um ' +
+    'pagamento que chegar depois é estornado, seção 5.4); em `novo` com PIX pago, pede o estorno integral ' +
+    '(seção 5.4, ARQUITETURA.md, seção 11.19).',
   entrada: { parametros: parametrosPedidoPublicoSchema },
   saida: { status: 200, corpo: pedidoPublicoSchema },
   erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'PEDIDO_NAO_ENCONTRADO', 'TRANSICAO_STATUS_INVALIDA'],

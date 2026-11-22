@@ -56,6 +56,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
     notificador = new NotificadorPedidosMemoria();
     loja = {
       indisponibilidade: null,
+      pixDisponivel: false,
       pedidoMinimo: 0,
       tempoEstimadoEntregaMinutos: 50,
       tempoEstimadoRetiradaMinutos: 20,

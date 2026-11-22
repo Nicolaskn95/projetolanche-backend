@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AutenticacaoCompartilhadaModule } from './compartilhado/autenticacao/autenticacao-compartilhada.module';
 import { BancoModule } from './compartilhado/banco/banco.module';
 import { ConfiguracaoModule } from './compartilhado/configuracao/configuracao.module';
+import { CriptografiaModule } from './compartilhado/criptografia/criptografia.module';
 import { FilasModule } from './compartilhado/filas/filas.module';
 import { LimiteRequisicoesModule } from './compartilhado/limite-requisicoes/limite-requisicoes.module';
 import { TempoModule } from './compartilhado/tempo/tempo.module';
@@ -11,6 +12,7 @@ import { AutenticacaoModule } from './modulos/autenticacao/autenticacao.module';
 import { CardapioModule } from './modulos/cardapio/cardapio.module';
 import { EntregasModule } from './modulos/entregas/entregas.module';
 import { LojasModule } from './modulos/lojas/lojas.module';
+import { PagamentosModule } from './modulos/pagamentos/pagamentos.module';
 import { PedidosModule } from './modulos/pedidos/pedidos.module';
 import { SaudeModule } from './modulos/saude/saude.module';
 
@@ -19,6 +21,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
     ConfiguracaoModule,
     TempoModule,
     TokensModule,
+    CriptografiaModule,
     BancoModule,
     FilasModule,
     LimiteRequisicoesModule,
@@ -28,6 +31,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
     LojasModule,
     CardapioModule,
     EntregasModule,
+    PagamentosModule,
     PedidosModule,
   ],
 })

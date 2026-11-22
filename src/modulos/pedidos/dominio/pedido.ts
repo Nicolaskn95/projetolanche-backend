@@ -9,7 +9,11 @@ import type {
 } from '../../../contratos';
 import type { ProdutoParaPedido } from '../../cardapio/dominio/produto-para-pedido';
 import { itensDoPedido } from './carrinho';
-import { bairroNaoAtendido, lojaIndisponivel } from './erros-pedido';
+import {
+  bairroNaoAtendido,
+  lojaIndisponivel,
+  pixIndisponivel,
+} from './erros-pedido';
 import {
   calcularTotais,
   garantirPedidoMinimo,
@@ -23,6 +27,8 @@ export interface ContextoDoPedido {
   /** Mensagem de LOJA_INDISPONIVEL; `null` quando a loja recebe pedidos. */
   readonly indisponibilidade: string | null;
   readonly pedidoMinimo: number;
+  /** A loja está com o provedor PIX conectado (RF29). */
+  readonly pixDisponivel: boolean;
   /** A zona da cidade e do bairro do Delivery; `null` fora da área ou na Retirada. */
   readonly zona: { readonly taxa: number } | null;
   /** Os produtos da loja entre os do carrinho (CardapioParaPedido). */
@@ -61,7 +67,7 @@ function entregaConferida(
 /**
  * Conferências da criação, na ordem da seção 11.10 do ARQUITETURA.md, parando na primeira que
  * falha: loja recebendo pedidos (passo 4), bairro atendido no Delivery (5), carrinho igual ao
- * cardápio (6), pedido mínimo (7) e troco (8). Tudo calculado com o que o servidor leu (RNF08).
+ * cardápio (6), pedido mínimo (7), troco (8) e PIX disponível (8a). Tudo calculado com o que o servidor leu (RNF08).
  */
 export function conferirPedido(
   entrada: Pick<CriarPedidoEntrada, 'itens' | 'entrega' | 'pagamento'>,
@@ -81,6 +87,7 @@ export function conferirPedido(
     entrada.pagamento,
     totais.total,
   );
+  if (forma === 'pix' && !contexto.pixDisponivel) throw pixIndisponivel();
   return { ...entrega, itens, ...totais, formaPagamento: forma, trocoPara };
 }
 

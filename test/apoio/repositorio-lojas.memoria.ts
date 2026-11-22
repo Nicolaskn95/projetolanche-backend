@@ -3,6 +3,7 @@ import {
   type TenantId,
 } from '../../src/compartilhado/tenant/tenant-id';
 import type { RepositorioLojas } from '../../src/modulos/lojas/aplicacao/portas/repositorio-lojas.porta';
+import type { ConexaoPix } from '../../src/modulos/lojas/dominio/conexao-pix';
 import { slugIndisponivel } from '../../src/modulos/lojas/dominio/erros-loja';
 import type {
   AlteracoesLoja,
@@ -11,12 +12,30 @@ import type {
 } from '../../src/modulos/lojas/dominio/loja';
 import { proximoId } from './ids';
 
+/** Conexão com o provedor PIX para os testes que precisam da loja conectada. */
+export const CONEXAO_PIX_DE_TESTE: ConexaoPix = {
+  provedor: 'mercado_pago',
+  idConta: '123',
+  tokenAcessoCifrado: 'v1.a.b.c',
+  tokenRenovacaoCifrado: 'v1.d.e.f',
+  expiraEm: new Date('2027-05-20T00:00:00.000Z'),
+  conectadoEm: new Date('2026-11-14T00:00:00.000Z'),
+  credenciaisRecusadasEm: null,
+};
+
 /** Repositório de lojas em memória, com o slug único como o índice do MongoDB. */
 export class RepositorioLojasMemoria implements RepositorioLojas {
   lojas: Loja[] = [];
 
   /** Chamado antes de cada gravação; o teste o usa para ver se ela ocorre dentro da transação. */
   aoGravar: () => void = () => undefined;
+
+  /** Grava a conexão PIX direto na loja: a conexão só entra por casos de uso da fatia B22. */
+  conectarPix(tenantId: string, conexao: ConexaoPix | null): void {
+    this.lojas = this.lojas.map((loja) =>
+      loja.id === tenantId ? { ...loja, provedorPix: conexao } : loja,
+    );
+  }
 
   inserir(loja: LojaNova): Promise<Loja> {
     this.aoGravar();

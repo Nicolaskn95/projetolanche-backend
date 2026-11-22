@@ -57,13 +57,36 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
       pedidoMinimo: 0,
       tempoEstimadoEntregaMinutos: null,
       tempoEstimadoRetiradaMinutos: null,
-      mercadoPago: null,
+      provedorPix: null,
       whatsapp: { instancia: null, situacao: 'desconectado', numero: null },
       motivoBloqueio: null,
       horarios: novaLoja({ nome: 'x', slug: 'x' }).horarios,
     });
     expect(gravada?.criadoEm).toBeInstanceOf(Date);
     expect(gravada?.whatsapp.atualizadoEm).toBeInstanceOf(Date);
+  });
+
+  it('RF29, RNF08: lê a conexão com o provedor PIX com as datas e os tokens como gravados (cifrados)', async () => {
+    const criada = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche PIX', slug: 'lanche-pix' }),
+    );
+    const conexao = {
+      provedor: 'mercado_pago',
+      idConta: '998877',
+      tokenAcessoCifrado: 'v1.a.b.c',
+      tokenRenovacaoCifrado: 'v1.d.e.f',
+      expiraEm: new Date('2027-05-20T00:00:00.000Z'),
+      conectadoEm: new Date('2026-11-21T00:00:00.000Z'),
+      credenciaisRecusadasEm: null,
+    } as const;
+    await modelo.updateOne(
+      { _id: criada.id },
+      { $set: { provedorPix: conexao } },
+    );
+
+    expect((await repositorio.buscarPorId(criada.id))?.provedorPix).toEqual(
+      conexao,
+    );
   });
 
   it('lê a loja gravada antes da etapa 2, sem pausa, pedido mínimo nem tempos no documento, com os padrões', async () => {
