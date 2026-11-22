@@ -82,6 +82,7 @@ export class ExpirarPagamentoPix {
       const resposta = await this.pagamentos.consultarNoProvedor(
         tenantId,
         pagamento.idExterno,
+        pagamento.idConta,
       );
       if (resposta.tipo === 'sem_credenciais') return 'sem_consulta';
       const decisao = decidirPagamentoConsultado(

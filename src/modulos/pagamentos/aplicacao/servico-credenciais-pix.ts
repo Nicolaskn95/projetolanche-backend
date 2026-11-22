@@ -4,6 +4,7 @@ import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import type { ConexaoPixLoja } from '../../lojas/aplicacao/portas/conexao-pix-loja.porta';
 import type { ConexaoPix } from '../../lojas/dominio/conexao-pix';
 import { precisaRenovar } from '../dominio/credenciais';
+import { credenciaisServemAoPagamento } from '../dominio/desconexao';
 import { cifrarTokens, decifrarCredenciais } from './credenciais-cifradas';
 import {
   CredenciaisRecusadas,
@@ -37,9 +38,22 @@ export class ServicoCredenciaisPix {
     private readonly relogio: Relogio,
   ) {}
 
-  async obter(tenantId: TenantId): Promise<ResultadoCredenciais> {
+  /**
+   * Com `idContaDoPagamento`, só serve se a conexão atual é dessa conta (seção 11.15, item 5);
+   * sem ele (a cobrança de um pedido novo), serve a conta conectada.
+   */
+  async obter(
+    tenantId: TenantId,
+    idContaDoPagamento?: string,
+  ): Promise<ResultadoCredenciais> {
     const conexao = await this.conexaoLoja.obter(tenantId);
     if (conexao === null) return SEM_CONEXAO;
+    if (
+      idContaDoPagamento !== undefined &&
+      !credenciaisServemAoPagamento(conexao.idConta, idContaDoPagamento)
+    ) {
+      return SEM_CONEXAO;
+    }
     if (conexao.credenciaisRecusadasEm !== null) return RECUSADAS;
     const credenciais = decifrarCredenciais(this.cifrador, conexao);
     if (!precisaRenovar(credenciais.expiraEm, this.relogio.agora())) {

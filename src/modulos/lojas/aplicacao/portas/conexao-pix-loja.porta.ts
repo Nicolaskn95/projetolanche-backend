@@ -35,6 +35,12 @@ export interface ConexaoPixLoja {
    * desconectou ou trocou de conta.
    */
   reservarParaPedido(tenantId: TenantId, idConta: string): Promise<boolean>;
+  /**
+   * Dentro da unidade de trabalho da desconexão: grava `provedorPix` `null`, apagando as
+   * credenciais cifradas (E3-6 (b)). Escreve o mesmo documento que `reservarParaPedido`, o que
+   * serializa as duas operações (seção 11.15, "Corrida com a criação do pedido PIX").
+   */
+  remover(tenantId: TenantId): Promise<void>;
 }
 
 export const CONEXAO_PIX_LOJA = Symbol('CONEXAO_PIX_LOJA');

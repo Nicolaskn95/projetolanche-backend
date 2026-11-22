@@ -76,23 +76,26 @@ export interface PagamentosPix {
   ): Promise<PagamentoDaNotificacao | null>;
   /**
    * Pergunta ao provedor a situação e o valor, com as credenciais válidas da loja. Loja sem
-   * conexão ou com as credenciais recusadas: `sem_credenciais`, sem repetir. Provedor fora ou
-   * lento: lança ProvedorIndisponivel, e o job é repetido (RNF02).
+   * conexão, com as credenciais recusadas ou de outra conta que `idConta`, a do pagamento
+   * (seção 11.15, item 5): `sem_credenciais`, sem repetir. Provedor fora ou lento: lança
+   * ProvedorIndisponivel, e o job é repetido (RNF02).
    */
   consultarNoProvedor(
     tenantId: TenantId,
     idExterno: string,
+    idConta: string,
   ): Promise<ConsultaNoProvedor>;
   /**
    * Estorno integral no provedor, com as credenciais válidas da loja e a chave de idempotência
-   * `estorno-<pagamentoId>` (seção 11.19). Loja sem conexão ou com as credenciais recusadas:
-   * `sem_credenciais`, sem repetir. Provedor fora: lança ProvedorIndisponivel; estorno recusado:
+   * `estorno-<pagamentoId>` (seção 11.19). Loja sem conexão, com as credenciais recusadas ou de
+   * outra conta que `idConta`, a do pagamento (seção 11.15, item 5): `sem_credenciais`, sem repetir. Provedor fora: lança ProvedorIndisponivel; estorno recusado:
    * lança EstornoRecusado; nos dois o job é repetido (RNF02).
    */
   estornarNoProvedor(
     tenantId: TenantId,
     pagamentoId: string,
     idExterno: string,
+    idConta: string,
   ): Promise<ResultadoEstorno>;
   /** Mudança condicional de situação; `false` se outra execução mudou antes (RNF10). */
   mudarSituacao(

@@ -52,3 +52,8 @@ export const pagamentosEsquema = new Schema<DocumentoPagamento>(
 pagamentosEsquema.index({ tenantId: 1, pedidoId: 1 }, { unique: true });
 pagamentosEsquema.index({ provedor: 1, idExterno: 1 }, { unique: true });
 pagamentosEsquema.index({ situacao: 1, expiraEm: 1 });
+pagamentosEsquema.index({
+  tenantId: 1,
+  situacao: 1,
+  estornoSolicitadoEm: -1,
+});

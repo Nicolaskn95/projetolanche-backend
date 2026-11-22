@@ -155,4 +155,11 @@ export class RepositorioLojasMongodb
     );
     return atualizouUmDocumento(resultado);
   }
+
+  async remover(tenantId: TenantId): Promise<void> {
+    await this.modelo.updateOne(
+      { _id: tenantId },
+      { $set: { provedorPix: null } },
+    );
+  }
 }

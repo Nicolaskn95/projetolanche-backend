@@ -54,6 +54,14 @@ export class RepositorioPagamentosMemoria implements RepositorioPagamentos {
     return Promise.resolve(pagamento);
   }
 
+  contarPendentes(tenantId: TenantId): Promise<number> {
+    return Promise.resolve(
+      this.pagamentos.filter(
+        (p) => p.tenantId === tenantId && p.situacao === 'pendente',
+      ).length,
+    );
+  }
+
   listarParaVarredura(vencidoAte: Date): Promise<PagamentoDaNotificacao[]> {
     return Promise.resolve(
       this.pagamentos.filter(

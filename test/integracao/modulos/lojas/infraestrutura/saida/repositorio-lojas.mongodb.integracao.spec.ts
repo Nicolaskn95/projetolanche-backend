@@ -414,6 +414,21 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
       expect((await contagem())?.pedidosGravados).toBe(2);
     });
 
+    it('E3-6 (b): remover grava provedorPix null, sem token sobrando, e não mexe em outra loja (RNF14)', async () => {
+      const { ana, beto } = await duasLojas();
+      await repositorio.salvar(ana, CONEXAO);
+      await repositorio.salvar(beto, CONEXAO);
+      await repositorio.reservarParaPedido(ana, '123');
+
+      await repositorio.remover(ana);
+      await repositorio.remover(ana);
+
+      expect((await modelo.findById(ana).lean())?.provedorPix).toBeNull();
+      expect(await repositorio.obter(ana)).toBeNull();
+      expect(await repositorio.obter(beto)).toEqual(CONEXAO);
+      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(false);
+    });
+
     it('isolamento (RNF14): reservar com o tenantId de outra loja não mexe na conexão dela', async () => {
       const { ana, beto } = await duasLojas();
       await repositorio.salvar(ana, CONEXAO);

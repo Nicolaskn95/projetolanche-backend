@@ -83,6 +83,10 @@ export class RepositorioPagamentosMongodb
     return this.buscarUm({ tenantId, _id: pagamentoId });
   }
 
+  contarPendentes(tenantId: TenantId): Promise<number> {
+    return this.modelo.countDocuments({ tenantId, situacao: 'pendente' });
+  }
+
   /** Sempre com o `tenantId` no filtro (RNF14). */
   private async buscarUm(filtro: {
     readonly tenantId: TenantId;

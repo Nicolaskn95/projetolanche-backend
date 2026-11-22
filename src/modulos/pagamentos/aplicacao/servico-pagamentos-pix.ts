@@ -115,8 +115,9 @@ export class ServicoPagamentosPix implements PagamentosPix {
   async consultarNoProvedor(
     tenantId: TenantId,
     idExterno: string,
+    idConta: string,
   ): Promise<ConsultaNoProvedor> {
-    const resultado = await this.credenciais.obter(tenantId);
+    const resultado = await this.credenciais.obter(tenantId, idConta);
     if (resultado.tipo === 'indisponivel') throw new ProvedorIndisponivel();
     if (resultado.tipo !== 'validas') return SEM_CREDENCIAIS;
     try {
@@ -136,8 +137,9 @@ export class ServicoPagamentosPix implements PagamentosPix {
     tenantId: TenantId,
     pagamentoId: string,
     idExterno: string,
+    idConta: string,
   ): Promise<ResultadoEstorno> {
-    const resultado = await this.credenciais.obter(tenantId);
+    const resultado = await this.credenciais.obter(tenantId, idConta);
     if (resultado.tipo === 'indisponivel') throw new ProvedorIndisponivel();
     if (resultado.tipo !== 'validas') return { tipo: 'sem_credenciais' };
     try {

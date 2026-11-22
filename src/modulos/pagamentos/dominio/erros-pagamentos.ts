@@ -24,6 +24,12 @@ export const pixIndisponivel = fabricaErroDeCampo(
   'Escolha outra forma de pagamento.',
 );
 
+/** Desconexão com pedido PIX aguardando pagamento (E3-6 (b); seção 11.15, "Desconexão", passo 1). */
+export const pedidosPixAguardandoPagamento = fabricaErro(
+  'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO',
+  'Há pedidos PIX aguardando pagamento. Tente de novo quando eles forem pagos ou expirarem (no máximo 15 minutos).',
+);
+
 /** A cobrança não foi gerada: o provedor está fora ou lento (seção 11.16, passo 8b). Repetir é seguro. */
 export const cobrancaPixIndisponivel = fabricaErro(
   'PROVEDOR_PIX_INDISPONIVEL',

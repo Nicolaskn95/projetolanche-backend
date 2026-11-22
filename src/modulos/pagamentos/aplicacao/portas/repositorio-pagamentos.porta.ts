@@ -28,6 +28,11 @@ export interface RepositorioPagamentos {
     provedor: ProvedorPix,
     idExterno: string,
   ): Promise<PagamentoDaNotificacao | null>;
+  /**
+   * Quantos pagamentos `pendente` a loja tem (desconexão, E3-6 (b)); pelo índice
+   * `{ tenantId, situacao, estornoSolicitadoEm }` (seção 4.11 do banco).
+   */
+  contarPendentes(tenantId: TenantId): Promise<number>;
   /** `null` se o pagamento não existe nessa loja (job de expiração, seção 11.18). */
   buscarPorId(
     tenantId: TenantId,

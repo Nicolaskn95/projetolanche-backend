@@ -121,6 +121,12 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     return Promise.resolve(true);
   }
 
+  remover(tenantId: TenantId): Promise<void> {
+    this.aoGravar();
+    this.conectarPix(tenantId, null);
+    return Promise.resolve();
+  }
+
   /** Como o `$inc` condicionado ao `idConta`: a contagem fica em `pedidosGravados`. */
   readonly pedidosGravados = new Map<TenantId, number>();
 

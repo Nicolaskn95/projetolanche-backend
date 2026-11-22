@@ -76,7 +76,7 @@ describe('RepositorioPagamentosMongodb (MongoDB de teste)', () => {
     expect(await repositorio.buscarPorPedido(BETO, PEDIDO)).toBeNull();
   });
 
-  it('seção 4.11: os três índices, um pagamento por pedido e um por cobrança no provedor', async () => {
+  it('seção 4.11: os quatro índices, um pagamento por pedido e um por cobrança no provedor', async () => {
     const indices = (await modelo.listIndexes()) as {
       key: Record<string, number>;
       unique?: boolean;
@@ -86,6 +86,7 @@ describe('RepositorioPagamentosMongodb (MongoDB de teste)', () => {
         [{ tenantId: 1, pedidoId: 1 }, true],
         [{ provedor: 1, idExterno: 1 }, true],
         [{ situacao: 1, expiraEm: 1 }, false],
+        [{ tenantId: 1, situacao: 1, estornoSolicitadoEm: -1 }, false],
       ]),
     );
     await repositorio.inserir(ANA, NOVO);
@@ -189,6 +190,36 @@ describe('RepositorioPagamentosMongodb (MongoDB de teste)', () => {
           [BETO, OUTRO_PEDIDO, 'estorno_pendente'],
         ].sort(),
       );
+    });
+  });
+
+  describe('contarPendentes (desconexão, E3-6 (b))', () => {
+    it('conta só os pendentes da loja; outras situações e outra loja não entram (RNF14)', async () => {
+      await repositorio.inserir(ANA, NOVO);
+      await repositorio.inserir(ANA, {
+        ...NOVO,
+        pedidoId: 'dddddddddddddddddddddddd',
+        idExterno: '2',
+      });
+      await repositorio.inserir(ANA, {
+        ...NOVO,
+        pedidoId: 'eeeeeeeeeeeeeeeeeeeeeeee',
+        idExterno: '3',
+      });
+      await repositorio.inserir(BETO, {
+        ...NOVO,
+        pedidoId: 'ffffffffffffffffffffffff',
+        idExterno: '4',
+      });
+      await modelo.updateOne({ idExterno: '3' }, { situacao: 'aprovado' });
+
+      expect(await repositorio.contarPendentes(ANA)).toBe(2);
+      expect(await repositorio.contarPendentes(BETO)).toBe(1);
+      expect(
+        await repositorio.contarPendentes(
+          tenantIdDe('111111111111111111111111'),
+        ),
+      ).toBe(0);
     });
   });
 

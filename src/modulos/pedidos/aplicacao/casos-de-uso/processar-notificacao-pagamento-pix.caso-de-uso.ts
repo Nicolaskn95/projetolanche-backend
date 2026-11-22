@@ -70,6 +70,7 @@ export class ProcessarNotificacaoPagamentoPix {
     const consulta = await this.pagamentos.consultarNoProvedor(
       tenantId,
       pagamento.idExterno,
+      pagamento.idConta,
     );
     const alerta = { tenantId, numeroPedido: pedido.numero };
     if (consulta.tipo === 'sem_credenciais') {

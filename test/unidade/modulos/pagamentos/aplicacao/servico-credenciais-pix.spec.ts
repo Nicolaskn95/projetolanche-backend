@@ -55,6 +55,21 @@ describe('ServicoCredenciaisPix (seção 11.15)', () => {
     };
   });
 
+  it('seção 11.15, item 5: conta do pagamento diferente da conectada: sem_conexao, mesmo com credenciais vencidas', async () => {
+    conectar(1);
+
+    expect(await servico.obter(ANA, 'conta-9')).toEqual({
+      tipo: 'sem_conexao',
+    });
+    expect(provedor.renovacoes).toBe(0);
+  });
+
+  it('seção 11.15, item 5: a mesma conta serve ao pagamento', async () => {
+    conectar(100);
+
+    expect((await servico.obter(ANA, 'conta-1')).tipo).toBe('validas');
+  });
+
   it('loja sem conexão: sem_conexao', async () => {
     expect(await servico.obter(ANA)).toEqual({ tipo: 'sem_conexao' });
   });

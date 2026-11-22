@@ -2,6 +2,7 @@ import { Controller } from '@nestjs/common';
 
 import {
   rotaConcluirConexaoProvedorPix,
+  rotaDesconectarProvedorPix,
   rotaIniciarConexaoProvedorPix,
   rotaObterProvedorPix,
   type ConcluirConexaoProvedorPixEntrada,
@@ -13,6 +14,7 @@ import { TenantAtual } from '../../../../compartilhado/tenant/tenant-atual.decor
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
 import { ConcluirConexaoProvedorPix } from '../../aplicacao/casos-de-uso/concluir-conexao-provedor-pix.caso-de-uso';
+import { DesconectarProvedorPix } from '../../aplicacao/casos-de-uso/desconectar-provedor-pix.caso-de-uso';
 import { IniciarConexaoProvedorPix } from '../../aplicacao/casos-de-uso/iniciar-conexao-provedor-pix.caso-de-uso';
 import { ObterProvedorPix } from '../../aplicacao/casos-de-uso/obter-provedor-pix.caso-de-uso';
 
@@ -26,6 +28,7 @@ export class ProvedorPixControlador {
     private readonly obterProvedor: ObterProvedorPix,
     private readonly iniciarConexao: IniciarConexaoProvedorPix,
     private readonly concluirConexao: ConcluirConexaoProvedorPix,
+    private readonly desconectarProvedor: DesconectarProvedorPix,
   ) {}
 
   @Rota(rotaObterProvedorPix)
@@ -47,5 +50,10 @@ export class ProvedorPixControlador {
     entrada: ConcluirConexaoProvedorPixEntrada,
   ): Promise<ConexaoProvedorPix> {
     return this.concluirConexao.executar(tenantId, entrada);
+  }
+
+  @Rota(rotaDesconectarProvedorPix)
+  desconectar(@TenantAtual() tenantId: TenantId): Promise<void> {
+    return this.desconectarProvedor.executar(tenantId);
   }
 }

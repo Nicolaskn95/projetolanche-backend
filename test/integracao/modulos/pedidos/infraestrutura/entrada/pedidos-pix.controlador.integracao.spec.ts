@@ -10,6 +10,8 @@ import type { App } from 'supertest/types';
 
 import {
   categoriaSchema,
+  cardapioPublicoSchema,
+  conexaoProvedorPixSchema,
   listaPedidosPainelSchema,
   pedidoPainelSchema,
   pedidoPublicoSchema,
@@ -36,6 +38,10 @@ import { MODELO_CATEGORIAS } from '../../../../../../src/modulos/cardapio/infrae
 import { MODELO_PRODUTOS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/produtos.esquema';
 import { MODELO_CLIENTES } from '../../../../../../src/modulos/clientes/infraestrutura/saida/clientes.esquema';
 import { MODELO_LOJAS } from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
+import {
+  CONEXAO_PIX_LOJA,
+  type ConexaoPixLoja,
+} from '../../../../../../src/modulos/lojas/aplicacao/portas/conexao-pix-loja.porta';
 import { PROVEDOR_PIX } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 import {
   REPOSITORIO_PAGAMENTOS,
@@ -88,6 +94,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
   let cifrador: Cifrador;
   let aviso: jest.SpyInstance;
   let tokenAna: string;
+  let tokenBeto: string;
   let burger: string;
 
   const modelo = <D>(nome: string) =>
@@ -242,7 +249,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
     fila = app.get(getQueueToken(FILA_EXPIRACAO_PIX), { strict: false });
     cifrador = app.get(CIFRADOR, { strict: false });
     tokenAna = await lojaAberta('pix-ana');
-    await lojaAberta('pix-beto');
+    tokenBeto = await lojaAberta('pix-beto');
     const categoria = categoriaSchema.parse(
       (
         await painel.chamar('post', '/categorias', tokenAna, {
@@ -797,6 +804,232 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       expect((await encerrar('recusa', id)).status).toBe(200);
 
       expect(estornosRecebidos()).toEqual([]);
+    });
+  });
+
+  describe('seção 11.15 e RF29, E3-6 (b): desconexão do provedor PIX', () => {
+    const desconectar = (token = tokenAna) =>
+      request(app.getHttpServer())
+        .delete('/api/painel/provedor-pix/conexao')
+        .set('Authorization', `Bearer ${token}`);
+    const situacaoNoPainel = async (token = tokenAna) =>
+      conexaoProvedorPixSchema.parse(
+        (
+          await request(app.getHttpServer())
+            .get('/api/painel/provedor-pix')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200)
+        ).body,
+      ).situacao;
+    const pixNoCardapio = async () =>
+      cardapioPublicoSchema.parse(
+        (
+          await request(app.getHttpServer())
+            .get('/api/publico/lojas/lanche-pix-ana/cardapio')
+            .expect(200)
+        ).body,
+      ).loja.pixDisponivel;
+    const aguardar = async (condicao: () => Promise<boolean>) => {
+      for (let i = 0; i < 100 && !(await condicao()); i += 1) {
+        await new Promise((resolver) => setTimeout(resolver, 50));
+      }
+    };
+
+    it('E3-6 (b): pedido aguardando pagamento: 409 e a conexão não muda; expirado, responde 204', async () => {
+      await criado(entrada());
+      const antes = await conexaoDe('lanche-pix-ana');
+
+      erroDa(await desconectar(), 409, 'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO');
+      expect(await conexaoDe('lanche-pix-ana')).toEqual(antes);
+
+      await pagamentos.updateOne({}, { $set: { situacao: 'expirado' } });
+      expect((await desconectar()).status).toBe(204);
+    });
+
+    it('RF29: sem pagamento pendente: 204, nenhum token sobra, o painel vê desconectado, o cardápio sem PIX e o pedido PIX é recusado', async () => {
+      expect(await pixNoCardapio()).toBe(true);
+
+      const resposta = await desconectar();
+
+      expect(resposta.status).toBe(204);
+      expect(resposta.text).toBe('');
+      expect(await conexaoDe('lanche-pix-ana')).toBeNull();
+      expect(await situacaoNoPainel()).toBe('desconectado');
+      expect(await pixNoCardapio()).toBe(false);
+      erroDa(await enviar(entrada()), 409, 'PIX_INDISPONIVEL');
+      expect(cobrancasRecebidas()).toEqual([]);
+    });
+
+    it('loja já desconectada: 204 sem mudança; reconectar também desconecta', async () => {
+      await lojas.updateOne(
+        { slug: 'lanche-pix-ana' },
+        { $set: { 'provedorPix.credenciaisRecusadasEm': new Date() } },
+      );
+      expect(await situacaoNoPainel()).toBe('reconectar');
+
+      expect((await desconectar()).status).toBe(204);
+      expect((await desconectar()).status).toBe(204);
+
+      expect(await situacaoNoPainel()).toBe('desconectado');
+    });
+
+    it('RNF14: pendente de outra loja não impede, e desconectar uma loja não muda a outra', async () => {
+      await conectar('lanche-pix-beto');
+      await criado(entrada());
+
+      expect((await desconectar(tokenBeto)).status).toBe(204);
+
+      expect(await conexaoDe('lanche-pix-beto')).toBeNull();
+      expect(await conexaoDe('lanche-pix-ana')).not.toBeNull();
+      erroDa(await desconectar(), 409, 'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO');
+    });
+
+    it('E3-6 (b): depois da desconexão, recusar o pedido pago deixa estorno_falhou, sem chamar o provedor, com log de erro e aviso do pedido', async () => {
+      await criado(entrada());
+      await pagamentos.updateOne({}, { $set: { situacao: 'aprovado' } });
+      const pedido = await modelo<{ _id: { toHexString(): string } }>(
+        MODELO_PEDIDOS,
+      ).findOneAndUpdate({}, { $set: { status: 'novo' } });
+      expect((await desconectar()).status).toBe(204);
+      const log = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const atualizado = jest.spyOn(
+        app.get<NotificadorPedidos>(NOTIFICADOR_PEDIDOS, { strict: false }),
+        'pedidoAtualizado',
+      );
+
+      const resposta = await request(app.getHttpServer())
+        .post(`/api/painel/pedidos/${pedido!._id.toHexString()}/recusa`)
+        .set('Authorization', `Bearer ${tokenAna}`)
+        .send({ motivo: 'Acabou o pão.' });
+
+      expect(resposta.status).toBe(200);
+      await aguardar(
+        async () =>
+          (await pagamentos.findOne({}).lean())?.situacao === 'estorno_falhou',
+      );
+      expect((await pagamentos.findOne({}).lean())?.situacao).toBe(
+        'estorno_falhou',
+      );
+      expect(
+        simulado.recebidas.filter(({ caminho }) => caminho.includes('refunds')),
+      ).toEqual([]);
+      expect(log).toHaveBeenCalled();
+      expect(atualizado).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ situacao: 'estorno_falhou' }),
+      );
+    });
+
+    it('seção 11.15, item 5: reconectada com outra conta, o estorno cai em estorno_falhou; com a mesma conta, é feito', async () => {
+      const NO_REEMBOLSO = '/v1/payments/1234567890/refunds';
+      simulado.responder('POST', NO_REEMBOLSO, { status: 201, corpo: {} });
+      for (const [idConta, esperado] of [
+        ['112233', 'estorno_falhou'],
+        ['998877', 'estornado'],
+      ] as const) {
+        await pagamentos.deleteMany({});
+        await modelo(MODELO_PEDIDOS).deleteMany({});
+        await conectar('lanche-pix-ana');
+        await criado(entrada());
+        await pagamentos.updateOne({}, { $set: { situacao: 'aprovado' } });
+        const pedido = await modelo<{ _id: { toHexString(): string } }>(
+          MODELO_PEDIDOS,
+        ).findOneAndUpdate({}, { $set: { status: 'novo' } });
+        await conectar('lanche-pix-ana', idConta);
+
+        await request(app.getHttpServer())
+          .post(`/api/painel/pedidos/${pedido!._id.toHexString()}/recusa`)
+          .set('Authorization', `Bearer ${tokenAna}`)
+          .send({ motivo: 'Acabou o pão.' })
+          .expect(200);
+
+        await aguardar(
+          async () =>
+            (await pagamentos.findOne({}).lean())?.situacao === esperado,
+        );
+        expect((await pagamentos.findOne({}).lean())?.situacao).toBe(esperado);
+      }
+      expect(
+        simulado.recebidas.filter(({ caminho }) => caminho === NO_REEMBOLSO),
+      ).toHaveLength(1);
+    });
+
+    describe('corrida com a criação do pedido PIX (seção 11.15, seção 5.4)', () => {
+      /** Pausa a primeira chamada de `executar` do método até `liberar()`; avisa quando ela chega. */
+      function pausa() {
+        let liberar!: () => void;
+        let chegou!: () => void;
+        const aberta = new Promise<void>((resolver) => (liberar = resolver));
+        const parada = new Promise<void>((resolver) => (chegou = resolver));
+        return { aberta, parada, liberar, chegou };
+      }
+      const semPendenteComConexaoNula = async () => {
+        const conexao = await conexaoDe('lanche-pix-ana');
+        const pendentes = await pagamentos.countDocuments({
+          situacao: 'pendente',
+        });
+        expect(pendentes > 0 && conexao === null).toBe(false);
+      };
+
+      it('a criação parada depois de reservar e a desconexão rodando antes de ela confirmar: 409 e o pagamento pendente gravado', async () => {
+        const repositorio = app.get<RepositorioPagamentos>(
+          REPOSITORIO_PAGAMENTOS,
+          { strict: false },
+        );
+        const original = repositorio.inserir.bind(repositorio);
+        const { aberta, parada, liberar, chegou } = pausa();
+        jest
+          .spyOn(repositorio, 'inserir')
+          .mockImplementationOnce(async (...a) => {
+            chegou();
+            await aberta;
+            return original(...a);
+          });
+
+        const criacao = enviar(entrada()).then((r) => r);
+        await parada;
+        const desconexao = desconectar().then((r) => r);
+        await new Promise((resolver) => setTimeout(resolver, 300));
+        liberar();
+        const [pedido, resposta] = await Promise.all([criacao, desconexao]);
+
+        expect(pedido.status).toBe(201);
+        erroDa(resposta, 409, 'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO');
+        expect(await pagamentos.countDocuments({ situacao: 'pendente' })).toBe(
+          1,
+        );
+        expect(await conexaoDe('lanche-pix-ana')).not.toBeNull();
+        await semPendenteComConexaoNula();
+      });
+
+      it('a desconexão parada depois de remover e a criação rodando antes de ela confirmar: 204 e PIX_INDISPONIVEL sem pagamento', async () => {
+        const conexaoLoja = app.get<ConexaoPixLoja>(CONEXAO_PIX_LOJA, {
+          strict: false,
+        });
+        const original = conexaoLoja.remover.bind(conexaoLoja);
+        const { aberta, parada, liberar, chegou } = pausa();
+        jest.spyOn(conexaoLoja, 'remover').mockImplementationOnce(async (t) => {
+          await original(t);
+          chegou();
+          await aberta;
+        });
+
+        const desconexao = desconectar().then((r) => r);
+        await parada;
+        const criacao = enviar(entrada()).then((r) => r);
+        await new Promise((resolver) => setTimeout(resolver, 300));
+        liberar();
+        const [resposta, pedido] = await Promise.all([desconexao, criacao]);
+
+        expect(resposta.status).toBe(204);
+        erroDa(pedido, 409, 'PIX_INDISPONIVEL');
+        expect(await pagamentos.countDocuments({})).toBe(0);
+        expect(await conexaoDe('lanche-pix-ana')).toBeNull();
+        await semPendenteComConexaoNula();
+      });
     });
   });
 });

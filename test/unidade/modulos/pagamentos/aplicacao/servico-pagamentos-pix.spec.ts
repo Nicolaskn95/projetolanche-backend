@@ -206,7 +206,7 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       provedor.aoConsultar = () =>
         Promise.resolve({ situacao: 'aprovado', valor: 3500 });
 
-      expect(await servico.consultarNoProvedor(ANA, '555')).toEqual({
+      expect(await servico.consultarNoProvedor(ANA, '555', 'conta-1')).toEqual({
         tipo: 'consultado',
         consultado: { situacao: 'aprovado', valor: 3500 },
       });
@@ -223,7 +223,9 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       async (_caso, extra) => {
         if (extra !== null) conectar(ANA, extra);
 
-        expect(await servico.consultarNoProvedor(ANA, '555')).toEqual({
+        expect(
+          await servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+        ).toEqual({
           tipo: 'sem_credenciais',
         });
         expect(provedor.consultas).toEqual([]);
@@ -234,7 +236,7 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       conectar();
       provedor.aoConsultar = () => Promise.reject(new CredenciaisRecusadas());
 
-      expect(await servico.consultarNoProvedor(ANA, '555')).toEqual({
+      expect(await servico.consultarNoProvedor(ANA, '555', 'conta-1')).toEqual({
         tipo: 'sem_credenciais',
       });
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toEqual(AGORA);
@@ -243,24 +245,24 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
     it('RNF02: provedor fora, na consulta ou na renovação das credenciais: lança ProvedorIndisponivel, para o job repetir', async () => {
       conectar();
       provedor.aoConsultar = () => Promise.reject(new ProvedorIndisponivel());
-      await expect(servico.consultarNoProvedor(ANA, '555')).rejects.toThrow(
-        ProvedorIndisponivel,
-      );
+      await expect(
+        servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+      ).rejects.toThrow(ProvedorIndisponivel);
 
       conectar(ANA, { expiraEm: AGORA });
       provedor.aoRenovar = () => Promise.reject(new ProvedorIndisponivel());
-      await expect(servico.consultarNoProvedor(ANA, '555')).rejects.toThrow(
-        ProvedorIndisponivel,
-      );
+      await expect(
+        servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+      ).rejects.toThrow(ProvedorIndisponivel);
     });
 
     it('outro erro do provedor chega como está', async () => {
       conectar();
       provedor.aoConsultar = () => Promise.reject(new Error('inesperado'));
 
-      await expect(servico.consultarNoProvedor(ANA, '555')).rejects.toThrow(
-        'inesperado',
-      );
+      await expect(
+        servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+      ).rejects.toThrow('inesperado');
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toBeNull();
     });
   });
@@ -269,7 +271,9 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
     it('estorna com o token da loja e a chave estorno-<pagamentoId>', async () => {
       conectar();
 
-      expect(await servico.estornarNoProvedor(ANA, 'pag-1', '555')).toEqual({
+      expect(
+        await servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+      ).toEqual({
         tipo: 'estornado',
       });
       expect(provedor.estornos).toEqual([
@@ -289,7 +293,9 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       async (_c, extra) => {
         if (extra !== null) conectar(ANA, extra);
 
-        expect(await servico.estornarNoProvedor(ANA, 'pag-1', '555')).toEqual({
+        expect(
+          await servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+        ).toEqual({
           tipo: 'sem_credenciais',
         });
         expect(provedor.estornos).toEqual([]);
@@ -300,7 +306,9 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       conectar();
       provedor.aoEstornar = () => Promise.reject(new CredenciaisRecusadas());
 
-      expect(await servico.estornarNoProvedor(ANA, 'pag-1', '555')).toEqual({
+      expect(
+        await servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+      ).toEqual({
         tipo: 'sem_credenciais',
       });
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toEqual(AGORA);
@@ -310,13 +318,13 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       conectar();
       provedor.aoEstornar = () => Promise.reject(new ProvedorIndisponivel());
       await expect(
-        servico.estornarNoProvedor(ANA, 'pag-1', '555'),
+        servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
       ).rejects.toThrow(ProvedorIndisponivel);
 
       conectar(ANA, { expiraEm: AGORA });
       provedor.aoRenovar = () => Promise.reject(new ProvedorIndisponivel());
       await expect(
-        servico.estornarNoProvedor(ANA, 'pag-1', '555'),
+        servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
       ).rejects.toThrow(ProvedorIndisponivel);
     });
 
@@ -325,7 +333,7 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       provedor.aoEstornar = () => Promise.reject(new EstornoRecusado());
 
       await expect(
-        servico.estornarNoProvedor(ANA, 'pag-1', '555'),
+        servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
       ).rejects.toThrow(EstornoRecusado);
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toBeNull();
     });

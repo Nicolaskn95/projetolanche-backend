@@ -11,6 +11,10 @@ import {
   CIFRADOR,
   type Cifrador,
 } from '../../compartilhado/criptografia/cifrador.porta';
+import {
+  UNIDADE_TRABALHO,
+  type UnidadeTrabalho,
+} from '../../compartilhado/banco/unidade-trabalho.porta';
 import { FILA_WEBHOOKS_PIX } from '../../compartilhado/filas/filas';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import {
@@ -23,6 +27,7 @@ import {
 } from '../lojas/aplicacao/portas/conexao-pix-loja.porta';
 import { LojasModule } from '../lojas/lojas.module';
 import { ConcluirConexaoProvedorPix } from './aplicacao/casos-de-uso/concluir-conexao-provedor-pix.caso-de-uso';
+import { DesconectarProvedorPix } from './aplicacao/casos-de-uso/desconectar-provedor-pix.caso-de-uso';
 import { IniciarConexaoProvedorPix } from './aplicacao/casos-de-uso/iniciar-conexao-provedor-pix.caso-de-uso';
 import { ObterProvedorPix } from './aplicacao/casos-de-uso/obter-provedor-pix.caso-de-uso';
 import { ReceberNotificacaoPix } from './aplicacao/casos-de-uso/receber-notificacao-pix.caso-de-uso';
@@ -117,6 +122,15 @@ const urlRetorno = (configuracao: Configuracao) =>
       inject: [CONEXAO_PIX_LOJA],
       useFactory: (conexaoLoja: ConexaoPixLoja) =>
         new ObterProvedorPix(conexaoLoja),
+    },
+    {
+      provide: DesconectarProvedorPix,
+      inject: [UNIDADE_TRABALHO, REPOSITORIO_PAGAMENTOS, CONEXAO_PIX_LOJA],
+      useFactory: (
+        unidade: UnidadeTrabalho,
+        pagamentos: RepositorioPagamentos,
+        conexaoLoja: ConexaoPixLoja,
+      ) => new DesconectarProvedorPix(unidade, pagamentos, conexaoLoja),
     },
     {
       provide: IniciarConexaoProvedorPix,
