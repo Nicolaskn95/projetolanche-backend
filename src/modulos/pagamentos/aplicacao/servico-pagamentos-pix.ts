@@ -5,16 +5,19 @@ import {
   chaveIdempotenciaCobranca,
   expiracaoDaCobranca,
 } from '../dominio/cobranca';
+import type { ProvedorPix as NomeProvedorPix } from '../../../contratos';
 import {
   cobrancaPixIndisponivel,
   pixIndisponivel,
 } from '../dominio/erros-pagamentos';
+import type { MudancaDeSituacao } from '../dominio/mudanca-situacao';
 import type {
   CobrancaGerada,
   PagamentoPix,
   PagamentoPixNovo,
 } from '../dominio/pagamento-pix';
 import type {
+  ConsultaNoProvedor,
   PagamentosPix,
   PedidoDeCobranca,
 } from './portas/pagamentos-pix.porta';
@@ -24,13 +27,19 @@ import {
   type CredenciaisProvedor,
   type ProvedorPix,
 } from './portas/provedor-pix.porta';
-import type { RepositorioPagamentos } from './portas/repositorio-pagamentos.porta';
+import type {
+  PagamentoDaNotificacao,
+  RepositorioPagamentos,
+} from './portas/repositorio-pagamentos.porta';
 import type { ServicoCredenciaisPix } from './servico-credenciais-pix';
+
+const SEM_CREDENCIAIS: ConsultaNoProvedor = { tipo: 'sem_credenciais' };
 
 /**
  * Implementa PagamentosPix (ARQUITETURA-BACKEND.md, seção 2.7) para a criação do pedido PIX
  * (seção 11.16): a cobrança no provedor com as credenciais válidas da loja e o pagamento gravado
- * com a reserva da conexão (seção 11.15, "Corrida com a criação do pedido PIX").
+ * com a reserva da conexão (seção 11.15, "Corrida com a criação do pedido PIX"), e para a confirmação pelo webhook (seção
+ * 11.17) a consulta ao provedor e as mudanças de situação.
  */
 export class ServicoPagamentosPix implements PagamentosPix {
   constructor(
@@ -54,10 +63,7 @@ export class ServicoPagamentosPix implements PagamentosPix {
       if (erro instanceof ProvedorIndisponivel) throw cobrancaPixIndisponivel();
       if (!(erro instanceof CredenciaisRecusadas)) throw erro;
       // O PIX sai do checkout e o lojista vê `reconectar` no painel (seção 11.15).
-      await this.conexaoLoja.marcarCredenciaisRecusadas(
-        tenantId,
-        this.relogio.agora(),
-      );
+      await this.marcarRecusadas(tenantId);
       throw pixIndisponivel();
     }
   }
@@ -80,6 +86,51 @@ export class ServicoPagamentosPix implements PagamentosPix {
     pedidoId: string,
   ): Promise<PagamentoPix | null> {
     return this.repositorio.buscarPorPedido(tenantId, pedidoId);
+  }
+
+  buscarPorIdExternoDaNotificacao(
+    provedor: NomeProvedorPix,
+    idExterno: string,
+  ): Promise<PagamentoDaNotificacao | null> {
+    return this.repositorio.buscarPorIdExternoDaNotificacao(
+      provedor,
+      idExterno,
+    );
+  }
+
+  async consultarNoProvedor(
+    tenantId: TenantId,
+    idExterno: string,
+  ): Promise<ConsultaNoProvedor> {
+    const resultado = await this.credenciais.obter(tenantId);
+    if (resultado.tipo === 'indisponivel') throw new ProvedorIndisponivel();
+    if (resultado.tipo !== 'validas') return SEM_CREDENCIAIS;
+    try {
+      const consultado = await this.provedor.consultarPagamento(
+        resultado.credenciais.tokenAcesso,
+        idExterno,
+      );
+      return { tipo: 'consultado', consultado };
+    } catch (erro) {
+      if (!(erro instanceof CredenciaisRecusadas)) throw erro;
+      await this.marcarRecusadas(tenantId);
+      return SEM_CREDENCIAIS;
+    }
+  }
+
+  mudarSituacao(
+    tenantId: TenantId,
+    pagamentoId: string,
+    mudanca: MudancaDeSituacao,
+  ): Promise<boolean> {
+    return this.repositorio.mudarSituacao(tenantId, pagamentoId, mudanca);
+  }
+
+  private marcarRecusadas(tenantId: TenantId): Promise<void> {
+    return this.conexaoLoja.marcarCredenciaisRecusadas(
+      tenantId,
+      this.relogio.agora(),
+    );
   }
 
   private async cobrar(

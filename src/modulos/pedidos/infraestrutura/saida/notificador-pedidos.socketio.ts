@@ -48,6 +48,22 @@ export class NotificadorPedidosSocketio implements NotificadorPedidos {
     this.emitir(eventoPedidoAtualizadoPainel, salaDaLoja(tenantId), {
       pedido: pedidoPainelDe(pedido, pagamento),
     });
+    this.avisarAcompanhamento(pedido, pagamento);
+  }
+
+  pagamentoConfirmado(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido,
+  ): void {
+    this.pedidoRecebido(tenantId, pedido, pagamento);
+    this.avisarAcompanhamento(pedido, pagamento);
+  }
+
+  private avisarAcompanhamento(
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void {
     this.emitir(eventoPedidoAtualizadoAcompanhamento, salaDoPedido(pedido.id), {
       pedido: pedidoPublicoDe(pedido, pagamento),
     });

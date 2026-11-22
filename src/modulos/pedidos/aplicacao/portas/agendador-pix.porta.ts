@@ -13,6 +13,15 @@ export interface AgendadorPix {
     expiraEm: Date,
     numeroPedido: number,
   ): Promise<void>;
+  /**
+   * Estorna o pagamento já aprovado no provedor (seção 5.4, seção 11.19); um job por pagamento. O
+   * consumidor é da fatia B26.
+   */
+  agendarEstorno(
+    tenantId: TenantId,
+    pagamentoId: string,
+    numeroPedido: number,
+  ): Promise<void>;
 }
 
 export const AGENDADOR_PIX = Symbol('AGENDADOR_PIX');

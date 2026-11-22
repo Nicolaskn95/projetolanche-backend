@@ -22,6 +22,10 @@ export interface DocumentoPagamento {
   situacao: SituacaoPagamentoPix;
   expiraEm: Date;
   copiaECola: string;
+  aprovadoEm?: Date;
+  estornoSolicitadoEm?: Date;
+  estornadoEm?: Date;
+  estornoFalhouEm?: Date;
 }
 
 const textoObrigatorio = { type: String, required: true };
@@ -37,6 +41,10 @@ export const pagamentosEsquema = new Schema<DocumentoPagamento>(
     situacao: { type: String, enum: SITUACOES_PAGAMENTO_PIX, required: true },
     expiraEm: { type: Date, required: true },
     copiaECola: textoObrigatorio,
+    aprovadoEm: Date,
+    estornoSolicitadoEm: Date,
+    estornadoEm: Date,
+    estornoFalhouEm: Date,
   },
   { collection: COLECAO_PAGAMENTOS, versionKey: false },
 );

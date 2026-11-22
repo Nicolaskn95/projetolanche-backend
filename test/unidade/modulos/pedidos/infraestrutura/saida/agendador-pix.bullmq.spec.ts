@@ -11,7 +11,12 @@ const AGORA = new Date('2026-11-21T22:00:00.000Z');
 const VALIDADE = new Date('2026-11-21T22:15:00.000Z');
 
 describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
-  let adicionados: { nome: string; dados: unknown; opcoes: unknown }[];
+  let adicionados: {
+    fila: string;
+    nome: string;
+    dados: unknown;
+    opcoes: unknown;
+  }[];
   let adicionar: () => Promise<unknown>;
   let registro: RegistroFalso;
   let agendador: AgendadorPixBullmq;
@@ -19,13 +24,18 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
   beforeEach(() => {
     adicionados = [];
     adicionar = () => Promise.resolve({});
-    const fila = {
-      add: (nome: string, dados: unknown, opcoes: unknown) => {
-        adicionados.push({ nome, dados, opcoes });
-        return adicionar();
-      },
-    } as unknown as Queue;
-    agendador = new AgendadorPixBullmq(fila, new RelogioFixo(AGORA));
+    const fila = (nomeFila: string) =>
+      ({
+        add: (nome: string, dados: unknown, opcoes: unknown) => {
+          adicionados.push({ fila: nomeFila, nome, dados, opcoes });
+          return adicionar();
+        },
+      }) as unknown as Queue;
+    agendador = new AgendadorPixBullmq(
+      fila('expiracao'),
+      fila('estornos'),
+      new RelogioFixo(AGORA),
+    );
     registro = new RegistroFalso();
     Logger.overrideLogger(registro);
   });
@@ -39,6 +49,7 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
 
     expect(adicionados).toEqual([
       {
+        fila: 'expiracao',
         nome: 'expirar-pagamento',
         dados: { tenantId: ANA, pagamentoId: 'pag-1' },
         opcoes: expect.objectContaining({
@@ -84,5 +95,38 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('o job estornar-pagamento na fila de estornos, com o jobId do pagamento e 6 tentativas a partir de 1 minuto (seção 11.20)', async () => {
+    await agendador.agendarEstorno(ANA, 'pag-1', 12);
+
+    expect(adicionados).toEqual([
+      {
+        fila: 'estornos',
+        nome: 'estornar-pagamento',
+        dados: { tenantId: ANA, pagamentoId: 'pag-1' },
+        opcoes: {
+          attempts: 6,
+          backoff: { type: 'exponential', delay: 60_000 },
+          removeOnComplete: true,
+          removeOnFail: 1000,
+          jobId: 'estornar-pag-1',
+        },
+      },
+    ]);
+    expect(registro.erros).toEqual([]);
+  });
+
+  it('RNF02: a fila de estornos fora não lança; o log leva a loja e o número do pedido', async () => {
+    adicionar = () => Promise.reject(new Error('Redis fora'));
+
+    await expect(
+      agendador.agendarEstorno(ANA, 'pag-1', 12),
+    ).resolves.toBeUndefined();
+    expect(registro.erros).toEqual([
+      expect.stringContaining(
+        'Falha ao agendar o estorno do PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa: Redis fora',
+      ),
+    ]);
   });
 });

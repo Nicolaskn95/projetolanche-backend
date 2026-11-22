@@ -198,4 +198,117 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       expect(await servico.buscarPorPedido(BETO, 'pedido-1')).toBeNull();
     });
   });
+
+  describe('consultarNoProvedor (seção 11.17, passo 2)', () => {
+    it('consulta com o token da loja e devolve a situação e o valor', async () => {
+      conectar();
+      provedor.aoConsultar = () =>
+        Promise.resolve({ situacao: 'aprovado', valor: 3500 });
+
+      expect(await servico.consultarNoProvedor(ANA, '555')).toEqual({
+        tipo: 'consultado',
+        consultado: { situacao: 'aprovado', valor: 3500 },
+      });
+      expect(provedor.consultas).toEqual([
+        { tokenAcesso: 'acesso-1', idExterno: '555' },
+      ]);
+    });
+
+    it.each([
+      ['sem conexão', null],
+      ['com as credenciais recusadas', { credenciaisRecusadasEm: AGORA }],
+    ])(
+      'RNF13: loja %s: sem_credenciais, sem chamar o provedor',
+      async (_caso, extra) => {
+        if (extra !== null) conectar(ANA, extra);
+
+        expect(await servico.consultarNoProvedor(ANA, '555')).toEqual({
+          tipo: 'sem_credenciais',
+        });
+        expect(provedor.consultas).toEqual([]);
+      },
+    );
+
+    it('o provedor recusa o token: sem_credenciais e a loja fica com as credenciais recusadas', async () => {
+      conectar();
+      provedor.aoConsultar = () => Promise.reject(new CredenciaisRecusadas());
+
+      expect(await servico.consultarNoProvedor(ANA, '555')).toEqual({
+        tipo: 'sem_credenciais',
+      });
+      expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toEqual(AGORA);
+    });
+
+    it('RNF02: provedor fora, na consulta ou na renovação das credenciais: lança ProvedorIndisponivel, para o job repetir', async () => {
+      conectar();
+      provedor.aoConsultar = () => Promise.reject(new ProvedorIndisponivel());
+      await expect(servico.consultarNoProvedor(ANA, '555')).rejects.toThrow(
+        ProvedorIndisponivel,
+      );
+
+      conectar(ANA, { expiraEm: AGORA });
+      provedor.aoRenovar = () => Promise.reject(new ProvedorIndisponivel());
+      await expect(servico.consultarNoProvedor(ANA, '555')).rejects.toThrow(
+        ProvedorIndisponivel,
+      );
+    });
+
+    it('outro erro do provedor chega como está', async () => {
+      conectar();
+      provedor.aoConsultar = () => Promise.reject(new Error('inesperado'));
+
+      await expect(servico.consultarNoProvedor(ANA, '555')).rejects.toThrow(
+        'inesperado',
+      );
+      expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toBeNull();
+    });
+  });
+
+  describe('buscarPorIdExternoDaNotificacao e mudarSituacao', () => {
+    const NOVO: PagamentoPixNovo = {
+      pedidoId: 'pedido-1',
+      provedor: 'mercado_pago',
+      idConta: 'conta-1',
+      idExterno: '555',
+      copiaECola: 'copia',
+      expiraEm: new Date('2026-11-21T22:15:00.000Z'),
+      valor: 3500,
+    };
+
+    it('acha o pagamento pelo provedor e pelo idExterno, com a loja dele', async () => {
+      conectar(BETO);
+      await servico.registrar(BETO, NOVO);
+
+      expect(
+        await servico.buscarPorIdExternoDaNotificacao('mercado_pago', '555'),
+      ).toMatchObject({ ...NOVO, tenantId: BETO, situacao: 'pendente' });
+      expect(
+        await servico.buscarPorIdExternoDaNotificacao('mercado_pago', '999'),
+      ).toBeNull();
+    });
+
+    it('muda a situação só se ela ainda for a lida, e só na loja dona (RNF10, RNF14)', async () => {
+      conectar();
+      await servico.registrar(ANA, NOVO);
+      const pagamento = await servico.buscarPorPedido(ANA, 'pedido-1');
+      const mudanca = {
+        de: 'pendente',
+        para: 'aprovado',
+        em: AGORA,
+      } as const;
+
+      expect(await servico.mudarSituacao(BETO, pagamento!.id, mudanca)).toBe(
+        false,
+      );
+      expect(await servico.mudarSituacao(ANA, pagamento!.id, mudanca)).toBe(
+        true,
+      );
+      expect(await servico.mudarSituacao(ANA, pagamento!.id, mudanca)).toBe(
+        false,
+      );
+      expect((await servico.buscarPorPedido(ANA, 'pedido-1'))?.situacao).toBe(
+        'aprovado',
+      );
+    });
+  });
 });

@@ -1,5 +1,10 @@
 import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
-import type { RepositorioPagamentos } from '../../src/modulos/pagamentos/aplicacao/portas/repositorio-pagamentos.porta';
+import type { ProvedorPix } from '../../src/contratos';
+import type {
+  PagamentoDaNotificacao,
+  RepositorioPagamentos,
+} from '../../src/modulos/pagamentos/aplicacao/portas/repositorio-pagamentos.porta';
+import type { MudancaDeSituacao } from '../../src/modulos/pagamentos/dominio/mudanca-situacao';
 import {
   SITUACAO_INICIAL_PAGAMENTO,
   type PagamentoPix,
@@ -35,5 +40,32 @@ export class RepositorioPagamentosMemoria implements RepositorioPagamentos {
     if (achado === undefined) return Promise.resolve(null);
     const { tenantId: _tenantId, ...pagamento } = achado;
     return Promise.resolve(pagamento);
+  }
+
+  buscarPorIdExternoDaNotificacao(
+    provedor: ProvedorPix,
+    idExterno: string,
+  ): Promise<PagamentoDaNotificacao | null> {
+    const achado = this.pagamentos.find(
+      (p) => p.provedor === provedor && p.idExterno === idExterno,
+    );
+    return Promise.resolve(achado ?? null);
+  }
+
+  /** Atualização condicional, como o filtro `{ _id, tenantId, situacao }` do MongoDB. */
+  mudarSituacao(
+    tenantId: TenantId,
+    pagamentoId: string,
+    { de, para }: MudancaDeSituacao,
+  ): Promise<boolean> {
+    this.aoGravar();
+    const indice = this.pagamentos.findIndex(
+      (p) =>
+        p.tenantId === tenantId && p.id === pagamentoId && p.situacao === de,
+    );
+    if (indice >= 0) {
+      this.pagamentos[indice] = { ...this.pagamentos[indice], situacao: para };
+    }
+    return Promise.resolve(indice >= 0);
   }
 }

@@ -10,6 +10,12 @@ export class AgendadorPixMemoria implements AgendadorPix {
     numeroPedido: number;
   }[] = [];
 
+  readonly estornos: {
+    tenantId: TenantId;
+    pagamentoId: string;
+    numeroPedido: number;
+  }[] = [];
+
   /** Chamado a cada agendamento; o teste o usa para ver se ele ocorre fora da transação. */
   aoAgendar: () => void = () => undefined;
 
@@ -21,6 +27,16 @@ export class AgendadorPixMemoria implements AgendadorPix {
   ): Promise<void> {
     this.aoAgendar();
     this.expiracoes.push({ tenantId, pagamentoId, expiraEm, numeroPedido });
+    return Promise.resolve();
+  }
+
+  agendarEstorno(
+    tenantId: TenantId,
+    pagamentoId: string,
+    numeroPedido: number,
+  ): Promise<void> {
+    this.aoAgendar();
+    this.estornos.push({ tenantId, pagamentoId, numeroPedido });
     return Promise.resolve();
   }
 }

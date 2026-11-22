@@ -1,9 +1,13 @@
+import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import type { MudancaDeSituacao } from '../../dominio/mudanca-situacao';
 import type {
   CobrancaGerada,
+  PagamentoConsultado,
   PagamentoPix,
   PagamentoPixNovo,
 } from '../../dominio/pagamento-pix';
+import type { PagamentoDaNotificacao } from './repositorio-pagamentos.porta';
 
 /** O que a criação do pedido pede ao provedor (seção 11.16, passo 8b). */
 export interface PedidoDeCobranca {
@@ -14,6 +18,17 @@ export interface PedidoDeCobranca {
   /** A chave de idempotência do pedido (RNF10). */
   readonly chaveIdempotencia: string;
 }
+
+/** O que o job da notificação manda para a fila `webhooks-pix` (seção 11.20). */
+export interface NotificacaoDePagamento {
+  readonly provedor: ProvedorPix;
+  readonly idExterno: string;
+}
+
+/** A situação do pagamento no provedor, ou a loja sem credenciais para perguntar (RNF13). */
+export type ConsultaNoProvedor =
+  | { readonly tipo: 'consultado'; readonly consultado: PagamentoConsultado }
+  | { readonly tipo: 'sem_credenciais' };
 
 /**
  * Porta oferecida pelo módulo pagamentos ao módulo pedidos (ARQUITETURA-BACKEND.md, seção 2.7). As
@@ -40,6 +55,26 @@ export interface PagamentosPix {
     tenantId: TenantId,
     pedidoId: string,
   ): Promise<PagamentoPix | null>;
+  /** Do webhook: o pagamento e a loja dele, sem `tenantId` de entrada (seção 11.17, passo 1). */
+  buscarPorIdExternoDaNotificacao(
+    provedor: ProvedorPix,
+    idExterno: string,
+  ): Promise<PagamentoDaNotificacao | null>;
+  /**
+   * Pergunta ao provedor a situação e o valor, com as credenciais válidas da loja. Loja sem
+   * conexão ou com as credenciais recusadas: `sem_credenciais`, sem repetir. Provedor fora ou
+   * lento: lança ProvedorIndisponivel, e o job é repetido (RNF02).
+   */
+  consultarNoProvedor(
+    tenantId: TenantId,
+    idExterno: string,
+  ): Promise<ConsultaNoProvedor>;
+  /** Mudança condicional de situação; `false` se outra execução mudou antes (RNF10). */
+  mudarSituacao(
+    tenantId: TenantId,
+    pagamentoId: string,
+    mudanca: MudancaDeSituacao,
+  ): Promise<boolean>;
 }
 
 export const PAGAMENTOS_PIX = Symbol('PAGAMENTOS_PIX');

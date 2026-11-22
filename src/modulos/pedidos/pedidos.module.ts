@@ -7,7 +7,11 @@ import {
   UNIDADE_TRABALHO,
   type UnidadeTrabalho,
 } from '../../compartilhado/banco/unidade-trabalho.porta';
-import { FILA_EXPIRACAO_PIX } from '../../compartilhado/filas/filas';
+import {
+  FILA_ESTORNOS_PIX,
+  FILA_EXPIRACAO_PIX,
+  FILA_WEBHOOKS_PIX,
+} from '../../compartilhado/filas/filas';
 import {
   EMISSOR_TEMPO_REAL,
   type EmissorTempoReal,
@@ -49,6 +53,8 @@ import {
 import { PagamentosModule } from '../pagamentos/pagamentos.module';
 import { AvancarStatusPedido } from './aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
 import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
+import { ConfirmarPagamentoPix } from './aplicacao/casos-de-uso/confirmar-pagamento-pix.caso-de-uso';
+import { ProcessarNotificacaoPagamentoPix } from './aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
 import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
@@ -73,6 +79,7 @@ import {
   type RepositorioPedidos,
 } from './aplicacao/portas/repositorio-pedidos.porta';
 import { CanalAcompanhamentoSocketio } from './infraestrutura/entrada/canal-acompanhamento.socketio';
+import { ConsumidorWebhooksPix } from './infraestrutura/entrada/consumidor-webhooks-pix';
 import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
 import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
 import { AgendadorPixBullmq } from './infraestrutura/saida/agendador-pix.bullmq';
@@ -92,7 +99,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * Pedidos: criação pelo cliente final (fatia B17, RF03 a RF06, RNF10), acompanhamento e
  * cancelamento pelo cliente (fatia B18, RF17, RF19), Kanban, recusa e cancelamento pelo lojista
  * (fatia B19, RF09, RF26) e o tempo real: canal `/acompanhamento` e avisos pelo Socket.io
- * (fatia B20, RF09, RF17); o pedido com PIX e o agendamento da expiração (fatia B23, RF06, RNF02).
+ * (fatia B20, RF09, RF17); o pedido com PIX e o agendamento da expiração (fatia B23, RF06, RNF02), a confirmação do pagamento pela fila `webhooks-pix` e o agendamento do
+ * estorno (fatia B24, RF10, seção 5.4).
  */
 @Module({
   imports: [
@@ -106,7 +114,11 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     ClientesModule,
     TempoRealModule,
     PagamentosModule,
-    BullModule.registerQueue({ name: FILA_EXPIRACAO_PIX }),
+    BullModule.registerQueue(
+      { name: FILA_EXPIRACAO_PIX },
+      { name: FILA_ESTORNOS_PIX },
+      { name: FILA_WEBHOOKS_PIX },
+    ),
   ],
   controllers: [PedidosPublicoControlador, PedidosPainelControlador],
   providers: [
@@ -194,6 +206,55 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           agendador,
         ),
     },
+    {
+      provide: ConfirmarPagamentoPix,
+      inject: [
+        UNIDADE_TRABALHO,
+        REPOSITORIO_PEDIDOS,
+        PAGAMENTOS_PIX,
+        NOTIFICADOR_PEDIDOS,
+        RELOGIO,
+      ],
+      useFactory: (
+        unidade: UnidadeTrabalho,
+        pedidos: RepositorioPedidos,
+        pagamentos: PagamentosPix,
+        notificador: NotificadorPedidos,
+        relogio: Relogio,
+      ) =>
+        new ConfirmarPagamentoPix(
+          unidade,
+          pedidos,
+          pagamentos,
+          notificador,
+          relogio,
+        ),
+    },
+    {
+      provide: ProcessarNotificacaoPagamentoPix,
+      inject: [
+        PAGAMENTOS_PIX,
+        REPOSITORIO_PEDIDOS,
+        ConfirmarPagamentoPix,
+        AGENDADOR_PIX,
+        RELOGIO,
+      ],
+      useFactory: (
+        pagamentos: PagamentosPix,
+        pedidos: RepositorioPedidos,
+        confirmar: ConfirmarPagamentoPix,
+        agendador: AgendadorPix,
+        relogio: Relogio,
+      ) =>
+        new ProcessarNotificacaoPagamentoPix(
+          pagamentos,
+          pedidos,
+          confirmar,
+          agendador,
+          relogio,
+        ),
+    },
+    ConsumidorWebhooksPix,
     {
       provide: ObterPedidoAcompanhamento,
       inject: [RESOLUCAO_TENANT, REPOSITORIO_PEDIDOS, PAGAMENTOS_PIX],

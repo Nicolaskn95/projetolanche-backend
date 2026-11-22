@@ -1,10 +1,22 @@
 import type { HydratedDocument } from 'mongoose';
 
+import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { entidadeDaLoja } from '../../../../compartilhado/banco/entidade-da-loja';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
-import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
-import type { RepositorioPagamentos } from '../../aplicacao/portas/repositorio-pagamentos.porta';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../compartilhado/tenant/tenant-id';
+import type { ProvedorPix } from '../../../../contratos';
+import type {
+  PagamentoDaNotificacao,
+  RepositorioPagamentos,
+} from '../../aplicacao/portas/repositorio-pagamentos.porta';
+import {
+  datasDaSituacao,
+  type MudancaDeSituacao,
+} from '../../dominio/mudanca-situacao';
 import {
   SITUACAO_INICIAL_PAGAMENTO,
   type PagamentoPix,
@@ -12,11 +24,26 @@ import {
 } from '../../dominio/pagamento-pix';
 import type { DocumentoPagamento } from './pagamentos.esquema';
 
-/** O documento já tem só os campos do pagamento (seção 4.11). */
-const paraPagamento = (
+/** As datas de cada mudança de situação ficam no banco; a entidade tem só a situação (seção 4.11). */
+function paraPagamento(
   documento: HydratedDocument<DocumentoPagamento>,
-): PagamentoPix =>
-  entidadeDaLoja(documento.toObject({ flattenObjectIds: true }));
+): PagamentoPix {
+  const {
+    aprovadoEm: _aprovadoEm,
+    estornoSolicitadoEm: _estornoSolicitadoEm,
+    estornadoEm: _estornadoEm,
+    estornoFalhouEm: _estornoFalhouEm,
+    ...pagamento
+  } = entidadeDaLoja(documento.toObject({ flattenObjectIds: true }));
+  return pagamento;
+}
+
+const paraPagamentoDaNotificacao = (
+  documento: HydratedDocument<DocumentoPagamento>,
+): PagamentoDaNotificacao => ({
+  ...paraPagamento(documento),
+  tenantId: tenantIdDe(String(documento.tenantId)),
+});
 
 /** Toda consulta filtra por tenantId: pagamento de outra loja é como se não existisse (RNF14). */
 export class RepositorioPagamentosMongodb
@@ -40,6 +67,31 @@ export class RepositorioPagamentosMongodb
     return converterSeExiste(
       await this.modelo.findOne({ tenantId, pedidoId }),
       paraPagamento,
+    );
+  }
+
+  /** Pelo índice único `{ provedor, idExterno }`; o `tenantId` vem do próprio documento (seção 4.11). */
+  async buscarPorIdExternoDaNotificacao(
+    provedor: ProvedorPix,
+    idExterno: string,
+  ): Promise<PagamentoDaNotificacao | null> {
+    return converterSeExiste(
+      await this.modelo.findOne({ provedor, idExterno }),
+      paraPagamentoDaNotificacao,
+    );
+  }
+
+  /** Filtro `{ _id, tenantId, situacao lida }` e `$set` numa só operação (seção 4.11). */
+  async mudarSituacao(
+    tenantId: TenantId,
+    pagamentoId: string,
+    { de, para, em }: MudancaDeSituacao,
+  ): Promise<boolean> {
+    return atualizouUmDocumento(
+      await this.modelo.updateOne(
+        { _id: pagamentoId, tenantId, situacao: de },
+        { $set: { situacao: para, ...datasDaSituacao(para, em) } },
+      ),
     );
   }
 }

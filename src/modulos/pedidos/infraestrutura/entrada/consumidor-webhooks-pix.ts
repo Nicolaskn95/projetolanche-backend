@@ -1,0 +1,73 @@
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import {
+  Logger,
+  type BeforeApplicationShutdown,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
+import type { Job } from 'bullmq';
+
+import {
+  fecharWorker,
+  type WorkerFechavel,
+} from '../../../../compartilhado/filas/fechar-worker';
+import { FILA_WEBHOOKS_PIX } from '../../../../compartilhado/filas/filas';
+import type { NotificacaoDePagamento } from '../../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
+import {
+  ProcessarNotificacaoPagamentoPix,
+  type ResultadoNotificacao,
+} from '../../aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
+
+/** Espera pela conexão com o Redis no desligamento. */
+const LIMITE_CONEXAO_MS = 1000;
+
+const registro = new Logger('ConsumidorWebhooksPix');
+
+/** Registra o que pede registro; o resto passou sem novidade (RNF13: sem corpo, token ou Copia e Cola). */
+function registrar(
+  resultado: ResultadoNotificacao,
+  { provedor, idExterno }: NotificacaoDePagamento,
+): void {
+  if (resultado.tipo === 'cobranca_sem_pedido') {
+    registro.warn(
+      `Notificação de pagamento sem pedido: ${provedor} ${idExterno}.`,
+    );
+  } else if (resultado.tipo === 'sem_credenciais') {
+    registro.error(
+      `Pagamento do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} não consultado: loja sem conexão ou com as credenciais recusadas.`,
+    );
+  } else if (resultado.tipo === 'valor_divergente') {
+    registro.error(
+      `Pagamento do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} não confirmado: o provedor aprovou um valor diferente do cobrado.`,
+    );
+  }
+}
+
+/**
+ * Consumidor da fila `webhooks-pix` (seção 11.20). Provedor fora lança: o BullMQ repete o job
+ * (RNF02). Credenciais recusadas e valor diferente só vão para o log, sem repetir.
+ */
+@Processor(FILA_WEBHOOKS_PIX)
+export class ConsumidorWebhooksPix
+  extends WorkerHost
+  implements OnApplicationBootstrap, BeforeApplicationShutdown
+{
+  /** O worker só existe depois que o BullModule o registra, no início da aplicação. */
+  private workerIniciado: WorkerFechavel | undefined;
+
+  constructor(private readonly processar: ProcessarNotificacaoPagamentoPix) {
+    super();
+  }
+
+  async process(job: Job<NotificacaoDePagamento>): Promise<void> {
+    registrar(await this.processar.executar(job.data), job.data);
+  }
+
+  onApplicationBootstrap(): void {
+    this.workerIniciado = this.worker;
+  }
+
+  /** Antes do fechamento sem força que o BullModule faz, que trava com o Redis fora do ar. */
+  beforeApplicationShutdown(): Promise<void> {
+    return fecharWorker(this.workerIniciado, LIMITE_CONEXAO_MS);
+  }
+}

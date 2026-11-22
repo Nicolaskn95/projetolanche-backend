@@ -21,6 +21,15 @@ export interface NotificadorPedidos {
     pedido: Pedido,
     pagamento: PagamentoPixDoPedido | null,
   ): void;
+  /**
+   * Pagamento PIX confirmado (seção 5.4, RF10): `pedido:recebido` no painel, com o alerta, e
+   * `pedido:atualizado` no acompanhamento; o pedido já está em `novo`.
+   */
+  pagamentoConfirmado(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido,
+  ): void;
 }
 
 export const NOTIFICADOR_PEDIDOS = Symbol('NOTIFICADOR_PEDIDOS');

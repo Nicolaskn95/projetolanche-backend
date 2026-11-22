@@ -123,6 +123,7 @@ export class RepositorioContadoresMemoria implements RepositorioContadores {
 export class NotificadorPedidosMemoria implements NotificadorPedidos {
   readonly recebidos: Pedido[] = [];
   readonly atualizados: Pedido[] = [];
+  readonly confirmados: Pedido[] = [];
   /** A loja de cada aviso, na ordem em que foram dados. */
   readonly lojasAvisadas: TenantId[] = [];
   /** O pagamento de cada aviso, na mesma ordem. */
@@ -151,6 +152,17 @@ export class NotificadorPedidosMemoria implements NotificadorPedidos {
     this.lojasAvisadas.push(tenantId);
     this.pagamentosAvisados.push(pagamento);
     this.atualizados.push(pedido);
+  }
+
+  pagamentoConfirmado(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido,
+  ): void {
+    this.aoAvisar();
+    this.lojasAvisadas.push(tenantId);
+    this.pagamentosAvisados.push(pagamento);
+    this.confirmados.push(pedido);
   }
 }
 

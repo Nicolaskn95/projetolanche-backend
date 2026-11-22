@@ -3,7 +3,10 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import type { Queue } from 'bullmq';
 
 import { ConfiguracaoModule } from '../../../../../../src/compartilhado/configuracao/configuracao.module';
-import { FILA_EXPIRACAO_PIX } from '../../../../../../src/compartilhado/filas/filas';
+import {
+  FILA_ESTORNOS_PIX,
+  FILA_EXPIRACAO_PIX,
+} from '../../../../../../src/compartilhado/filas/filas';
 import { FilasModule } from '../../../../../../src/compartilhado/filas/filas.module';
 import { RELOGIO } from '../../../../../../src/compartilhado/tempo/relogio.porta';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
@@ -17,13 +20,17 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
   let modulo: TestingModule;
   let agendador: AgendadorPixBullmq;
   let fila: Queue;
+  let filaEstornos: Queue;
 
   beforeAll(async () => {
     modulo = await Test.createTestingModule({
       imports: [
         ConfiguracaoModule,
         FilasModule,
-        BullModule.registerQueue({ name: FILA_EXPIRACAO_PIX }),
+        BullModule.registerQueue(
+          { name: FILA_EXPIRACAO_PIX },
+          { name: FILA_ESTORNOS_PIX },
+        ),
       ],
       providers: [
         { provide: RELOGIO, useValue: new RelogioFixo(AGORA) },
@@ -33,14 +40,17 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
     await modulo.init();
     agendador = modulo.get(AgendadorPixBullmq);
     fila = modulo.get(getQueueToken(FILA_EXPIRACAO_PIX));
+    filaEstornos = modulo.get(getQueueToken(FILA_ESTORNOS_PIX));
   });
 
   beforeEach(async () => {
     await fila.obliterate({ force: true });
+    await filaEstornos.obliterate({ force: true });
   });
 
   afterAll(async () => {
     await fila.obliterate({ force: true });
+    await filaEstornos.obliterate({ force: true });
     await modulo.close();
   });
 
@@ -57,5 +67,22 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
       opts: expect.objectContaining({ delay: 900_000, attempts: 5 }) as unknown,
     });
     expect(await fila.getDelayedCount()).toBe(1);
+  });
+
+  it('seção 11.20: o job de estorno com o jobId do pagamento, 6 tentativas, e repetir não duplica', async () => {
+    await agendador.agendarEstorno(ANA, 'pag-1', 7);
+    await agendador.agendarEstorno(ANA, 'pag-1', 7);
+
+    const job = await filaEstornos.getJob('estornar-pag-1');
+    expect(job).toMatchObject({
+      name: 'estornar-pagamento',
+      data: { tenantId: ANA, pagamentoId: 'pag-1' },
+      opts: expect.objectContaining({
+        attempts: 6,
+        backoff: { type: 'exponential', delay: 60_000 },
+      }) as unknown,
+    });
+    expect(await filaEstornos.count()).toBe(1);
+    expect(await fila.count()).toBe(0);
   });
 });

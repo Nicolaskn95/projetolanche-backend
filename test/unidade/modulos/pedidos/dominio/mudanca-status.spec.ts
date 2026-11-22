@@ -1,9 +1,14 @@
-import { STATUS_PEDIDO, type StatusPedido } from '../../../../../src/contratos';
+import {
+  STATUS_PEDIDO,
+  TRANSICOES_STATUS_PEDIDO,
+  type StatusPedido,
+} from '../../../../../src/contratos';
 import { ErroAplicacao } from '../../../../../src/compartilhado/erros/erro-aplicacao';
 import {
   avancoPeloLojista,
   cancelamentoPeloCliente,
   comMudanca,
+  confirmacaoDoPagamento,
   encerramentoPeloLojista,
   MOTIVO_CANCELAMENTO_CLIENTE,
 } from '../../../../../src/modulos/pedidos/dominio/mudanca-status';
@@ -200,4 +205,23 @@ describe('encerramentoPeloLojista (RF26, E2-4)', () => {
       );
     },
   );
+});
+
+describe('confirmacaoDoPagamento (seção 5.4, RF10)', () => {
+  it('tira o pedido de aguardando_pagamento para novo, com data e hora no histórico', () => {
+    const mudanca = confirmacaoDoPagamento(AGORA);
+    expect(mudanca).toEqual({
+      de: 'aguardando_pagamento',
+      registro: { status: 'novo', em: AGORA },
+      campos: {},
+    });
+    expect(
+      comMudanca(pedidoDeTeste({ status: 'aguardando_pagamento' }), mudanca)
+        .historicoStatus,
+    ).toEqual([{ status: 'novo', em: AGORA }]);
+  });
+
+  it('a transição existe nos contratos: aguardando_pagamento para novo', () => {
+    expect(TRANSICOES_STATUS_PEDIDO.aguardando_pagamento).toContain('novo');
+  });
 });

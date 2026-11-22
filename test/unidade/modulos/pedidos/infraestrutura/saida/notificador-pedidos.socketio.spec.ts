@@ -135,4 +135,63 @@ describe('NotificadorPedidosSocketio (RF09, RF17)', () => {
       '/acompanhamento',
     ]);
   });
+
+  describe('pagamento confirmado (RF10, seção 5.4)', () => {
+    const NOVO = {
+      ...PEDIDO,
+      status: 'novo' as const,
+      formaPagamento: 'pix' as const,
+    };
+    const APROVADO = {
+      ...PAGAMENTO_PIX_DE_TESTE,
+      situacao: 'aprovado' as const,
+    };
+
+    it('pedido:recebido no /painel da loja, com o pagamento aprovado, e pedido:atualizado no /acompanhamento sem PIX a pagar', () => {
+      notificador.pagamentoConfirmado(ANA, NOVO, APROVADO);
+
+      expect(emissor.emitidos).toEqual([
+        {
+          namespace: '/painel',
+          sala: 'loja:aaaaaaaaaaaaaaaaaaaaaaaa',
+          nomeEvento: 'pedido:recebido',
+          carga: { pedido: pedidoPainelDe(NOVO, APROVADO) },
+        },
+        {
+          namespace: '/acompanhamento',
+          sala: 'pedido:cccccccccccccccccccccccc',
+          nomeEvento: 'pedido:atualizado',
+          carga: { pedido: pedidoPublicoDe(NOVO, APROVADO) },
+        },
+      ]);
+      expect(emissor.emitidos[0].carga).toMatchObject({
+        pedido: {
+          status: 'novo',
+          pagamento: { pix: { situacao: 'aprovado' } },
+        },
+      });
+      expect(emissor.emitidos[1].carga).toMatchObject({
+        pedido: { status: 'novo', pix: null },
+      });
+      expect(
+        cargaPedidoPainelSchema.parse(emissor.emitidos[0].carga),
+      ).toBeDefined();
+      expect(
+        cargaPedidoPublicoSchema.parse(emissor.emitidos[1].carga),
+      ).toBeDefined();
+    });
+
+    it('a falha do aviso ao painel não impede o do acompanhamento, e não lança', () => {
+      emissor.falharEm = '/painel';
+
+      notificador.pagamentoConfirmado(ANA, NOVO, APROVADO);
+
+      expect(emissor.emitidos.map((e) => e.namespace)).toEqual([
+        '/acompanhamento',
+      ]);
+      expect(registro.erros).toEqual([
+        expect.stringContaining('pedido:recebido em /painel'),
+      ]);
+    });
+  });
 });

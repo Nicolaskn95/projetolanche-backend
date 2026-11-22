@@ -1,7 +1,11 @@
 import {
   atrasoAte,
   ehUltimaTentativa,
+  idJobEstorno,
   idJobExpiracao,
+  JOBS_ESTORNOS_PIX,
+  JOBS_WEBHOOKS_PIX,
+  OPCOES_JOB_ESTORNOS_PIX,
   OPCOES_JOB_EXPIRACAO_PIX,
   FILA_ESTORNOS_PIX,
   FILA_EXPIRACAO_PIX,
@@ -15,6 +19,25 @@ describe('filas do PIX', () => {
       'expiracao-pix',
       'estornos-pix',
     ]);
+  });
+});
+
+describe('jobs do PIX de B24 (seção 11.20)', () => {
+  it('têm os nomes e o jobId do estorno sem dois-pontos', () => {
+    expect(JOBS_WEBHOOKS_PIX.notificacaoPagamento).toBe(
+      'notificacao-pagamento',
+    );
+    expect(JOBS_ESTORNOS_PIX.estornarPagamento).toBe('estornar-pagamento');
+    expect(idJobEstorno('pag-1')).toBe('estornar-pag-1');
+  });
+
+  it('estorno: 6 tentativas a partir de 1 minuto, mantendo o restante do padrão', () => {
+    expect(OPCOES_JOB_ESTORNOS_PIX).toEqual({
+      attempts: 6,
+      backoff: { type: 'exponential', delay: 60_000 },
+      removeOnComplete: true,
+      removeOnFail: 1000,
+    });
   });
 });
 

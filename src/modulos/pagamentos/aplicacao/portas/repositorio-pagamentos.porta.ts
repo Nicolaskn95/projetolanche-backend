@@ -1,8 +1,15 @@
+import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import type { MudancaDeSituacao } from '../../dominio/mudanca-situacao';
 import type {
   PagamentoPix,
   PagamentoPixNovo,
 } from '../../dominio/pagamento-pix';
+
+/** O pagamento achado pela notificação do provedor, com a loja dona dele (seção 11.17, passo 1). */
+export interface PagamentoDaNotificacao extends PagamentoPix {
+  readonly tenantId: TenantId;
+}
 
 /** Coleção `pagamentos` (ARQUITETURA-BANCO.md, seção 4.11); toda operação exige o `tenantId`. */
 export interface RepositorioPagamentos {
@@ -13,6 +20,23 @@ export interface RepositorioPagamentos {
     tenantId: TenantId,
     pedidoId: string,
   ): Promise<PagamentoPix | null>;
+  /**
+   * Única consulta sem `tenantId` da notificação (seção 4.11 do banco): o webhook só traz o
+   * identificador do provedor, e a loja sai do próprio pagamento. `null` se não existe.
+   */
+  buscarPorIdExternoDaNotificacao(
+    provedor: ProvedorPix,
+    idExterno: string,
+  ): Promise<PagamentoDaNotificacao | null>;
+  /**
+   * Atualização condicional `{ _id, tenantId, situacao: de }` (seção 4.11 do banco). `false`:
+   * alguém mudou o pagamento depois da leitura (ou ele é de outra loja, RNF14).
+   */
+  mudarSituacao(
+    tenantId: TenantId,
+    pagamentoId: string,
+    mudanca: MudancaDeSituacao,
+  ): Promise<boolean>;
 }
 
 export const REPOSITORIO_PAGAMENTOS = Symbol('REPOSITORIO_PAGAMENTOS');

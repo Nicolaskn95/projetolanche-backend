@@ -99,4 +99,113 @@ describe('RepositorioPagamentosMongodb (MongoDB de teste)', () => {
       }),
     ).rejects.toThrow(/duplicate key/);
   });
+
+  describe('buscarPorIdExternoDaNotificacao (seção 4.11)', () => {
+    it('acha o pagamento pelo provedor e pelo idExterno, com a loja dona, sem as datas do banco', async () => {
+      await repositorio.inserir(BETO, NOVO);
+
+      expect(
+        await repositorio.buscarPorIdExternoDaNotificacao(
+          'mercado_pago',
+          NOVO.idExterno,
+        ),
+      ).toEqual({
+        ...NOVO,
+        id: expect.stringMatching(/^[0-9a-f]{24}$/) as string,
+        situacao: 'pendente',
+        tenantId: BETO,
+      });
+    });
+
+    it('idExterno desconhecido: null', async () => {
+      await repositorio.inserir(ANA, NOVO);
+
+      expect(
+        await repositorio.buscarPorIdExternoDaNotificacao('mercado_pago', '1'),
+      ).toBeNull();
+    });
+  });
+
+  describe('mudarSituacao (atualização condicional, seção 4.11)', () => {
+    const EM = new Date('2026-11-21T22:05:00.000Z');
+
+    async function idDoPagamento(): Promise<string> {
+      return (await repositorio.buscarPorPedido(ANA, PEDIDO))!.id;
+    }
+
+    it('muda a situação, grava a data dela e só vale uma vez (RNF10)', async () => {
+      await repositorio.inserir(ANA, NOVO);
+      const id = await idDoPagamento();
+      const mudanca = { de: 'pendente', para: 'aprovado', em: EM } as const;
+
+      expect(await repositorio.mudarSituacao(ANA, id, mudanca)).toBe(true);
+      expect(await repositorio.mudarSituacao(ANA, id, mudanca)).toBe(false);
+
+      expect(await modelo.findById(id).lean()).toMatchObject({
+        situacao: 'aprovado',
+        aprovadoEm: EM,
+      });
+      expect((await repositorio.buscarPorPedido(ANA, PEDIDO))?.situacao).toBe(
+        'aprovado',
+      );
+    });
+
+    it('situação lida diferente da gravada: false e nada muda', async () => {
+      await repositorio.inserir(ANA, NOVO);
+      const id = await idDoPagamento();
+
+      expect(
+        await repositorio.mudarSituacao(ANA, id, {
+          de: 'expirado',
+          para: 'estorno_pendente',
+          em: EM,
+        }),
+      ).toBe(false);
+
+      expect(await modelo.findById(id).lean()).toMatchObject({
+        situacao: 'pendente',
+      });
+    });
+
+    it('estorno_pendente grava estornoSolicitadoEm e expirado não grava data', async () => {
+      await repositorio.inserir(ANA, NOVO);
+      const id = await idDoPagamento();
+
+      await repositorio.mudarSituacao(ANA, id, {
+        de: 'pendente',
+        para: 'expirado',
+        em: EM,
+      });
+      const expirado = await modelo.findById(id).lean();
+      expect(expirado?.situacao).toBe('expirado');
+      expect(expirado).not.toHaveProperty('aprovadoEm');
+      expect(expirado).not.toHaveProperty('estornoSolicitadoEm');
+      await repositorio.mudarSituacao(ANA, id, {
+        de: 'expirado',
+        para: 'estorno_pendente',
+        em: EM,
+      });
+      expect(await modelo.findById(id).lean()).toMatchObject({
+        situacao: 'estorno_pendente',
+        estornoSolicitadoEm: EM,
+      });
+    });
+
+    it('isolamento (RNF14): com o tenantId de outra loja não muda nada', async () => {
+      await repositorio.inserir(ANA, NOVO);
+      const id = await idDoPagamento();
+
+      expect(
+        await repositorio.mudarSituacao(BETO, id, {
+          de: 'pendente',
+          para: 'aprovado',
+          em: EM,
+        }),
+      ).toBe(false);
+
+      expect(await modelo.findById(id).lean()).toMatchObject({
+        situacao: 'pendente',
+      });
+    });
+  });
 });

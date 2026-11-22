@@ -24,5 +24,15 @@ export interface PagamentoPix extends PagamentoPixNovo {
   readonly situacao: SituacaoPagamentoPix;
 }
 
+/** O que o provedor diz do pagamento (porta `ProvedorPix.consultarPagamento`). */
+export type SituacaoNoProvedor =
+  'pendente' | 'aprovado' | 'estornado' | 'outra';
+
+export interface PagamentoConsultado {
+  readonly situacao: SituacaoNoProvedor;
+  /** Centavos inteiros. */
+  readonly valor: number;
+}
+
 /** Todo pagamento nasce aguardando o PIX do cliente (seção 11.16, passo 9). */
 export const SITUACAO_INICIAL_PAGAMENTO: SituacaoPagamentoPix = 'pendente';

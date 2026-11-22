@@ -1,4 +1,5 @@
 import type { ProvedorPix as NomeProvedorPix } from '../../../../contratos';
+import type { PagamentoConsultado } from '../../dominio/pagamento-pix';
 
 /** Credenciais OAuth da conta do lojista no provedor (RF29). Em texto puro só na memória (RNF08). */
 export interface CredenciaisProvedor {
@@ -30,14 +31,10 @@ export interface Cobranca {
   readonly expiraEm: Date;
 }
 
-export type SituacaoNoProvedor =
-  'pendente' | 'aprovado' | 'estornado' | 'outra';
-
-export interface PagamentoConsultado {
-  readonly situacao: SituacaoNoProvedor;
-  /** Centavos inteiros. */
-  readonly valor: number;
-}
+export type {
+  PagamentoConsultado,
+  SituacaoNoProvedor,
+} from '../../dominio/pagamento-pix';
 
 /** Cabeçalhos e query string crus da requisição do webhook (RNF08). */
 export interface RequisicaoNotificacao {

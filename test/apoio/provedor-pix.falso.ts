@@ -6,12 +6,13 @@ import type {
   NovaCobranca,
   PagamentoConsultado,
   ProvedorPix,
+  RequisicaoNotificacao,
 } from '../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 
 /**
  * Provedor PIX falso para os casos de uso: a conexão OAuth e a renovação respondem o que o teste
  * põe em `aoTrocarCodigo` e `aoRenovar`; a cobrança, o que ele põe em `aoCobrar`, guardando cada
- * pedido de cobrança com o token usado. As demais operações não são usadas até a fatia B23.
+ * pedido de cobrança com o token usado. A consulta e a validação da notificação respondem o que o teste põe em `aoConsultar` e `aoValidar`.
  */
 export class ProvedorPixFalso implements ProvedorPix {
   readonly nome = 'mercado_pago';
@@ -62,15 +63,27 @@ export class ProvedorPixFalso implements ProvedorPix {
     return this.aoCobrar(cobranca);
   }
 
-  consultarPagamento(): Promise<PagamentoConsultado> {
-    return Promise.reject(new Error('não usado na B22'));
+  readonly consultas: { tokenAcesso: string; idExterno: string }[] = [];
+  aoConsultar: () => Promise<PagamentoConsultado> = () =>
+    Promise.reject(new Error('consulta não prevista'));
+
+  consultarPagamento(
+    tokenAcesso: string,
+    idExterno: string,
+  ): Promise<PagamentoConsultado> {
+    this.consultas.push({ tokenAcesso, idExterno });
+    return this.aoConsultar();
   }
 
   estornar(): Promise<void> {
     return Promise.reject(new Error('não usado na B22'));
   }
 
-  validarNotificacao(): NotificacaoValidada {
-    return { tipo: 'invalida' };
+  readonly notificacoes: RequisicaoNotificacao[] = [];
+  aoValidar: () => NotificacaoValidada = () => ({ tipo: 'invalida' });
+
+  validarNotificacao(requisicao: RequisicaoNotificacao): NotificacaoValidada {
+    this.notificacoes.push(requisicao);
+    return this.aoValidar();
   }
 }

@@ -18,6 +18,14 @@ export const FILA_WEBHOOKS_PIX = 'webhooks-pix';
 export const FILA_EXPIRACAO_PIX = 'expiracao-pix';
 export const FILA_ESTORNOS_PIX = 'estornos-pix';
 
+export const JOBS_WEBHOOKS_PIX = {
+  notificacaoPagamento: 'notificacao-pagamento',
+} as const;
+
+export const JOBS_ESTORNOS_PIX = {
+  estornarPagamento: 'estornar-pagamento',
+} as const;
+
 export const JOBS_EXPIRACAO_PIX = {
   expirarPagamento: 'expirar-pagamento',
 } as const;
@@ -25,6 +33,11 @@ export const JOBS_EXPIRACAO_PIX = {
 /** `jobId` do job de expiração: um por pagamento, sem `:` (seção 11.20). */
 export function idJobExpiracao(pagamentoId: string): string {
   return `expirar-${pagamentoId}`;
+}
+
+/** `jobId` do job de estorno: um por pagamento, sem `:` (seção 11.20). */
+export function idJobEstorno(pagamentoId: string): string {
+  return `estornar-${pagamentoId}`;
 }
 
 /** Espera até o instante; já passado, roda agora. */
@@ -58,4 +71,11 @@ export const OPCOES_PADRAO_JOB: DefaultJobOptions = {
 export const OPCOES_JOB_EXPIRACAO_PIX: DefaultJobOptions = {
   ...OPCOES_PADRAO_JOB,
   backoff: { type: 'exponential', delay: 30_000 },
+};
+
+/** Estorno do PIX: 6 tentativas, a partir de 1 min (seção 11.20; suposição da seção 12.1). */
+export const OPCOES_JOB_ESTORNOS_PIX: DefaultJobOptions = {
+  ...OPCOES_PADRAO_JOB,
+  attempts: 6,
+  backoff: { type: 'exponential', delay: 60_000 },
 };

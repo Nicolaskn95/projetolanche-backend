@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -10,6 +11,7 @@ import {
   CIFRADOR,
   type Cifrador,
 } from '../../compartilhado/criptografia/cifrador.porta';
+import { FILA_WEBHOOKS_PIX } from '../../compartilhado/filas/filas';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import {
   TOKENS_ALEATORIOS,
@@ -23,6 +25,11 @@ import { LojasModule } from '../lojas/lojas.module';
 import { ConcluirConexaoProvedorPix } from './aplicacao/casos-de-uso/concluir-conexao-provedor-pix.caso-de-uso';
 import { IniciarConexaoProvedorPix } from './aplicacao/casos-de-uso/iniciar-conexao-provedor-pix.caso-de-uso';
 import { ObterProvedorPix } from './aplicacao/casos-de-uso/obter-provedor-pix.caso-de-uso';
+import { ReceberNotificacaoPix } from './aplicacao/casos-de-uso/receber-notificacao-pix.caso-de-uso';
+import {
+  FILA_NOTIFICACOES_PIX,
+  type FilaNotificacoesPix,
+} from './aplicacao/portas/fila-notificacoes-pix.porta';
 import { PAGAMENTOS_PIX } from './aplicacao/portas/pagamentos-pix.porta';
 import {
   PROVEDOR_PIX,
@@ -40,6 +47,8 @@ import { ServicoCredenciaisPix } from './aplicacao/servico-credenciais-pix';
 import { ServicoPagamentosPix } from './aplicacao/servico-pagamentos-pix';
 import { urlRetornoConexaoPix } from './aplicacao/url-retorno-conexao-pix';
 import { ProvedorPixControlador } from './infraestrutura/entrada/provedor-pix.controlador';
+import { WebhookPixControlador } from './infraestrutura/entrada/webhook-pix.controlador';
+import { FilaNotificacoesPixBullmq } from './infraestrutura/saida/fila-notificacoes-pix.bullmq';
 import {
   estadosConexaoPixEsquema,
   MODELO_ESTADOS_CONEXAO_PIX,
@@ -58,7 +67,8 @@ const urlRetorno = (configuracao: Configuracao) =>
 /**
  * Pagamentos PIX: a porta do provedor e o Mercado Pago como primeiro adaptador (fatia B21,
  * seção 11.14), a conexão OAuth da loja (fatia B22, RF29) e as credenciais válidas para as
- * chamadas ao provedor, e os pagamentos dos pedidos PIX (porta PAGAMENTOS_PIX, fatia B23). Trocar de
+ * chamadas ao provedor, os pagamentos dos pedidos PIX (porta PAGAMENTOS_PIX, fatia B23) e o webhook
+ * de notificação do pagamento (fatia B24, RNF08). Trocar de
  * provedor é trocar o adaptador aqui.
  */
 @Module({
@@ -71,9 +81,17 @@ const urlRetorno = (configuracao: Configuracao) =>
       { name: MODELO_PAGAMENTOS, schema: pagamentosEsquema },
     ]),
     LojasModule,
+    BullModule.registerQueue({ name: FILA_WEBHOOKS_PIX }),
   ],
-  controllers: [ProvedorPixControlador],
+  controllers: [ProvedorPixControlador, WebhookPixControlador],
   providers: [
+    { provide: FILA_NOTIFICACOES_PIX, useClass: FilaNotificacoesPixBullmq },
+    {
+      provide: ReceberNotificacaoPix,
+      inject: [PROVEDOR_PIX, FILA_NOTIFICACOES_PIX],
+      useFactory: (provedor: ProvedorPix, fila: FilaNotificacoesPix) =>
+        new ReceberNotificacaoPix(provedor, fila),
+    },
     {
       provide: PROVEDOR_PIX,
       inject: [CONFIGURACAO, RELOGIO],

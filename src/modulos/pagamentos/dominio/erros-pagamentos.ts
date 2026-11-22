@@ -29,3 +29,9 @@ export const cobrancaPixIndisponivel = fabricaErro(
   'PROVEDOR_PIX_INDISPONIVEL',
   'Não foi possível gerar o PIX agora. Tente de novo ou escolha outra forma de pagamento.',
 );
+
+/** Notificação do webhook sem assinatura, com assinatura errada ou sem `data.id` (RNF08; seção 11.17). */
+export const assinaturaWebhookInvalida = fabricaErro(
+  'ASSINATURA_WEBHOOK_INVALIDA',
+  'Assinatura da notificação inválida.',
+);

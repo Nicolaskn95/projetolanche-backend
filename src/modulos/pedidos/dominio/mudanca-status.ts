@@ -41,6 +41,18 @@ export function cancelamentoPeloCliente(
   };
 }
 
+/**
+ * O pagamento PIX confirmado tira o pedido de `aguardando_pagamento` para `novo` (seção 5.4). Não
+ * é um ator: a saída é do pagamento, e a gravação só vale se o pedido ainda estiver aguardando.
+ */
+export function confirmacaoDoPagamento(em: Date): MudancaDeStatus {
+  return {
+    de: 'aguardando_pagamento',
+    registro: { status: 'novo', em },
+    campos: {},
+  };
+}
+
 /** Destinos do avanço pelo lojista (`STATUS_AVANCO_PEDIDO`). */
 export type DestinoAvanco = AvancarStatusPedidoEntrada['status'];
 
