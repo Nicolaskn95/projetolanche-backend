@@ -160,7 +160,7 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
         external_reference: cobranca.referencia,
         total_amount: centavosParaReais(cobranca.valor),
         description: cobranca.descricao,
-        payer: { email: this.configuracao.emailPagador },
+        payer: this.pagador(),
         transactions: {
           payments: [
             {
@@ -244,6 +244,13 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     if (!valida || idDados === undefined) return { tipo: 'invalida' };
     if (textoUnico(consulta['type']) !== 'order') return { tipo: 'ignorar' };
     return { tipo: 'pagamento', idExterno: idDados };
+  }
+
+  private pagador(): { email: string; first_name?: string } {
+    const { emailPagador, nomePagador } = this.configuracao;
+    return nomePagador === null
+      ? { email: emailPagador }
+      : { email: emailPagador, first_name: nomePagador };
   }
 
   private chamarToken(corpo: Record<string, string>): Promise<Resposta> {

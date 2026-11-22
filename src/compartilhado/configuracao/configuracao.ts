@@ -83,6 +83,8 @@ const ambienteSchema = z
     MERCADO_PAGO_URL_API: urlBaseSchema,
     MERCADO_PAGO_URL_AUTORIZACAO: urlBaseSchema,
     MERCADO_PAGO_EMAIL_PAGADOR: z.email('Use um endereço de e-mail.'),
+    // Só para teste local: "APRO" aprova a order de teste. Vazio = não enviar.
+    MERCADO_PAGO_NOME_PAGADOR: textoOpcionalSchema,
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const credenciais = credenciaisSmtp(SMTP_USUARIO, SMTP_SENHA);
@@ -137,6 +139,8 @@ export interface ConfiguracaoMercadoPago {
   readonly urlAutorizacao: string;
   /** E-mail fixo do pagador: o RF04 não coleta e-mail do cliente (RNF09). */
   readonly emailPagador: string;
+  /** Só para teste local ("APRO" aprova a order de teste); null = não enviar. */
+  readonly nomePagador: string | null;
 }
 
 export interface Configuracao {
@@ -221,6 +225,7 @@ export function lerConfiguracao(
       urlApi: variaveis.MERCADO_PAGO_URL_API,
       urlAutorizacao: variaveis.MERCADO_PAGO_URL_AUTORIZACAO,
       emailPagador: variaveis.MERCADO_PAGO_EMAIL_PAGADOR,
+      nomePagador: variaveis.MERCADO_PAGO_NOME_PAGADOR,
     },
   };
 }

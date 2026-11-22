@@ -76,6 +76,7 @@ describe('lerConfiguracao', () => {
         urlApi: 'https://api.mercadopago.com',
         urlAutorizacao: 'https://auth.mercadopago.com/authorization',
         emailPagador: 'pagador@projetolanche.local',
+        nomePagador: null,
       },
     });
   });
@@ -115,6 +116,17 @@ describe('lerConfiguracao', () => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: '' }),
     ).toThrow(variavel);
+  });
+
+  it('lê MERCADO_PAGO_NOME_PAGADOR e trata vazio como não enviar', () => {
+    expect(
+      lerConfiguracao({ ...ambienteValido, MERCADO_PAGO_NOME_PAGADOR: 'APRO' })
+        .mercadoPago.nomePagador,
+    ).toBe('APRO');
+    expect(
+      lerConfiguracao({ ...ambienteValido, MERCADO_PAGO_NOME_PAGADOR: '' })
+        .mercadoPago.nomePagador,
+    ).toBeNull();
   });
 
   it('recusa MERCADO_PAGO_EMAIL_PAGADOR que não é e-mail', () => {

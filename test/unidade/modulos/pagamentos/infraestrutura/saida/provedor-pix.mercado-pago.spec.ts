@@ -197,6 +197,25 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       });
     });
 
+    it('envia payer.first_name só quando há nome de pagador configurado (teste local)', async () => {
+      simulado.responder('POST', '/v1/orders', sucesso);
+      const comNome = new ProvedorPixMercadoPago(
+        {
+          ...CONFIGURACAO_TESTE.mercadoPago,
+          urlApi: simulado.url,
+          nomePagador: 'APRO',
+        },
+        new RelogioFixo(AGORA),
+      );
+
+      await comNome.criarCobranca('TOKEN', cobranca);
+
+      expect((ultima().corpo as { payer: unknown }).payer).toEqual({
+        email: 'pagador@projetolanche.local',
+        first_name: 'APRO',
+      });
+    });
+
     it('envia o token da loja, a idempotência, valores em texto, a expiração em duração e só o e-mail fixo do pagador (RF04, RNF09)', async () => {
       simulado.responder('POST', '/v1/orders', sucesso);
 

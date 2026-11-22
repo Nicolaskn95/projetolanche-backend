@@ -34,5 +34,6 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     urlApi: 'http://nao-usado-mp',
     urlAutorizacao: 'http://nao-usado-mp/autorizacao',
     emailPagador: 'pagador@projetolanche.local',
+    nomePagador: null,
   },
 };
