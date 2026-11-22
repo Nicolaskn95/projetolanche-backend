@@ -80,16 +80,18 @@ export class AgendadorPixBullmq implements AgendadorPix {
   }
 
   agendarReconsulta(
+    tenantId: TenantId,
     provedor: ProvedorPix,
     idExterno: string,
     pagamentoId: string,
+    numeroPedido: number,
   ): Promise<void> {
     return this.agendar(
       this.filaWebhooks,
       JOBS_WEBHOOKS_PIX.notificacaoPagamento,
       { provedor, idExterno },
       { ...OPCOES_PADRAO_JOB, jobId: idJobReconsulta(pagamentoId) },
-      `a reconsulta do PIX do pagamento ${pagamentoId}`,
+      `a reconsulta do PIX do pedido ${numeroPedido} da loja ${tenantId}`,
     );
   }
 

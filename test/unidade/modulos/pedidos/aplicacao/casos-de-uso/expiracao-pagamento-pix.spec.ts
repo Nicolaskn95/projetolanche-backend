@@ -224,9 +224,11 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       });
       expect(agendador.reconsultas).toEqual([
         {
+          tenantId: ANA,
           provedor: 'mercado_pago',
           idExterno: 'ext-pedido-1',
           pagamentoId: id,
+          numeroPedido: 12,
         },
       ]);
       expect(durante).toEqual([false]);

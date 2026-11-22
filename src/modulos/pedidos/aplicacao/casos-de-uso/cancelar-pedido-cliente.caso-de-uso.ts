@@ -67,9 +67,11 @@ export class CancelarPedidoCliente {
     }
     if (pagamentoCancelado !== null) {
       await this.agendador.agendarReconsulta(
+        tenantId,
         pagamentoCancelado.provedor,
         pagamentoCancelado.idExterno,
         pagamentoCancelado.id,
+        pedido.numero,
       );
     }
     const cancelado = comMudanca(pedido, mudanca);

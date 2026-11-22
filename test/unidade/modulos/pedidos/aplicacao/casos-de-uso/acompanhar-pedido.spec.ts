@@ -223,9 +223,11 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
 
       expect(agendador.reconsultas).toEqual([
         {
+          tenantId: ana,
           provedor: pagamentos.pagamentos[0].provedor,
           idExterno: pagamentos.pagamentos[0].idExterno,
           pagamentoId: pagamentos.pagamentos[0].id,
+          numeroPedido: 12,
         },
       ]);
       expect(durante).toEqual([false]);

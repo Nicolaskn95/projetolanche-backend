@@ -26,12 +26,15 @@ export interface AgendadorPix {
   /**
    * Reconsulta o pagamento no provedor pelo job `notificacao-pagamento` (seção 11.18, "Reconsulta";
    * E3-7 b): um pagamento aprovado com outro valor que chegou com o pedido ainda aguardando só
-   * gerou log, e o provedor não notifica de novo. Um job por pagamento.
+   * gerou log, e o provedor não notifica de novo. Um job por pagamento. `tenantId` e `numeroPedido`
+   * só vão para o log de falha (RNF13); os dados do job são `{ provedor, idExterno }`.
    */
   agendarReconsulta(
+    tenantId: TenantId,
     provedor: ProvedorPix,
     idExterno: string,
     pagamentoId: string,
+    numeroPedido: number,
   ): Promise<void>;
 }
 

@@ -18,9 +18,11 @@ export class AgendadorPixMemoria implements AgendadorPix {
   }[] = [];
 
   readonly reconsultas: {
+    tenantId: TenantId;
     provedor: ProvedorPix;
     idExterno: string;
     pagamentoId: string;
+    numeroPedido: number;
   }[] = [];
 
   /** Chamado a cada agendamento; o teste o usa para ver se ele ocorre fora da transação. */
@@ -48,12 +50,14 @@ export class AgendadorPixMemoria implements AgendadorPix {
   }
 
   agendarReconsulta(
+    tenantId: TenantId,
     provedor: ProvedorPix,
     idExterno: string,
     pagamentoId: string,
+    numeroPedido: number,
   ): Promise<void> {
     this.aoAgendar();
-    this.reconsultas.push({ provedor, idExterno, pagamentoId });
+    this.reconsultas.push({ tenantId, provedor, idExterno, pagamentoId, numeroPedido });
     return Promise.resolve();
   }
 }

@@ -93,8 +93,8 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
   });
 
   it('RNF10: a reconsulta com o jobId do pagamento, e agendar duas vezes gera um job só', async () => {
-    await agendador.agendarReconsulta('mercado_pago', '555', 'pag-1');
-    await agendador.agendarReconsulta('mercado_pago', '555', 'pag-1');
+    await agendador.agendarReconsulta(ANA, 'mercado_pago', '555', 'pag-1', 12);
+    await agendador.agendarReconsulta(ANA, 'mercado_pago', '555', 'pag-1', 12);
 
     const job = await filaWebhooks.getJob('reconsultar-pag-1');
     expect(job).toMatchObject({

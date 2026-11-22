@@ -88,9 +88,11 @@ export class ExpirarPagamentoPix {
     const resultado = await this.expirar(tenantId, pagamento, pedido, consulta);
     if (resultado.tipo === 'expirado' && consulta.reconsultar) {
       await this.agendador.agendarReconsulta(
+        tenantId,
         pagamento.provedor,
         pagamento.idExterno,
         pagamento.id,
+        pedido.numero,
       );
     }
     return resultado;

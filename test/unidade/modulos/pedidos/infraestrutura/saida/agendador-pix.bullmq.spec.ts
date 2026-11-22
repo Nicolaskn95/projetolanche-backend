@@ -132,7 +132,7 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
   });
 
   it('E3-7 b: a reconsulta é o job notificacao-pagamento na fila webhooks-pix, com o jobId do pagamento e 5 tentativas a partir de 10 s', async () => {
-    await agendador.agendarReconsulta('mercado_pago', '555', 'pag-1');
+    await agendador.agendarReconsulta(ANA, 'mercado_pago', '555', 'pag-1', 12);
 
     expect(adicionados).toEqual([
       {
@@ -150,15 +150,15 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
     ]);
   });
 
-  it('RNF02: a fila fora não lança na reconsulta; o log leva o pagamento', async () => {
+  it('RNF02: a fila fora não lança na reconsulta; o log leva a loja e o número do pedido', async () => {
     adicionar = () => Promise.reject(new Error('Redis fora'));
 
     await expect(
-      agendador.agendarReconsulta('mercado_pago', '555', 'pag-1'),
+      agendador.agendarReconsulta(ANA, 'mercado_pago', '555', 'pag-1', 12),
     ).resolves.toBeUndefined();
     expect(registro.erros).toEqual([
       expect.stringContaining(
-        'Falha ao agendar a reconsulta do PIX do pagamento pag-1: Redis fora',
+        `Falha ao agendar a reconsulta do PIX do pedido 12 da loja ${ANA}: Redis fora`,
       ),
     ]);
   });
