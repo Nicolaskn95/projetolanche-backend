@@ -1,7 +1,9 @@
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { AlteracoesLoja, Loja, LojaNova } from '../../dominio/loja';
+import type { ConexaoPixLoja } from './conexao-pix-loja.porta';
 
-export interface RepositorioLojas {
+/** Inclui a conexão PIX (porta ConexaoPixLoja): o mesmo repositório serve ao módulo pagamentos. */
+export interface RepositorioLojas extends ConexaoPixLoja {
   /** Grava a loja nova. Slug já usado: erro SLUG_INDISPONIVEL. */
   inserir(loja: LojaNova): Promise<Loja>;
   /** O `_id` da loja é o próprio tenantId. */

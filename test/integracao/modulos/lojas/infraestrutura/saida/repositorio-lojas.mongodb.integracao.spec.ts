@@ -8,6 +8,7 @@ import {
   REPOSITORIO_LOJAS,
   type RepositorioLojas,
 } from '../../../../../../src/modulos/lojas/aplicacao/portas/repositorio-lojas.porta';
+import type { ConexaoPix } from '../../../../../../src/modulos/lojas/dominio/conexao-pix';
 import { novaLoja } from '../../../../../../src/modulos/lojas/dominio/loja';
 import {
   MODELO_LOJAS,
@@ -293,5 +294,108 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
     ).toBeNull();
     expect(await modelo.countDocuments()).toBe(2);
     expect(await modelo.countDocuments({ logoChave: 'x/logo/a.webp' })).toBe(0);
+  });
+
+  describe('conexão com o provedor PIX (porta ConexaoPixLoja, RF29)', () => {
+    const CONEXAO: ConexaoPix = {
+      provedor: 'mercado_pago',
+      idConta: '123',
+      tokenAcessoCifrado: 'v1.acesso.1',
+      tokenRenovacaoCifrado: 'v1.renovacao.1',
+      expiraEm: new Date('2027-05-20T00:00:00.000Z'),
+      conectadoEm: new Date('2026-11-14T00:00:00.000Z'),
+      credenciaisRecusadasEm: null,
+    };
+    const NOVAS = {
+      tokenAcessoCifrado: 'v1.acesso.2',
+      tokenRenovacaoCifrado: 'v1.renovacao.2',
+      expiraEm: new Date('2027-11-20T00:00:00.000Z'),
+    };
+
+    async function duasLojas() {
+      const ana = await repositorio.inserir(
+        novaLoja({ nome: 'Ana', slug: 'ana' }),
+      );
+      const beto = await repositorio.inserir(
+        novaLoja({ nome: 'Beto', slug: 'beto' }),
+      );
+      return { ana: ana.id, beto: beto.id };
+    }
+
+    it('salva a conexão e a devolve igual; salvar de novo substitui a anterior', async () => {
+      const { ana } = await duasLojas();
+      expect(await repositorio.obter(ana)).toBeNull();
+
+      await repositorio.salvar(ana, CONEXAO);
+      expect(await repositorio.obter(ana)).toEqual(CONEXAO);
+
+      await repositorio.salvar(ana, { ...CONEXAO, idConta: '456' });
+      expect(await repositorio.obter(ana)).toEqual({
+        ...CONEXAO,
+        idConta: '456',
+      });
+    });
+
+    it('marca as credenciais recusadas só quando há conexão', async () => {
+      const { ana, beto } = await duasLojas();
+      const instante = new Date('2026-11-21T12:00:00.000Z');
+      await repositorio.salvar(ana, CONEXAO);
+
+      await repositorio.marcarCredenciaisRecusadas(ana, instante);
+      await repositorio.marcarCredenciaisRecusadas(beto, instante);
+
+      expect(await repositorio.obter(ana)).toEqual({
+        ...CONEXAO,
+        credenciaisRecusadasEm: instante,
+      });
+      expect(await repositorio.obter(beto)).toBeNull();
+    });
+
+    it('troca as credenciais só se o token de renovação gravado é o esperado', async () => {
+      const { ana } = await duasLojas();
+      await repositorio.salvar(ana, CONEXAO);
+
+      expect(
+        await repositorio.trocarCredenciais(ana, 'v1.outro.9', NOVAS),
+      ).toBe(false);
+      expect(await repositorio.obter(ana)).toEqual(CONEXAO);
+
+      expect(
+        await repositorio.trocarCredenciais(
+          ana,
+          CONEXAO.tokenRenovacaoCifrado,
+          NOVAS,
+        ),
+      ).toBe(true);
+      expect(await repositorio.obter(ana)).toEqual({ ...CONEXAO, ...NOVAS });
+      expect(
+        await repositorio.trocarCredenciais(
+          ana,
+          CONEXAO.tokenRenovacaoCifrado,
+          NOVAS,
+        ),
+      ).toBe(false);
+    });
+
+    it('isolamento (RNF14): salvar, marcar e trocar com o tenantId de uma loja não mexem na outra', async () => {
+      const { ana, beto } = await duasLojas();
+      await repositorio.salvar(ana, CONEXAO);
+
+      await repositorio.marcarCredenciaisRecusadas(beto, new Date());
+      expect(
+        await repositorio.trocarCredenciais(
+          beto,
+          CONEXAO.tokenRenovacaoCifrado,
+          NOVAS,
+        ),
+      ).toBe(false);
+      await repositorio.salvar(beto, { ...CONEXAO, idConta: '999' });
+
+      expect(await repositorio.obter(ana)).toEqual(CONEXAO);
+      expect((await repositorio.obter(beto))?.idConta).toBe('999');
+      expect(
+        await repositorio.obter(tenantIdDe('ffffffffffffffffffffffff')),
+      ).toBeNull();
+    });
   });
 });

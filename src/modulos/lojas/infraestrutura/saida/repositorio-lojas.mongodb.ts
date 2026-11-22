@@ -1,5 +1,6 @@
 import type { HydratedDocument } from 'mongoose';
 
+import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
@@ -7,7 +8,9 @@ import {
   tenantIdDe,
   type TenantId,
 } from '../../../../compartilhado/tenant/tenant-id';
+import type { CredenciaisCifradasNovas } from '../../aplicacao/portas/conexao-pix-loja.porta';
 import type { RepositorioLojas } from '../../aplicacao/portas/repositorio-lojas.porta';
+import type { ConexaoPix } from '../../dominio/conexao-pix';
 import { slugIndisponivel } from '../../dominio/erros-loja';
 import type { AlteracoesLoja, Loja, LojaNova } from '../../dominio/loja';
 import type { DocumentoLoja } from './lojas.esquema';
@@ -94,5 +97,47 @@ export class RepositorioLojasMongodb
       ),
       paraLoja,
     );
+  }
+
+  async obter(tenantId: TenantId): Promise<ConexaoPix | null> {
+    return (await this.buscarPorId(tenantId))?.provedorPix ?? null;
+  }
+
+  async salvar(tenantId: TenantId, conexao: ConexaoPix): Promise<void> {
+    await this.modelo.updateOne(
+      { _id: tenantId },
+      { $set: { provedorPix: conexao } },
+    );
+  }
+
+  async marcarCredenciaisRecusadas(
+    tenantId: TenantId,
+    instante: Date,
+  ): Promise<void> {
+    await this.modelo.updateOne(
+      { _id: tenantId, provedorPix: { $ne: null } },
+      { $set: { 'provedorPix.credenciaisRecusadasEm': instante } },
+    );
+  }
+
+  async trocarCredenciais(
+    tenantId: TenantId,
+    tokenRenovacaoAnteriorCifrado: string,
+    novas: CredenciaisCifradasNovas,
+  ): Promise<boolean> {
+    const resultado = await this.modelo.updateOne(
+      {
+        _id: tenantId,
+        'provedorPix.tokenRenovacaoCifrado': tokenRenovacaoAnteriorCifrado,
+      },
+      {
+        $set: {
+          'provedorPix.tokenAcessoCifrado': novas.tokenAcessoCifrado,
+          'provedorPix.tokenRenovacaoCifrado': novas.tokenRenovacaoCifrado,
+          'provedorPix.expiraEm': novas.expiraEm,
+        },
+      },
+    );
+    return atualizouUmDocumento(resultado);
   }
 }

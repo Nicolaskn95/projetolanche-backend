@@ -10,6 +10,7 @@ import type {
   Loja,
   LojaNova,
 } from '../../src/modulos/lojas/dominio/loja';
+import type { CredenciaisCifradasNovas } from '../../src/modulos/lojas/aplicacao/portas/conexao-pix-loja.porta';
 import { proximoId } from './ids';
 
 /** Conexão com o provedor PIX para os testes que precisam da loja conectada. */
@@ -80,5 +81,43 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     const anterior = this.lojas[posicao];
     this.lojas[posicao] = { ...anterior, logoChave };
     return Promise.resolve(anterior);
+  }
+
+  obter(tenantId: TenantId): Promise<ConexaoPix | null> {
+    return Promise.resolve(
+      this.lojas.find((loja) => loja.id === tenantId)?.provedorPix ?? null,
+    );
+  }
+
+  salvar(tenantId: TenantId, conexao: ConexaoPix): Promise<void> {
+    this.conectarPix(tenantId, conexao);
+    return Promise.resolve();
+  }
+
+  marcarCredenciaisRecusadas(
+    tenantId: TenantId,
+    instante: Date,
+  ): Promise<void> {
+    const atual = this.lojas.find((loja) => loja.id === tenantId)?.provedorPix;
+    if (atual) {
+      this.conectarPix(tenantId, {
+        ...atual,
+        credenciaisRecusadasEm: instante,
+      });
+    }
+    return Promise.resolve();
+  }
+
+  trocarCredenciais(
+    tenantId: TenantId,
+    tokenRenovacaoAnteriorCifrado: string,
+    novas: CredenciaisCifradasNovas,
+  ): Promise<boolean> {
+    const atual = this.lojas.find((loja) => loja.id === tenantId)?.provedorPix;
+    if (atual?.tokenRenovacaoCifrado !== tokenRenovacaoAnteriorCifrado) {
+      return Promise.resolve(false);
+    }
+    this.conectarPix(tenantId, { ...atual, ...novas });
+    return Promise.resolve(true);
   }
 }

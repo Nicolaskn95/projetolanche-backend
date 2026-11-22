@@ -8,6 +8,7 @@ import { ConfigurarLoja } from './aplicacao/casos-de-uso/configurar-loja.caso-de
 import { TrocarLogo } from './aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import { RESOLUCAO_TENANT } from '../../compartilhado/tenant/resolucao-tenant.porta';
+import { CONEXAO_PIX_LOJA } from './aplicacao/portas/conexao-pix-loja.porta';
 import { LOJAS_PARA_PEDIDO } from './aplicacao/portas/lojas-para-pedido.porta';
 import { LOJAS_PUBLICAS } from './aplicacao/portas/lojas-publicas.porta';
 import { LOJAS } from './aplicacao/portas/lojas.porta';
@@ -30,6 +31,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
  * de dados, horários e cor (fatia B5) e do logo (fatia B6). Para o cardápio público (fatia B11),
  * a resolução do tenant pelo slug (RESOLUCAO_TENANT) e os dados públicos da loja (LOJAS_PUBLICAS).
  * Para a criação do pedido (fatia B17), a disponibilidade e as regras de pedido (LOJAS_PARA_PEDIDO).
+ * Para o módulo pagamentos, a conexão com o provedor PIX (CONEXAO_PIX_LOJA, fatia B22).
  */
 @Module({
   imports: [
@@ -43,6 +45,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       MODELO_LOJAS,
       RepositorioLojasMongodb,
     ),
+    { provide: CONEXAO_PIX_LOJA, useExisting: REPOSITORIO_LOJAS },
     {
       provide: LOJAS,
       inject: [REPOSITORIO_LOJAS],
@@ -73,6 +76,12 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
         new CasoDeUso(repositorio, imagens),
     })),
   ],
-  exports: [LOJAS, RESOLUCAO_TENANT, LOJAS_PUBLICAS, LOJAS_PARA_PEDIDO],
+  exports: [
+    LOJAS,
+    RESOLUCAO_TENANT,
+    LOJAS_PUBLICAS,
+    LOJAS_PARA_PEDIDO,
+    CONEXAO_PIX_LOJA,
+  ],
 })
 export class LojasModule {}
