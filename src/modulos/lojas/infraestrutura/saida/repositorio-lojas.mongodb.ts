@@ -100,7 +100,10 @@ export class RepositorioLojasMongodb
   }
 
   async obter(tenantId: TenantId): Promise<ConexaoPix | null> {
-    return (await this.buscarPorId(tenantId))?.provedorPix ?? null;
+    return converterSeExiste(
+      await this.modelo.findById(tenantId),
+      (documento) => paraLoja(documento).provedorPix,
+    );
   }
 
   async salvar(tenantId: TenantId, conexao: ConexaoPix): Promise<void> {

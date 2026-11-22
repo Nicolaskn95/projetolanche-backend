@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { achouDocumento } from '../../../../compartilhado/banco/achou-documento';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { RepositorioEstadosConexaoPix } from '../../aplicacao/portas/repositorio-estados-conexao-pix.porta';
@@ -35,6 +36,6 @@ export class RepositorioEstadosConexaoPixMongodb
       estadoHash: hashDoEstado(estado),
       expiraEm: { $gt: agora },
     });
-    return apagado !== null;
+    return achouDocumento(apagado);
   }
 }

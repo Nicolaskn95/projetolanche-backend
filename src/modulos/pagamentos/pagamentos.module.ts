@@ -15,7 +15,6 @@ import {
   TOKENS_ALEATORIOS,
   type TokensAleatorios,
 } from '../../compartilhado/tokens/tokens-aleatorios.porta';
-import { CAMINHO_RETORNO_CONEXAO_PIX } from '../../contratos';
 import {
   CONEXAO_PIX_LOJA,
   type ConexaoPixLoja,
@@ -33,6 +32,7 @@ import {
   type RepositorioEstadosConexaoPix,
 } from './aplicacao/portas/repositorio-estados-conexao-pix.porta';
 import { ServicoCredenciaisPix } from './aplicacao/servico-credenciais-pix';
+import { urlRetornoConexaoPix } from './aplicacao/url-retorno-conexao-pix';
 import { ProvedorPixControlador } from './infraestrutura/entrada/provedor-pix.controlador';
 import {
   estadosConexaoPixEsquema,
@@ -42,7 +42,7 @@ import { ProvedorPixMercadoPago } from './infraestrutura/saida/provedor-pix.merc
 import { RepositorioEstadosConexaoPixMongodb } from './infraestrutura/saida/repositorio-estados-conexao-pix.mongodb';
 
 const urlRetorno = (configuracao: Configuracao) =>
-  configuracao.urlFrontend + CAMINHO_RETORNO_CONEXAO_PIX;
+  urlRetornoConexaoPix(configuracao.urlFrontend);
 
 /**
  * Pagamentos PIX: a porta do provedor e o Mercado Pago como primeiro adaptador (fatia B21,

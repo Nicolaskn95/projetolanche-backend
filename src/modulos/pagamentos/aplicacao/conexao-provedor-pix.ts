@@ -8,9 +8,12 @@ import {
 export function conexaoProvedorPixDe(
   conexao: ConexaoPix | null,
 ): ConexaoProvedorPix {
+  if (conexao === null) {
+    return { situacao: 'desconectado', provedor: null, conectadoEm: null };
+  }
   return {
     situacao: situacaoConexaoPix(conexao),
-    provedor: conexao?.provedor ?? null,
-    conectadoEm: conexao?.conectadoEm.toISOString() ?? null,
+    provedor: conexao.provedor,
+    conectadoEm: conexao.conectadoEm.toISOString(),
   };
 }
