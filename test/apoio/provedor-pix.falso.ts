@@ -3,18 +3,27 @@ import type {
   CredenciaisProvedor,
   CredenciaisRenovadas,
   NotificacaoValidada,
+  NovaCobranca,
   PagamentoConsultado,
   ProvedorPix,
 } from '../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 
 /**
  * Provedor PIX falso para os casos de uso: a conexão OAuth e a renovação respondem o que o teste
- * põe em `aoTrocarCodigo` e `aoRenovar`. As demais operações não são usadas na fatia B22.
+ * põe em `aoTrocarCodigo` e `aoRenovar`; a cobrança, o que ele põe em `aoCobrar`, guardando cada
+ * pedido de cobrança com o token usado. As demais operações não são usadas até a fatia B23.
  */
 export class ProvedorPixFalso implements ProvedorPix {
   readonly nome = 'mercado_pago';
   readonly codigosTrocados: { codigo: string; urlRetorno: string }[] = [];
   renovacoes = 0;
+  readonly cobrancas: { tokenAcesso: string; cobranca: NovaCobranca }[] = [];
+  aoCobrar: (cobranca: NovaCobranca) => Promise<Cobranca> = (cobranca) =>
+    Promise.resolve({
+      idExterno: `pix-${this.cobrancas.length}`,
+      copiaECola: `copia-e-cola-${cobranca.chaveIdempotencia}`,
+      expiraEm: cobranca.expiraEm,
+    });
   aoTrocarCodigo: (codigo: string) => Promise<CredenciaisProvedor> = () =>
     Promise.resolve({
       idConta: 'conta-1',
@@ -45,8 +54,12 @@ export class ProvedorPixFalso implements ProvedorPix {
     return this.aoRenovar(tokenRenovacao);
   }
 
-  criarCobranca(): Promise<Cobranca> {
-    return Promise.reject(new Error('não usado na B22'));
+  criarCobranca(
+    tokenAcesso: string,
+    cobranca: NovaCobranca,
+  ): Promise<Cobranca> {
+    this.cobrancas.push({ tokenAcesso, cobranca });
+    return this.aoCobrar(cobranca);
   }
 
   consultarPagamento(): Promise<PagamentoConsultado> {

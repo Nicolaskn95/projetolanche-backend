@@ -1,13 +1,18 @@
 import type { PedidoPainel } from '../../../contratos';
 import { converterSeExiste } from '../../../compartilhado/banco/converter-se-existe';
 import { acoesDoLojista } from '../dominio/maquina-estados';
+import type { PagamentoPixDoPedido } from '../dominio/pagamento-do-pedido';
 import type { Pedido } from '../dominio/pedido';
 
 /**
  * O pedido como o lojista o vê no Kanban (RF09): cliente, itens com observações, endereço, forma de
- * pagamento e troco a levar (seção 5.3), e as ações calculadas pela máquina de estados.
+ * pagamento e troco a levar (seção 5.3), a situação do PIX (RF10, seção 11.16) e as ações
+ * calculadas pela máquina de estados.
  */
-export function pedidoPainelDe(pedido: Pedido): PedidoPainel {
+export function pedidoPainelDe(
+  pedido: Pedido,
+  pagamento: PagamentoPixDoPedido | null,
+): PedidoPainel {
   const { id, numero, status, tipo, cliente, endereco, total, trocoPara } =
     pedido;
   return {
@@ -24,8 +29,10 @@ export function pedidoPainelDe(pedido: Pedido): PedidoPainel {
       forma: pedido.formaPagamento,
       trocoPara,
       troco: converterSeExiste(trocoPara, (para) => para - total),
-      // B23 passa a preencher com o pagamento PIX do pedido.
-      pix: null,
+      pix: converterSeExiste(pagamento, ({ provedor, situacao }) => ({
+        provedor,
+        situacao,
+      })),
     },
     acoes: acoesDoLojista(status, tipo),
   };

@@ -9,6 +9,7 @@ import {
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
 import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
 
 const CRIADO_EM = new Date('2026-11-20T22:00:00.000Z');
@@ -28,6 +29,26 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
   let obter: ObterPedidoAcompanhamento;
   let cancelar: CancelarPedidoCliente;
   let ana: TenantId;
+  let beto: TenantId;
+  let pagamentos: RepositorioPagamentosMemoria;
+
+  /** O pagamento PIX pendente do pedido-1, gravado na loja `tenantId`. */
+  async function pagamentoPendente(tenantId: TenantId): Promise<void> {
+    await pagamentos.inserir(tenantId, {
+      pedidoId: 'pedido-1',
+      provedor: 'mercado_pago',
+      idConta: 'conta-1',
+      idExterno: '555',
+      copiaECola: 'copia-e-cola',
+      expiraEm: new Date('2026-11-20T22:15:00.000Z'),
+      valor: 1500,
+    });
+  }
+  const PIX_AGUARDANDO: Partial<Pedido> = {
+    status: 'aguardando_pagamento',
+    formaPagamento: 'pix',
+    historicoStatus: [{ status: 'aguardando_pagamento', em: CRIADO_EM }],
+  };
 
   function gravar(tenantId: TenantId, campos: Partial<Pedido> = {}): void {
     pedidos.pedidos.push({
@@ -43,15 +64,17 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
   beforeEach(() => {
     resolucao = new ResolucaoTenantMemoria();
     ana = resolucao.cadastrar('lanche-ana', 'aaaaaaaaaaaaaaaaaaaaaaaa');
-    resolucao.cadastrar('lanche-beto', 'bbbbbbbbbbbbbbbbbbbbbbbb');
+    beto = resolucao.cadastrar('lanche-beto', 'bbbbbbbbbbbbbbbbbbbbbbbb');
+    pagamentos = new RepositorioPagamentosMemoria();
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
-    obter = new ObterPedidoAcompanhamento(resolucao, pedidos);
+    obter = new ObterPedidoAcompanhamento(resolucao, pedidos, pagamentos);
     cancelar = new CancelarPedidoCliente(
       resolucao,
       pedidos,
       new RelogioFixo(AGORA),
       notificador,
+      pagamentos,
     );
   });
 
@@ -66,6 +89,23 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
         previsaoEm: '2026-11-20T22:40:00.000Z',
         podeCancelar: true,
       });
+    });
+
+    it('RF06: aguardando o pagamento PIX pendente, com o Copia e Cola e a validade', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(ana);
+
+      expect((await obter.executar('lanche-ana', TOKEN)).pix).toEqual({
+        copiaECola: 'copia-e-cola',
+        expiraEm: '2026-11-20T22:15:00.000Z',
+      });
+    });
+
+    it('RNF14: o pagamento de outra loja não aparece no pedido', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(beto);
+
+      expect((await obter.executar('lanche-ana', TOKEN)).pix).toBeNull();
     });
 
     it('RNF14: o token de outra loja é PEDIDO_NAO_ENCONTRADO', async () => {
@@ -107,7 +147,20 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
         expect.objectContaining({ id: 'pedido-1', status: 'cancelado' }),
       ]);
       expect(notificador.lojasAvisadas).toEqual([ana]);
+      expect(notificador.pagamentosAvisados).toEqual([null]);
       expect(notificador.recebidos).toEqual([]);
+    });
+
+    it('seção 11.16: no PIX, o aviso leva o pagamento do pedido e a resposta já não traz o Copia e Cola', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(ana);
+
+      const resposta = await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(resposta).toMatchObject({ status: 'cancelado', pix: null });
+      expect(notificador.pagamentosAvisados).toEqual([
+        expect.objectContaining({ pedidoId: 'pedido-1', situacao: 'pendente' }),
+      ]);
     });
 
     it('RF19: em confirmado responde TRANSICAO_STATUS_INVALIDA, sem gravar nem avisar', async () => {

@@ -1,5 +1,6 @@
 import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
 import type { TokensAleatorios } from '../../src/compartilhado/tokens/tokens-aleatorios.porta';
+import type { PagamentoPixDoPedido } from '../../src/modulos/pedidos/dominio/pagamento-do-pedido';
 import type { NotificadorPedidos } from '../../src/modulos/pedidos/aplicacao/portas/notificador-pedidos.porta';
 import type { RepositorioContadores } from '../../src/modulos/pedidos/aplicacao/portas/repositorio-contadores.porta';
 import {
@@ -124,19 +125,31 @@ export class NotificadorPedidosMemoria implements NotificadorPedidos {
   readonly atualizados: Pedido[] = [];
   /** A loja de cada aviso, na ordem em que foram dados. */
   readonly lojasAvisadas: TenantId[] = [];
+  /** O pagamento de cada aviso, na mesma ordem. */
+  readonly pagamentosAvisados: (PagamentoPixDoPedido | null)[] = [];
 
   /** Chamado a cada aviso; o teste o usa para ver se o aviso ocorre fora da transação. */
   aoAvisar: () => void = () => undefined;
 
-  pedidoRecebido(tenantId: TenantId, pedido: Pedido): void {
+  pedidoRecebido(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void {
     this.aoAvisar();
     this.lojasAvisadas.push(tenantId);
+    this.pagamentosAvisados.push(pagamento);
     this.recebidos.push(pedido);
   }
 
-  pedidoAtualizado(tenantId: TenantId, pedido: Pedido): void {
+  pedidoAtualizado(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void {
     this.aoAvisar();
     this.lojasAvisadas.push(tenantId);
+    this.pagamentosAvisados.push(pagamento);
     this.atualizados.push(pedido);
   }
 }

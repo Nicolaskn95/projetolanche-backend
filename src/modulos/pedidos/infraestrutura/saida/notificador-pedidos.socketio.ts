@@ -17,6 +17,7 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { NotificadorPedidos } from '../../aplicacao/portas/notificador-pedidos.porta';
 import { pedidoPainelDe } from '../../aplicacao/pedido-painel';
 import { pedidoPublicoDe } from '../../aplicacao/pedido-publico';
+import type { PagamentoPixDoPedido } from '../../dominio/pagamento-do-pedido';
 import type { Pedido } from '../../dominio/pedido';
 
 const registro = new Logger('NotificadorPedidos');
@@ -29,18 +30,26 @@ const registro = new Logger('NotificadorPedidos');
 export class NotificadorPedidosSocketio implements NotificadorPedidos {
   constructor(private readonly emissor: EmissorTempoReal) {}
 
-  pedidoRecebido(tenantId: TenantId, pedido: Pedido): void {
+  pedidoRecebido(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void {
     this.emitir(eventoPedidoRecebido, salaDaLoja(tenantId), {
-      pedido: pedidoPainelDe(pedido),
+      pedido: pedidoPainelDe(pedido, pagamento),
     });
   }
 
-  pedidoAtualizado(tenantId: TenantId, pedido: Pedido): void {
+  pedidoAtualizado(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void {
     this.emitir(eventoPedidoAtualizadoPainel, salaDaLoja(tenantId), {
-      pedido: pedidoPainelDe(pedido),
+      pedido: pedidoPainelDe(pedido, pagamento),
     });
     this.emitir(eventoPedidoAtualizadoAcompanhamento, salaDoPedido(pedido.id), {
-      pedido: pedidoPublicoDe(pedido),
+      pedido: pedidoPublicoDe(pedido, pagamento),
     });
   }
 

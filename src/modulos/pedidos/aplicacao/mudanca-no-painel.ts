@@ -7,6 +7,7 @@ import {
 } from '../dominio/erros-pedido';
 import { comMudanca, type MudancaDeStatus } from '../dominio/mudanca-status';
 import type { Pedido } from '../dominio/pedido';
+import { comPagamento, type LeituraPagamentos } from './pagamento-do-pedido';
 import { pedidoPainelDe } from './pedido-painel';
 import type { NotificadorPedidos } from './portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from './portas/repositorio-pedidos.porta';
@@ -25,6 +26,7 @@ export class MudancaNoPainel {
     private readonly pedidos: RepositorioPedidos,
     private readonly relogio: Relogio,
     private readonly notificador: NotificadorPedidos,
+    private readonly pagamentos: LeituraPagamentos,
   ) {}
 
   async mudar(
@@ -38,8 +40,9 @@ export class MudancaNoPainel {
       throw transicaoInvalida((await this.daLoja(tenantId, pedidoId)).status);
     }
     const mudado = comMudanca(pedido, mudanca);
-    this.notificador.pedidoAtualizado(tenantId, mudado);
-    return pedidoPainelDe(mudado);
+    const { pagamento } = await comPagamento(this.pagamentos, tenantId, mudado);
+    this.notificador.pedidoAtualizado(tenantId, mudado, pagamento);
+    return pedidoPainelDe(mudado, pagamento);
   }
 
   /** Pedido de outra loja ou inexistente: PEDIDO_NAO_ENCONTRADO (RNF14). */

@@ -3,6 +3,7 @@ import type { HydratedDocument } from 'mongoose';
 import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
+import { entidadeDaLoja } from '../../../../compartilhado/banco/entidade-da-loja';
 import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import {
@@ -17,14 +18,12 @@ import type { DocumentoPedido } from './pedidos.esquema';
 
 function paraPedido(documento: HydratedDocument<DocumentoPedido>): Pedido {
   const {
-    _id,
-    tenantId: _tenantId,
     cupom: _cupom,
     entregadorId: _entregadorId,
     atualizadoEm: _atualizadoEm,
     ...pedido
-  } = documento.toObject({ flattenObjectIds: true });
-  return { ...pedido, id: _id };
+  } = entidadeDaLoja(documento.toObject({ flattenObjectIds: true }));
+  return pedido;
 }
 
 /** Toda consulta filtra por tenantId: pedido de outra loja é como se não existisse (RNF14). */

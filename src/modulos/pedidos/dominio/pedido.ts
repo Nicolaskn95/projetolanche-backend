@@ -9,11 +9,8 @@ import type {
 } from '../../../contratos';
 import type { ProdutoParaPedido } from '../../cardapio/dominio/produto-para-pedido';
 import { itensDoPedido } from './carrinho';
-import {
-  bairroNaoAtendido,
-  lojaIndisponivel,
-  pixIndisponivel,
-} from './erros-pedido';
+import { pixIndisponivel } from '../../pagamentos/dominio/erros-pagamentos';
+import { bairroNaoAtendido, lojaIndisponivel } from './erros-pedido';
 import {
   calcularTotais,
   garantirPedidoMinimo,
@@ -130,8 +127,16 @@ export interface Pedido extends PedidoNovo {
 }
 
 /**
- * Pedido recém-criado (seção 11.10, "Pedido gravado"): status `novo` com o registro inicial no
- * histórico, sem previsão (só na confirmação), sem motivo e sem conclusão.
+ * O pedido PIX nasce aguardando o pagamento (seção 11.16, passo 9); Dinheiro e Cartão na Entrega
+ * nascem `novo` (seção 11.10).
+ */
+export function statusInicial(forma: FormaPagamento): StatusPedido {
+  return forma === 'pix' ? 'aguardando_pagamento' : 'novo';
+}
+
+/**
+ * Pedido recém-criado (seção 11.10, "Pedido gravado"): o status inicial da forma de pagamento com o
+ * registro inicial no histórico, sem previsão (só na confirmação), sem motivo e sem conclusão.
  */
 export function novoPedido({
   conferido,
@@ -148,11 +153,12 @@ export function novoPedido({
   readonly conferido: PedidoConferido;
   readonly instante: Date;
 }): PedidoNovo {
+  const status = statusInicial(conferido.formaPagamento);
   return {
     ...conferido,
     ...dados,
-    status: 'novo',
-    historicoStatus: [{ status: 'novo', em: instante }],
+    status,
+    historicoStatus: [{ status, em: instante }],
     concluidoEm: null,
     motivoCancelamento: null,
     previsaoEm: null,

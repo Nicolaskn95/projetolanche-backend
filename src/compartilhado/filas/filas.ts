@@ -18,6 +18,20 @@ export const FILA_WEBHOOKS_PIX = 'webhooks-pix';
 export const FILA_EXPIRACAO_PIX = 'expiracao-pix';
 export const FILA_ESTORNOS_PIX = 'estornos-pix';
 
+export const JOBS_EXPIRACAO_PIX = {
+  expirarPagamento: 'expirar-pagamento',
+} as const;
+
+/** `jobId` do job de expiração: um por pagamento, sem `:` (seção 11.20). */
+export function idJobExpiracao(pagamentoId: string): string {
+  return `expirar-${pagamentoId}`;
+}
+
+/** Espera até o instante; já passado, roda agora. */
+export function atrasoAte(instante: Date, agora: Date): number {
+  return Math.max(0, instante.getTime() - agora.getTime());
+}
+
 /**
  * Decide, no evento de falha do BullMQ, se o job esgotou as tentativas: `attemptsMade` já conta a
  * tentativa que acabou de falhar e `attempts` é o total permitido (seção 2.7 do back-end).
@@ -38,4 +52,10 @@ export const OPCOES_PADRAO_JOB: DefaultJobOptions = {
   backoff: { type: 'exponential', delay: 10_000 },
   removeOnComplete: true,
   removeOnFail: 1000,
+};
+
+/** Expiração do PIX: 5 tentativas, a partir de 30 s (seção 11.20; suposição da seção 12.1). */
+export const OPCOES_JOB_EXPIRACAO_PIX: DefaultJobOptions = {
+  ...OPCOES_PADRAO_JOB,
+  backoff: { type: 'exponential', delay: 30_000 },
 };

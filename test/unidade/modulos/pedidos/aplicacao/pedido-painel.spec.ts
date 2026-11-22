@@ -1,6 +1,7 @@
 import { pedidoPainelDe } from '../../../../../src/modulos/pedidos/aplicacao/pedido-painel';
 import {
   ITEM_DE_TESTE as ITEM,
+  PAGAMENTO_PIX_DE_TESTE as PIX,
   pedidoDeTeste as pedido,
 } from '../../../../apoio/pedido-de-teste';
 
@@ -17,7 +18,7 @@ const ENDERECO = {
 
 describe('pedidoPainelDe (RF09)', () => {
   it('cliente, itens, endereço, pagamento sem troco e as ações do status', () => {
-    expect(pedidoPainelDe(pedido())).toEqual({
+    expect(pedidoPainelDe(pedido(), null)).toEqual({
       id: 'pedido-1',
       numero: 12,
       status: 'novo',
@@ -51,11 +52,26 @@ describe('pedidoPainelDe (RF09)', () => {
           total: 3750,
           trocoPara: 5000,
         }),
+        null,
       ),
     ).toMatchObject({
       endereco: ENDERECO,
       total: 3750,
       pagamento: { forma: 'dinheiro', trocoPara: 5000, troco: 1250 },
+    });
+  });
+
+  it('RF10 e seção 11.16: no PIX, o provedor e a situação do pagamento, sem troco', () => {
+    expect(
+      pedidoPainelDe(
+        pedido({ status: 'aguardando_pagamento', formaPagamento: 'pix' }),
+        PIX,
+      ).pagamento,
+    ).toEqual({
+      forma: 'pix',
+      trocoPara: null,
+      troco: null,
+      pix: { provedor: 'mercado_pago', situacao: 'pendente' },
     });
   });
 });

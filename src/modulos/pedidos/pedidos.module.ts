@@ -1,3 +1,4 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -6,6 +7,7 @@ import {
   UNIDADE_TRABALHO,
   type UnidadeTrabalho,
 } from '../../compartilhado/banco/unidade-trabalho.porta';
+import { FILA_EXPIRACAO_PIX } from '../../compartilhado/filas/filas';
 import {
   EMISSOR_TEMPO_REAL,
   type EmissorTempoReal,
@@ -40,6 +42,11 @@ import {
   LOJAS_PARA_PEDIDO,
   type LojasParaPedido,
 } from '../lojas/aplicacao/portas/lojas-para-pedido.porta';
+import {
+  PAGAMENTOS_PIX,
+  type PagamentosPix,
+} from '../pagamentos/aplicacao/portas/pagamentos-pix.porta';
+import { PagamentosModule } from '../pagamentos/pagamentos.module';
 import { AvancarStatusPedido } from './aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
 import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
 import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
@@ -49,6 +56,10 @@ import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido
 import { RecusarPedido } from './aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
 import { GravacaoPedido } from './aplicacao/gravacao-pedido';
 import { MudancaNoPainel } from './aplicacao/mudanca-no-painel';
+import {
+  AGENDADOR_PIX,
+  type AgendadorPix,
+} from './aplicacao/portas/agendador-pix.porta';
 import {
   NOTIFICADOR_PEDIDOS,
   type NotificadorPedidos,
@@ -64,6 +75,7 @@ import {
 import { CanalAcompanhamentoSocketio } from './infraestrutura/entrada/canal-acompanhamento.socketio';
 import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
 import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
+import { AgendadorPixBullmq } from './infraestrutura/saida/agendador-pix.bullmq';
 import {
   contadoresEsquema,
   MODELO_CONTADORES,
@@ -80,7 +92,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * Pedidos: criação pelo cliente final (fatia B17, RF03 a RF06, RNF10), acompanhamento e
  * cancelamento pelo cliente (fatia B18, RF17, RF19), Kanban, recusa e cancelamento pelo lojista
  * (fatia B19, RF09, RF26) e o tempo real: canal `/acompanhamento` e avisos pelo Socket.io
- * (fatia B20, RF09, RF17).
+ * (fatia B20, RF09, RF17); o pedido com PIX e o agendamento da expiração (fatia B23, RF06, RNF02).
  */
 @Module({
   imports: [
@@ -93,6 +105,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     EntregasModule,
     ClientesModule,
     TempoRealModule,
+    PagamentosModule,
+    BullModule.registerQueue({ name: FILA_EXPIRACAO_PIX }),
   ],
   controllers: [PedidosPublicoControlador, PedidosPainelControlador],
   providers: [
@@ -107,6 +121,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
       RepositorioContadoresMongodb,
     ),
     CanalAcompanhamentoSocketio,
+    { provide: AGENDADOR_PIX, useClass: AgendadorPixBullmq },
     {
       provide: NOTIFICADOR_PEDIDOS,
       inject: [EMISSOR_TEMPO_REAL],
@@ -120,6 +135,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         REPOSITORIO_CONTADORES,
         CLIENTES,
         REPOSITORIO_PEDIDOS,
+        PAGAMENTOS_PIX,
         TOKENS_ALEATORIOS,
         RELOGIO,
       ],
@@ -128,6 +144,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         contadores: RepositorioContadores,
         clientes: Clientes,
         pedidos: RepositorioPedidos,
+        pagamentos: PagamentosPix,
         tokens: TokensAleatorios,
         relogio: Relogio,
       ) =>
@@ -136,6 +153,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           contadores,
           clientes,
           pedidos,
+          pagamentos,
           tokens,
           relogio,
         ),
@@ -150,6 +168,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         CARDAPIO_PARA_PEDIDO,
         GravacaoPedido,
         NOTIFICADOR_PEDIDOS,
+        PAGAMENTOS_PIX,
+        AGENDADOR_PIX,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -159,6 +179,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         cardapio: CardapioParaPedido,
         gravacao: GravacaoPedido,
         notificador: NotificadorPedidos,
+        pagamentos: PagamentosPix,
+        agendador: AgendadorPix,
       ) =>
         new CriarPedido(
           resolucao,
@@ -168,13 +190,18 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           cardapio,
           gravacao,
           notificador,
+          pagamentos,
+          agendador,
         ),
     },
     {
       provide: ObterPedidoAcompanhamento,
-      inject: [RESOLUCAO_TENANT, REPOSITORIO_PEDIDOS],
-      useFactory: (resolucao: ResolucaoTenant, pedidos: RepositorioPedidos) =>
-        new ObterPedidoAcompanhamento(resolucao, pedidos),
+      inject: [RESOLUCAO_TENANT, REPOSITORIO_PEDIDOS, PAGAMENTOS_PIX],
+      useFactory: (
+        resolucao: ResolucaoTenant,
+        pedidos: RepositorioPedidos,
+        pagamentos: PagamentosPix,
+      ) => new ObterPedidoAcompanhamento(resolucao, pedidos, pagamentos),
     },
     {
       provide: CancelarPedidoCliente,
@@ -183,28 +210,46 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         REPOSITORIO_PEDIDOS,
         RELOGIO,
         NOTIFICADOR_PEDIDOS,
+        PAGAMENTOS_PIX,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
         pedidos: RepositorioPedidos,
         relogio: Relogio,
         notificador: NotificadorPedidos,
-      ) => new CancelarPedidoCliente(resolucao, pedidos, relogio, notificador),
+        pagamentos: PagamentosPix,
+      ) =>
+        new CancelarPedidoCliente(
+          resolucao,
+          pedidos,
+          relogio,
+          notificador,
+          pagamentos,
+        ),
     },
     {
       provide: ListarPedidosPainel,
-      inject: [REPOSITORIO_PEDIDOS, RELOGIO],
-      useFactory: (pedidos: RepositorioPedidos, relogio: Relogio) =>
-        new ListarPedidosPainel(pedidos, relogio),
+      inject: [REPOSITORIO_PEDIDOS, RELOGIO, PAGAMENTOS_PIX],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        relogio: Relogio,
+        pagamentos: PagamentosPix,
+      ) => new ListarPedidosPainel(pedidos, relogio, pagamentos),
     },
     {
       provide: MudancaNoPainel,
-      inject: [REPOSITORIO_PEDIDOS, RELOGIO, NOTIFICADOR_PEDIDOS],
+      inject: [
+        REPOSITORIO_PEDIDOS,
+        RELOGIO,
+        NOTIFICADOR_PEDIDOS,
+        PAGAMENTOS_PIX,
+      ],
       useFactory: (
         pedidos: RepositorioPedidos,
         relogio: Relogio,
         notificador: NotificadorPedidos,
-      ) => new MudancaNoPainel(pedidos, relogio, notificador),
+        pagamentos: PagamentosPix,
+      ) => new MudancaNoPainel(pedidos, relogio, notificador, pagamentos),
     },
     {
       provide: AvancarStatusPedido,

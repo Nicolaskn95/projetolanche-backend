@@ -32,6 +32,15 @@ import { RepositorioClientesMemoria } from '../../../../../apoio/repositorio-cli
 import { RepositorioZonasEntregaMemoria } from '../../../../../apoio/repositorio-zonas-entrega.memoria';
 import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
+import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
+import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
+import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
+import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
+import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
+import { CifradorAesGcm } from '../../../../../../src/compartilhado/criptografia/cifrador.aes-gcm';
+import { ServicoCredenciaisPix } from '../../../../../../src/modulos/pagamentos/aplicacao/servico-credenciais-pix';
+import { ServicoPagamentosPix } from '../../../../../../src/modulos/pagamentos/aplicacao/servico-pagamentos-pix';
+import { ProvedorIndisponivel } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 
 const AGORA = new Date('2026-11-20T22:00:00.000Z');
 const ENDERECO: EnderecoEntrega = {
@@ -53,6 +62,7 @@ const LANCHE: ProdutoParaPedido = {
   grupos: [],
 };
 const RECEBENDO: LojaParaPedido = {
+  nome: 'Lanche Ana',
   indisponibilidade: null,
   pixDisponivel: false,
   pedidoMinimo: 0,
@@ -101,6 +111,12 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   let notificador: NotificadorPedidosMemoria;
   let criar: CriarPedido;
   let criarCom: (avisos: NotificadorPedidos) => CriarPedido;
+  let conexoes: RepositorioLojasMemoria;
+  let provedor: ProvedorPixFalso;
+  let pagamentos: RepositorioPagamentosMemoria;
+  let servicoPagamentos: ServicoPagamentosPix;
+  let agendador: AgendadorPixMemoria;
+  let cifrador: CifradorAesGcm;
 
   beforeEach(async () => {
     resolucao = new ResolucaoTenantMemoria();
@@ -136,6 +152,22 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     clientes = new RepositorioClientesMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     notificador = new NotificadorPedidosMemoria();
+    conexoes = new RepositorioLojasMemoria();
+    conexoes.lojas = [{ id: ana } as never, { id: beto } as never];
+    provedor = new ProvedorPixFalso();
+    pagamentos = new RepositorioPagamentosMemoria();
+    agendador = new AgendadorPixMemoria();
+    cifrador = new CifradorAesGcm(
+      CONFIGURACAO_TESTE.criptografiaChaveCredenciais,
+    );
+    const relogio = new RelogioFixo(AGORA);
+    servicoPagamentos = new ServicoPagamentosPix(
+      new ServicoCredenciaisPix(conexoes, provedor, cifrador, relogio),
+      provedor,
+      conexoes,
+      pagamentos,
+      relogio,
+    );
     criarCom = (avisos) =>
       new CriarPedido(
         resolucao,
@@ -148,10 +180,13 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
           contadores,
           new ServicoClientes(clientes),
           pedidos,
+          servicoPagamentos,
           new TokensAleatoriosFalso('acompanhar'),
-          new RelogioFixo(AGORA),
+          relogio,
         ),
         avisos,
+        servicoPagamentos,
+        agendador,
       );
     criar = criarCom(notificador);
   });
@@ -407,5 +442,220 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
 
     await expect(criar.executar('ana', entrada())).rejects.toBe(falha);
     expect(notificador.recebidos).toEqual([]);
+  });
+
+  describe('PIX (seção 11.16)', () => {
+    const PIX = { pagamento: { forma: 'pix' } } as const;
+
+    function conectar(tenantId = ana, idConta = 'conta-1'): void {
+      conexoes.conectarPix(tenantId, {
+        provedor: 'mercado_pago',
+        idConta,
+        tokenAcessoCifrado: cifrador.cifrar('acesso-1'),
+        tokenRenovacaoCifrado: cifrador.cifrar('renovacao-1'),
+        expiraEm: new Date('2027-05-20T00:00:00.000Z'),
+        conectadoEm: new Date('2026-11-01T00:00:00.000Z'),
+        credenciaisRecusadasEm: null,
+      });
+    }
+
+    function nadaGravado(): void {
+      expect(contadores.valores.size).toBe(0);
+      expect(clientes.clientes).toEqual([]);
+      expect(pedidos.pedidos).toEqual([]);
+      expect(pagamentos.pagamentos).toEqual([]);
+      expect(conexoes.pedidosGravados.size).toBe(0);
+      expect(agendador.expiracoes).toEqual([]);
+      expect(notificador.recebidos).toEqual([]);
+    }
+
+    beforeEach(() => {
+      loja = { ...RECEBENDO, pixDisponivel: true };
+      conectar();
+      provedor.aoCobrar = (cobranca) =>
+        Promise.resolve({
+          idExterno: '555',
+          copiaECola: 'copia-e-cola',
+          expiraEm: new Date(cobranca.expiraEm.getTime() - 1000),
+        });
+    });
+
+    it('RF06: aguardando pagamento, com o Copia e Cola e a validade do provedor; o pagamento pendente com o total', async () => {
+      const resposta = await criar.executar('ana', entrada(PIX));
+
+      expect(resposta).toMatchObject({
+        numero: 1,
+        status: 'aguardando_pagamento',
+        total: 3500,
+        podeCancelar: true,
+        pix: {
+          copiaECola: 'copia-e-cola',
+          expiraEm: '2026-11-20T22:14:59.000Z',
+        },
+      });
+      expect(pedidos.pedidos[0]).toMatchObject({
+        status: 'aguardando_pagamento',
+        formaPagamento: 'pix',
+        trocoPara: null,
+        historicoStatus: [{ status: 'aguardando_pagamento', em: AGORA }],
+      });
+      expect(pagamentos.pagamentos).toEqual([
+        {
+          id: expect.any(String) as string,
+          tenantId: ana,
+          pedidoId: pedidos.pedidos[0].id,
+          provedor: 'mercado_pago',
+          idConta: 'conta-1',
+          idExterno: '555',
+          copiaECola: 'copia-e-cola',
+          expiraEm: new Date('2026-11-20T22:14:59.000Z'),
+          valor: 3500,
+          situacao: 'pendente',
+        },
+      ]);
+      expect(conexoes.pedidosGravados.get(ana)).toBe(1);
+    });
+
+    it('seção 11.16, passo 8b: cobra o total, com a descrição da loja e a chave <chave>-<total>', async () => {
+      await criar.executar('ana', entrada(PIX));
+
+      expect(provedor.cobrancas.map(({ cobranca }) => cobranca)).toEqual([
+        {
+          valor: 3500,
+          descricao: 'Pedido na Lanche Ana',
+          referencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+          chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7-3500',
+          expiraEm: new Date('2026-11-20T22:15:00.000Z'),
+        },
+      ]);
+    });
+
+    it('RF10: não avisa o painel', async () => {
+      await criar.executar('ana', entrada(PIX));
+
+      expect(notificador.recebidos).toEqual([]);
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('seção 5.4: agenda a expiração do pagamento até a validade, com o número do pedido', async () => {
+      await criar.executar('ana', entrada(PIX));
+
+      expect(agendador.expiracoes).toEqual([
+        {
+          tenantId: ana,
+          pagamentoId: pagamentos.pagamentos[0].id,
+          expiraEm: new Date('2026-11-20T22:14:59.000Z'),
+          numeroPedido: 1,
+        },
+      ]);
+    });
+
+    it('RNF02: a cobrança antes da transação, o pagamento dentro dela e o agendamento depois', async () => {
+      const ordem: string[] = [];
+      const cobrar = provedor.aoCobrar;
+      provedor.aoCobrar = (cobranca) => {
+        ordem.push(`cobrança ${unidade.emAndamento}`);
+        return cobrar(cobranca);
+      };
+      pedidos.aoGravar = () => ordem.push(`pedido ${unidade.emAndamento}`);
+      pagamentos.aoGravar = () =>
+        ordem.push(`pagamento ${unidade.emAndamento}`);
+      agendador.aoAgendar = () =>
+        ordem.push(`agendamento ${unidade.emAndamento}`);
+
+      await criar.executar('ana', entrada(PIX));
+
+      expect(ordem).toEqual([
+        'cobrança false',
+        'pedido true',
+        'pagamento true',
+        'agendamento false',
+      ]);
+    });
+
+    it('seção 11.15: a loja desconectou entre a cobrança e a transação: PIX_INDISPONIVEL e a unidade desfeita', async () => {
+      const cobrar = provedor.aoCobrar;
+      provedor.aoCobrar = (cobranca) => {
+        conexoes.conectarPix(ana, null);
+        return cobrar(cobranca);
+      };
+
+      const erro = await erroDe(criar.executar('ana', entrada(PIX)));
+
+      expect(erro.codigo).toBe('PIX_INDISPONIVEL');
+      expect(unidade.desfeitas).toBe(1);
+      expect(pagamentos.pagamentos).toEqual([]);
+      expect(agendador.expiracoes).toEqual([]);
+    });
+
+    it('seção 11.15: a loja trocou de conta entre a cobrança e a transação: PIX_INDISPONIVEL e a unidade desfeita', async () => {
+      const cobrar = provedor.aoCobrar;
+      provedor.aoCobrar = (cobranca) => {
+        conectar(ana, 'conta-2');
+        return cobrar(cobranca);
+      };
+
+      expect((await erroDe(criar.executar('ana', entrada(PIX)))).codigo).toBe(
+        'PIX_INDISPONIVEL',
+      );
+      expect(unidade.desfeitas).toBe(1);
+      expect(agendador.expiracoes).toEqual([]);
+    });
+
+    it('RF29: loja sem conexão na cobrança: PIX_INDISPONIVEL, sem cobrar nem gravar', async () => {
+      conexoes.conectarPix(ana, null);
+
+      expect((await erroDe(criar.executar('ana', entrada(PIX)))).codigo).toBe(
+        'PIX_INDISPONIVEL',
+      );
+      expect(provedor.cobrancas).toEqual([]);
+      nadaGravado();
+    });
+
+    it('provedor fora: PROVEDOR_PIX_INDISPONIVEL, sem gravar nem consumir o número', async () => {
+      provedor.aoCobrar = () => Promise.reject(new ProvedorIndisponivel());
+
+      expect((await erroDe(criar.executar('ana', entrada(PIX)))).codigo).toBe(
+        'PROVEDOR_PIX_INDISPONIVEL',
+      );
+      expect(unidade.desfeitas).toBe(0);
+      nadaGravado();
+    });
+
+    it('RNF10: a mesma chave de novo devolve o mesmo pedido com o PIX, sem cobrar nem agendar de novo', async () => {
+      const primeiro = await criar.executar('ana', entrada(PIX));
+
+      expect(await criar.executar('ana', entrada(PIX))).toEqual(primeiro);
+      expect(provedor.cobrancas).toHaveLength(1);
+      expect(agendador.expiracoes).toHaveLength(1);
+    });
+
+    it('RNF10: com Dinheiro, a mesma chave de novo devolve o pedido sem consultar pagamento', async () => {
+      loja = RECEBENDO;
+      const primeiro = await criar.executar('ana', entrada());
+      pagamentos.buscarPorPedido = () =>
+        Promise.reject(new Error('não deveria consultar'));
+
+      expect(await criar.executar('ana', entrada())).toEqual(primeiro);
+    });
+
+    it('E3-3: Dinheiro em loja conectada não cobra, não mexe na loja e avisa o painel', async () => {
+      const resposta = await criar.executar('ana', entrada());
+
+      expect(resposta).toMatchObject({ status: 'novo', pix: null });
+      expect(provedor.cobrancas).toEqual([]);
+      expect(conexoes.pedidosGravados.size).toBe(0);
+      expect(notificador.recebidos).toHaveLength(1);
+      expect(notificador.pagamentosAvisados).toEqual([null]);
+    });
+
+    it('o pagamento gravado que não é achado depois da transação é erro, sem agendar', async () => {
+      pagamentos.buscarPorPedido = () => Promise.resolve(null);
+
+      await expect(criar.executar('ana', entrada(PIX))).rejects.toThrow(
+        'O pagamento gravado com o pedido não foi achado.',
+      );
+      expect(agendador.expiracoes).toEqual([]);
+    });
   });
 });

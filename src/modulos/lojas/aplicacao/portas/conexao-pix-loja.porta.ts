@@ -28,6 +28,13 @@ export interface ConexaoPixLoja {
     tokenRenovacaoAnteriorCifrado: string,
     novas: CredenciaisCifradasNovas,
   ): Promise<boolean>;
+  /**
+   * Dentro da unidade de trabalho do pedido PIX: soma 1 em `provedorPix.pedidosGravados` só se a
+   * loja ainda está conectada com a conta `idConta`. A escrita no documento da loja serializa a
+   * criação com a desconexão (seção 11.15, "Corrida com a criação do pedido PIX"). `false`: a loja
+   * desconectou ou trocou de conta.
+   */
+  reservarParaPedido(tenantId: TenantId, idConta: string): Promise<boolean>;
 }
 
 export const CONEXAO_PIX_LOJA = Symbol('CONEXAO_PIX_LOJA');

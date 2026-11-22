@@ -144,4 +144,15 @@ export class RepositorioLojasMongodb
     );
     return atualizouUmDocumento(resultado);
   }
+
+  async reservarParaPedido(
+    tenantId: TenantId,
+    idConta: string,
+  ): Promise<boolean> {
+    const resultado = await this.modelo.updateOne(
+      { _id: tenantId, 'provedorPix.idConta': idConta },
+      { $inc: { 'provedorPix.pedidosGravados': 1 } },
+    );
+    return atualizouUmDocumento(resultado);
+  }
 }

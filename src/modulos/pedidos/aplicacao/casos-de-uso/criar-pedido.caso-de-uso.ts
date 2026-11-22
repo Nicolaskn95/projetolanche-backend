@@ -4,23 +4,33 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { CardapioParaPedido } from '../../../cardapio/aplicacao/portas/cardapio-para-pedido.porta';
 import type { ZonasEntrega } from '../../../entregas/aplicacao/portas/zonas-entrega.porta';
 import type { LojasParaPedido } from '../../../lojas/aplicacao/portas/lojas-para-pedido.porta';
+import type { PagamentosPix } from '../../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
+import { descricaoDaCobranca } from '../../dominio/pagamento-do-pedido';
 import {
   conferirPedido,
   type ContextoDoPedido,
   type Pedido,
+  type PedidoConferido,
 } from '../../dominio/pedido';
 import type { GravacaoPedido } from '../gravacao-pedido';
+import { comPagamento, type PedidoComPagamento } from '../pagamento-do-pedido';
 import { pedidoPublicoDe } from '../pedido-publico';
+import type { AgendadorPix } from '../portas/agendador-pix.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
 import {
   ChaveIdempotenciaJaUsada,
   type RepositorioPedidos,
 } from '../portas/repositorio-pedidos.porta';
 
+/** O contexto da conferência mais o nome da loja, para a descrição da cobrança PIX. */
+type ContextoDaCriacao = ContextoDoPedido & { readonly nome: string };
+
 /**
- * Cria o pedido com Dinheiro ou Cartão na Entrega (RF03 a RF06, RF16, RF20, RF25), na ordem da
- * seção 11.10 do ARQUITETURA.md. Idempotente (RNF10): a chave já usada na loja devolve o pedido
- * criado com ela, sem conferir nada de novo e sem avisar o painel de novo.
+ * Cria o pedido (RF03 a RF06, RF16, RF20, RF25), na ordem das seções 11.10 e 11.16 do
+ * ARQUITETURA.md. Idempotente (RNF10): a chave já usada na loja devolve o pedido criado com ela,
+ * sem conferir nada de novo, sem cobrar de novo e sem avisar o painel de novo. No PIX, a cobrança é
+ * criada antes da transação (RNF02), a expiração é agendada depois dela e o painel não é avisado
+ * (RF10: o pedido só aparece para o lojista depois de pago).
  */
 export class CriarPedido {
   constructor(
@@ -31,6 +41,11 @@ export class CriarPedido {
     private readonly cardapio: CardapioParaPedido,
     private readonly gravacao: GravacaoPedido,
     private readonly notificador: NotificadorPedidos,
+    private readonly pagamentos: Pick<
+      PagamentosPix,
+      'gerarCobranca' | 'buscarPorPedido'
+    >,
+    private readonly agendador: AgendadorPix,
   ) {}
 
   async executar(
@@ -38,17 +53,20 @@ export class CriarPedido {
     entrada: CriarPedidoEntrada,
   ): Promise<PedidoPublico> {
     const tenantId = await this.resolucao.porSlug(slug);
-    return pedidoPublicoDe(await this.pedidoDaChave(tenantId, entrada));
+    const { pedido, pagamento } = await this.pedidoDaChave(tenantId, entrada);
+    return pedidoPublicoDe(pedido, pagamento);
   }
 
   private async pedidoDaChave(
     tenantId: TenantId,
     entrada: CriarPedidoEntrada,
-  ): Promise<Pedido> {
+  ): Promise<PedidoComPagamento> {
     const existente = await this.pedidos.buscarPorChave(tenantId, {
       chaveIdempotencia: entrada.chaveIdempotencia,
     });
-    if (existente !== null) return existente;
+    if (existente !== null) {
+      return comPagamento(this.pagamentos, tenantId, existente);
+    }
     try {
       return await this.criar(tenantId, entrada);
     } catch (erro) {
@@ -61,14 +79,59 @@ export class CriarPedido {
   private async criar(
     tenantId: TenantId,
     entrada: CriarPedidoEntrada,
-  ): Promise<Pedido> {
-    const conferido = conferirPedido(
+  ): Promise<PedidoComPagamento> {
+    const contexto = await this.lerContexto(tenantId, entrada);
+    const conferido = conferirPedido(entrada, contexto);
+    if (conferido.formaPagamento !== 'pix') {
+      const pedido = await this.gravacao.gravar(
+        tenantId,
+        entrada,
+        conferido,
+        null,
+      );
+      this.notificador.pedidoRecebido(tenantId, pedido, null);
+      return { pedido, pagamento: null };
+    }
+    return this.criarComPix(tenantId, entrada, conferido, contexto.nome);
+  }
+
+  /** Passos 8b a 10 da seção 11.16. */
+  private async criarComPix(
+    tenantId: TenantId,
+    entrada: CriarPedidoEntrada,
+    conferido: PedidoConferido,
+    nomeLoja: string,
+  ): Promise<PedidoComPagamento> {
+    const cobranca = await this.pagamentos.gerarCobranca(tenantId, {
+      valor: conferido.total,
+      descricao: descricaoDaCobranca(nomeLoja),
+      chaveIdempotencia: entrada.chaveIdempotencia,
+    });
+    const pedido = await this.gravacao.gravar(
+      tenantId,
       entrada,
-      await this.lerContexto(tenantId, entrada),
+      conferido,
+      cobranca,
     );
-    const pedido = await this.gravacao.gravar(tenantId, entrada, conferido);
-    this.notificador.pedidoRecebido(tenantId, pedido);
-    return pedido;
+    const pagamento = await this.pagamentoGravado(tenantId, pedido);
+    await this.agendador.agendarExpiracao(
+      tenantId,
+      pagamento.id,
+      pagamento.expiraEm,
+      pedido.numero,
+    );
+    return { pedido, pagamento };
+  }
+
+  private async pagamentoGravado(tenantId: TenantId, pedido: Pedido) {
+    const pagamento = await this.pagamentos.buscarPorPedido(
+      tenantId,
+      pedido.id,
+    );
+    if (pagamento === null) {
+      throw new Error('O pagamento gravado com o pedido não foi achado.');
+    }
+    return pagamento;
   }
 
   /**
@@ -78,7 +141,7 @@ export class CriarPedido {
   private async lerContexto(
     tenantId: TenantId,
     { entrega, itens }: CriarPedidoEntrada,
-  ): Promise<ContextoDoPedido> {
+  ): Promise<ContextoDaCriacao> {
     const [loja, zona, produtos] = await Promise.all([
       this.lojas.obter(tenantId),
       entrega.tipo === 'delivery'

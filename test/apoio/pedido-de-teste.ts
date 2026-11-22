@@ -1,4 +1,5 @@
 import type { Pedido } from '../../src/modulos/pedidos/dominio/pedido';
+import type { PagamentoPixDoPedido } from '../../src/modulos/pedidos/dominio/pagamento-do-pedido';
 
 export const ITEM_DE_TESTE = {
   produtoId: 'p-1',
@@ -35,3 +36,11 @@ export const pedidoDeTeste = (campos: Partial<Pedido> = {}): Pedido => ({
   chaveIdempotencia: 'chave',
   ...campos,
 });
+
+/** Pagamento PIX pendente de um pedido, como `PagamentosPix.buscarPorPedido` devolve. */
+export const PAGAMENTO_PIX_DE_TESTE: PagamentoPixDoPedido = {
+  provedor: 'mercado_pago',
+  situacao: 'pendente',
+  copiaECola: '00020126580014br.gov.bcb.pix-teste',
+  expiraEm: new Date('2026-11-20T22:15:00.000Z'),
+};

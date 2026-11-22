@@ -55,14 +55,6 @@ export function lojaIndisponivel(mensagem: string): ErroAplicacao {
   return new ErroAplicacao('LOJA_INDISPONIVEL', mensagem);
 }
 
-/** Forma `pix` com a loja sem o provedor conectado (RF06, RF29; seção 11.16, passo 8a). */
-export const pixIndisponivel = fabricaErroDeCampo(
-  'PIX_INDISPONIVEL',
-  'Esta loja não está aceitando PIX agora. Escolha outra forma de pagamento.',
-  'pagamento.forma',
-  'Escolha outra forma de pagamento.',
-);
-
 /** Bairro fora da área de entrega: o Delivery é bloqueado e a Retirada é oferecida (RF20). */
 export const bairroNaoAtendido = fabricaErroDeCampo(
   'BAIRRO_NAO_ATENDIDO',

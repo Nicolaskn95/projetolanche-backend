@@ -19,6 +19,7 @@ import {
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
 
 const CRIADO_EM = new Date('2026-11-20T22:00:00.000Z');
 const AGORA = new Date('2026-11-20T22:05:00.000Z');
@@ -41,6 +42,25 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
   let recusar: RecusarPedido;
   let cancelar: CancelarPedidoLoja;
 
+  let pagamentos: RepositorioPagamentosMemoria;
+
+  /** Pedido PIX já pago (o que B24 grava): `novo` com o pagamento `aprovado` na loja `tenantId`. */
+  async function gravarPixPago(id: string, tenantId = ANA): Promise<void> {
+    gravar({ id, formaPagamento: 'pix' });
+    await pagamentos.inserir(tenantId, {
+      pedidoId: id,
+      provedor: 'mercado_pago',
+      idConta: 'conta-1',
+      idExterno: `pix-${id}`,
+      copiaECola: 'copia-e-cola',
+      expiraEm: new Date('2026-11-20T22:15:00.000Z'),
+      valor: 1500,
+    });
+    pagamentos.pagamentos = pagamentos.pagamentos.map((p) =>
+      p.pedidoId === id ? { ...p, situacao: 'aprovado' } : p,
+    );
+  }
+
   function gravar(campos: Partial<Pedido> = {}, tenantId = ANA): void {
     pedidos.pedidos.push({
       ...pedidoDeTeste({
@@ -54,7 +74,9 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
   beforeEach(() => {
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
+    pagamentos = new RepositorioPagamentosMemoria();
     loja = {
+      nome: 'Lanche Ana',
       indisponibilidade: null,
       pixDisponivel: false,
       pedidoMinimo: 0,
@@ -69,8 +91,13 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       },
     };
     const relogio = new RelogioFixo(AGORA);
-    const mudanca = new MudancaNoPainel(pedidos, relogio, notificador);
-    listar = new ListarPedidosPainel(pedidos, relogio);
+    const mudanca = new MudancaNoPainel(
+      pedidos,
+      relogio,
+      notificador,
+      pagamentos,
+    );
+    listar = new ListarPedidosPainel(pedidos, relogio, pagamentos);
     avancar = new AvancarStatusPedido(lojas, mudanca);
     recusar = new RecusarPedido(mudanca);
     cancelar = new CancelarPedidoLoja(mudanca);
@@ -106,6 +133,42 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
           podeCancelar: true,
         },
       });
+    });
+  });
+
+  describe('pagamento PIX no painel (RF10, seção 11.16)', () => {
+    it('a lista traz a situação do PIX de cada pedido PIX e null nos demais', async () => {
+      await gravarPixPago('pedido-pix');
+      gravar({ id: 'pedido-cartao' });
+
+      const { pedidos: lista } = await listar.executar(ANA);
+
+      expect(lista.map(({ id, pagamento }) => [id, pagamento.pix])).toEqual([
+        ['pedido-pix', { provedor: 'mercado_pago', situacao: 'aprovado' }],
+        ['pedido-cartao', null],
+      ]);
+    });
+
+    it('RNF14: pagamento de outra loja com o mesmo pedidoId não aparece', async () => {
+      await gravarPixPago('pedido-pix', tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb'));
+
+      const { pedidos: lista } = await listar.executar(ANA);
+
+      expect(lista[0].pagamento.pix).toBeNull();
+    });
+
+    it('a mudança de status devolve e avisa com a situação do PIX', async () => {
+      await gravarPixPago('pedido-pix');
+
+      const resposta = await avancar.executar(ANA, 'pedido-pix', 'confirmado');
+
+      expect(resposta.pagamento.pix).toEqual({
+        provedor: 'mercado_pago',
+        situacao: 'aprovado',
+      });
+      expect(notificador.pagamentosAvisados).toEqual([
+        expect.objectContaining({ situacao: 'aprovado' }),
+      ]);
     });
   });
 

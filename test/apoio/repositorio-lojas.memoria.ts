@@ -120,4 +120,17 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     this.conectarPix(tenantId, { ...atual, ...novas });
     return Promise.resolve(true);
   }
+
+  /** Como o `$inc` condicionado ao `idConta`: a contagem fica em `pedidosGravados`. */
+  readonly pedidosGravados = new Map<TenantId, number>();
+
+  reservarParaPedido(tenantId: TenantId, idConta: string): Promise<boolean> {
+    const atual = this.lojas.find((loja) => loja.id === tenantId)?.provedorPix;
+    if (atual?.idConta !== idConta) return Promise.resolve(false);
+    this.pedidosGravados.set(
+      tenantId,
+      (this.pedidosGravados.get(tenantId) ?? 0) + 1,
+    );
+    return Promise.resolve(true);
+  }
 }

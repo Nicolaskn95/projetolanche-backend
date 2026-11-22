@@ -1,9 +1,13 @@
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { Loja } from '../../dominio/loja';
 
-/** O que a criação e a confirmação do pedido precisam da loja, no instante do relógio. */
+/**
+ * O que a criação e a confirmação do pedido precisam da loja, no instante do relógio. O nome vai na
+ * descrição da cobrança PIX (seção 11.16, passo 8b).
+ */
 export interface LojaParaPedido extends Pick<
   Loja,
+  | 'nome'
   | 'pedidoMinimo'
   | 'tempoEstimadoEntregaMinutos'
   | 'tempoEstimadoRetiradaMinutos'

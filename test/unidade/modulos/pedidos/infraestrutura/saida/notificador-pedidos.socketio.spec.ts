@@ -15,6 +15,7 @@ import { EmissorTempoRealMemoria } from '../../../../../apoio/emissor-tempo-real
 import {
   pedidoDeTeste,
   ITEM_DE_TESTE,
+  PAGAMENTO_PIX_DE_TESTE,
 } from '../../../../../apoio/pedido-de-teste';
 import { RegistroFalso } from '../../../../../apoio/registro.falso';
 
@@ -46,14 +47,14 @@ describe('NotificadorPedidosSocketio (RF09, RF17)', () => {
   });
 
   it('pedido recebido: pedido:recebido na sala da loja do /painel, com a carga do contrato', () => {
-    notificador.pedidoRecebido(ANA, PEDIDO);
+    notificador.pedidoRecebido(ANA, PEDIDO, null);
 
     expect(emissor.emitidos).toEqual([
       {
         namespace: '/painel',
         sala: 'loja:aaaaaaaaaaaaaaaaaaaaaaaa',
         nomeEvento: 'pedido:recebido',
-        carga: { pedido: pedidoPainelDe(PEDIDO) },
+        carga: { pedido: pedidoPainelDe(PEDIDO, null) },
       },
     ]);
     expect(eventoPedidoRecebido.carga.parse(emissor.emitidos[0].carga)).toEqual(
@@ -64,20 +65,20 @@ describe('NotificadorPedidosSocketio (RF09, RF17)', () => {
   it('pedido atualizado: pedido:atualizado no /painel da loja e no /acompanhamento do pedido', () => {
     const confirmado = { ...PEDIDO, status: 'confirmado' as const };
 
-    notificador.pedidoAtualizado(ANA, confirmado);
+    notificador.pedidoAtualizado(ANA, confirmado, null);
 
     expect(emissor.emitidos).toEqual([
       {
         namespace: '/painel',
         sala: 'loja:aaaaaaaaaaaaaaaaaaaaaaaa',
         nomeEvento: 'pedido:atualizado',
-        carga: { pedido: pedidoPainelDe(confirmado) },
+        carga: { pedido: pedidoPainelDe(confirmado, null) },
       },
       {
         namespace: '/acompanhamento',
         sala: 'pedido:cccccccccccccccccccccccc',
         nomeEvento: 'pedido:atualizado',
-        carga: { pedido: pedidoPublicoDe(confirmado) },
+        carga: { pedido: pedidoPublicoDe(confirmado, null) },
       },
     ]);
     expect(
@@ -90,11 +91,31 @@ describe('NotificadorPedidosSocketio (RF09, RF17)', () => {
     ).toEqual(cargaPedidoPublicoSchema.parse(emissor.emitidos[1].carga));
   });
 
+  it('seção 11.16: com PIX, a carga do painel traz a situação e a do acompanhamento, o Copia e Cola', () => {
+    const aguardando = {
+      ...PEDIDO,
+      status: 'aguardando_pagamento' as const,
+      formaPagamento: 'pix' as const,
+    };
+
+    notificador.pedidoAtualizado(ANA, aguardando, PAGAMENTO_PIX_DE_TESTE);
+
+    const [painel, acompanhamento] = emissor.emitidos.map(({ carga }) => carga);
+    expect(cargaPedidoPainelSchema.parse(painel).pedido.pagamento.pix).toEqual({
+      provedor: 'mercado_pago',
+      situacao: 'pendente',
+    });
+    expect(cargaPedidoPublicoSchema.parse(acompanhamento).pedido.pix).toEqual({
+      copiaECola: PAGAMENTO_PIX_DE_TESTE.copiaECola,
+      expiraEm: PAGAMENTO_PIX_DE_TESTE.expiraEm.toISOString(),
+    });
+  });
+
   it('RNF02: o emissor que lança não sai do notificador; a falha vai para o log de erro', () => {
     emissor.falhar = true;
 
-    expect(() => notificador.pedidoRecebido(ANA, PEDIDO)).not.toThrow();
-    expect(() => notificador.pedidoAtualizado(ANA, PEDIDO)).not.toThrow();
+    expect(() => notificador.pedidoRecebido(ANA, PEDIDO, null)).not.toThrow();
+    expect(() => notificador.pedidoAtualizado(ANA, PEDIDO, null)).not.toThrow();
     expect(registro.erros).toEqual([
       expect.stringContaining('pedido:recebido em /painel'),
       expect.stringContaining('pedido:atualizado em /painel'),
@@ -108,7 +129,7 @@ describe('NotificadorPedidosSocketio (RF09, RF17)', () => {
   it('a falha do aviso ao painel não impede o do acompanhamento', () => {
     emissor.falharEm = '/painel';
 
-    notificador.pedidoAtualizado(ANA, PEDIDO);
+    notificador.pedidoAtualizado(ANA, PEDIDO, null);
 
     expect(emissor.emitidos.map((e) => e.namespace)).toEqual([
       '/acompanhamento',

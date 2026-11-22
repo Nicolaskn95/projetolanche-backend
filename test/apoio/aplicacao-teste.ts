@@ -18,11 +18,13 @@ import {
 /**
  * Sobe a aplicação inteira, como o main.ts, contra os serviços de teste do docker-compose.
  * `ajustes` troca partes da configuração (ex: um Redis inalcançável); `relogio`, quando
- * informado, substitui o relógio do sistema, para o teste fazer o tempo passar.
+ * informado, substitui o relógio do sistema, para o teste fazer o tempo passar; `substituicoes`
+ * troca outros provedores (ex: um adaptador com tempo limite curto).
  */
 export async function subirAplicacao(
   ajustes: Partial<Configuracao> = {},
   relogio?: Relogio,
+  substituicoes: readonly (readonly [symbol, unknown])[] = [],
 ): Promise<INestApplication<App>> {
   const configuracao = { ...lerConfiguracao(process.env), ...ajustes };
   const construtor = Test.createTestingModule({ imports: [AppModule] })
@@ -30,6 +32,9 @@ export async function subirAplicacao(
     .useValue(configuracao);
   if (relogio !== undefined) {
     construtor.overrideProvider(RELOGIO).useValue(relogio);
+  }
+  for (const [token, valor] of substituicoes) {
+    construtor.overrideProvider(token).useValue(valor);
   }
   const modulo = await construtor.compile();
   const app = modulo.createNestApplication<NestExpressApplication>({

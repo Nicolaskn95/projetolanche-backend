@@ -15,6 +15,8 @@ export interface RespostaSimulada {
   /** Corpo enviado como está, para simular resposta que não é JSON. */
   readonly texto?: string;
   readonly esperaMs?: number;
+  /** Roda antes de responder, para o teste mudar o banco no meio da chamada (seção 11.15). */
+  readonly antes?: () => Promise<void>;
 }
 
 /**
@@ -41,11 +43,14 @@ export async function subirMercadoPagoSimulado() {
         status: 404,
         corpo: { message: 'não cadastrado no simulado' },
       };
-      setTimeout(() => {
+      const responder = () => {
         resposta.writeHead(simulada.status, {
           'Content-Type': 'application/json',
         });
         resposta.end(simulada.texto ?? JSON.stringify(simulada.corpo ?? {}));
+      };
+      setTimeout(() => {
+        void (simulada.antes ?? (() => Promise.resolve()))().then(responder);
       }, simulada.esperaMs ?? 0);
     });
   });

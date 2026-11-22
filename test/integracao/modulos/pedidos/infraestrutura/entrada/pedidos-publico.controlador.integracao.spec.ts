@@ -15,7 +15,6 @@ import {
   type EnderecoEntrega,
   type PedidoPublico,
 } from '../../../../../../src/contratos';
-import type { TenantId } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { MODELO_CATEGORIAS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/categorias.esquema';
 import { MODELO_GRUPOS_OPCOES } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/grupos-opcoes.esquema';
 import { MODELO_PRODUTOS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/produtos.esquema';
@@ -28,7 +27,6 @@ import {
   NOTIFICADOR_PEDIDOS,
   type NotificadorPedidos,
 } from '../../../../../../src/modulos/pedidos/aplicacao/portas/notificador-pedidos.porta';
-import type { Pedido } from '../../../../../../src/modulos/pedidos/dominio/pedido';
 import {
   MODELO_CONTADORES,
   type DocumentoContador,
@@ -84,7 +82,10 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
   let pedidos: Model<DocumentoPedido>;
   let clientes: Model<DocumentoCliente>;
   let contadores: Model<DocumentoContador>;
-  let aviso: jest.SpyInstance<void, [TenantId, Pedido]>;
+  let aviso: jest.SpyInstance<
+    void,
+    Parameters<NotificadorPedidos['pedidoRecebido']>
+  >;
   let tokenAna: string;
   let burger: string;
   let bacon: { grupoId: string; opcaoId: string };

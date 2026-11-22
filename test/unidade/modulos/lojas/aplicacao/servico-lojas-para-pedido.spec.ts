@@ -50,10 +50,11 @@ describe('ServicoLojasParaPedido (porta LojasParaPedido; ARQUITETURA-BACKEND.md,
     return loja.id;
   }
 
-  it('loja recebendo pedidos: sem indisponibilidade, com o pedido mínimo e os tempos (RF25)', async () => {
+  it('loja recebendo pedidos: o nome (descrição do PIX), sem indisponibilidade, com o pedido mínimo e os tempos (RF25)', async () => {
     const id = await lojaAberta();
 
     expect(await servico.obter(id)).toEqual({
+      nome: 'Lanche Ana',
       indisponibilidade: null,
       pixDisponivel: false,
       pedidoMinimo: 3000,

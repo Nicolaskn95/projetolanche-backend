@@ -47,7 +47,10 @@ describe('acompanhamento e cancelamento pelo cliente (aplicação inteira, Mongo
   let app: INestApplication<App>;
   let pedidos: Model<DocumentoPedido>;
   let repositorio: RepositorioPedidos;
-  let aviso: jest.SpyInstance<void, [TenantId, Pedido]>;
+  let aviso: jest.SpyInstance<
+    void,
+    Parameters<NotificadorPedidos['pedidoRecebido']>
+  >;
   let ana: TenantId;
 
   const caminho = (slug: string, token: string) =>

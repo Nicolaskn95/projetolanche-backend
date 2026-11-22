@@ -7,6 +7,7 @@ import type { ProdutoParaPedido } from '../../../../../src/modulos/cardapio/domi
 import {
   conferirPedido,
   novoPedido,
+  statusInicial,
   type ContextoDoPedido,
 } from '../../../../../src/modulos/pedidos/dominio/pedido';
 
@@ -283,5 +284,34 @@ describe('novoPedido (ARQUITETURA.md, seção 11.10, "Pedido gravado")', () => {
       tokenAcompanhamento: 'token',
       chaveIdempotencia: 'chave',
     });
+  });
+
+  it('com PIX, nasce aguardando o pagamento, com esse status no histórico (seção 11.16, passo 9)', () => {
+    const instante = new Date('2026-11-20T22:00:00.000Z');
+    const pedido = novoPedido({
+      conferido: conferirPedido(
+        entrada({ pagamento: { forma: 'pix' } }),
+        contexto({ pixDisponivel: true }),
+      ),
+      numero: 7,
+      clienteId: 'c-1',
+      cliente: { nome: 'Carla', whatsapp: '13999990000' },
+      tokenAcompanhamento: 'token',
+      chaveIdempotencia: 'chave',
+      instante,
+    });
+
+    expect(pedido.status).toBe('aguardando_pagamento');
+    expect(pedido.historicoStatus).toEqual([
+      { status: 'aguardando_pagamento', em: instante },
+    ]);
+  });
+});
+
+describe('statusInicial (seções 11.10 e 11.16)', () => {
+  it('PIX aguarda o pagamento; Dinheiro e Cartão na Entrega nascem novos', () => {
+    expect(statusInicial('pix')).toBe('aguardando_pagamento');
+    expect(statusInicial('dinheiro')).toBe('novo');
+    expect(statusInicial('cartao_entrega')).toBe('novo');
   });
 });

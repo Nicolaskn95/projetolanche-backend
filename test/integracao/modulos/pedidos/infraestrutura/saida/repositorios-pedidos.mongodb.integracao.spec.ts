@@ -1,3 +1,4 @@
+import { CriptografiaModule } from '../../../../../../src/compartilhado/criptografia/criptografia.module';
 import { getModelToken } from '@nestjs/mongoose';
 import type { TestingModule } from '@nestjs/testing';
 import { Types, type Model } from 'mongoose';
@@ -97,7 +98,7 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
   let modelo: Model<DocumentoPedido>;
 
   beforeAll(async () => {
-    modulo = await compilarComBanco(PedidosModule);
+    modulo = await compilarComBanco(CriptografiaModule, PedidosModule);
     pedidos = modulo.get(REPOSITORIO_PEDIDOS, { strict: false });
     contadores = modulo.get(REPOSITORIO_CONTADORES, { strict: false });
     unidade = modulo.get(UNIDADE_TRABALHO, { strict: false });

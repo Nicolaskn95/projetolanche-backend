@@ -6,6 +6,7 @@ import {
   cancelamentoPeloCliente,
   comMudanca,
 } from '../../dominio/mudanca-status';
+import { comPagamento, type LeituraPagamentos } from '../pagamento-do-pedido';
 import { pedidoDoAcompanhamento } from '../pedido-do-acompanhamento';
 import { pedidoPublicoDe } from '../pedido-publico';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
@@ -22,6 +23,7 @@ export class CancelarPedidoCliente {
     private readonly pedidos: RepositorioPedidos,
     private readonly relogio: Relogio,
     private readonly notificador: NotificadorPedidos,
+    private readonly pagamentos: LeituraPagamentos,
   ) {}
 
   async executar(
@@ -39,7 +41,12 @@ export class CancelarPedidoCliente {
       throw clienteNaoPodeCancelar();
     }
     const cancelado = comMudanca(pedido, mudanca);
-    this.notificador.pedidoAtualizado(tenantId, cancelado);
-    return pedidoPublicoDe(cancelado);
+    const { pagamento } = await comPagamento(
+      this.pagamentos,
+      tenantId,
+      cancelado,
+    );
+    this.notificador.pedidoAtualizado(tenantId, cancelado, pagamento);
+    return pedidoPublicoDe(cancelado, pagamento);
   }
 }

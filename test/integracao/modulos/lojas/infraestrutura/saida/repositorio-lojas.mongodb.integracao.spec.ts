@@ -397,5 +397,31 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
         await repositorio.obter(tenantIdDe('ffffffffffffffffffffffff')),
       ).toBeNull();
     });
+
+    it('seção 11.15: reservar para o pedido soma 1 em pedidosGravados só com a mesma conta', async () => {
+      const { ana } = await duasLojas();
+      const contagem = async () =>
+        (await modelo.findById(ana).lean())?.provedorPix as
+          (ConexaoPix & { pedidosGravados?: number }) | null;
+      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(false);
+      await repositorio.salvar(ana, CONEXAO);
+      expect((await contagem())?.pedidosGravados).toBeUndefined();
+
+      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(true);
+      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(true);
+      expect(await repositorio.reservarParaPedido(ana, '456')).toBe(false);
+
+      expect((await contagem())?.pedidosGravados).toBe(2);
+    });
+
+    it('isolamento (RNF14): reservar com o tenantId de outra loja não mexe na conexão dela', async () => {
+      const { ana, beto } = await duasLojas();
+      await repositorio.salvar(ana, CONEXAO);
+
+      expect(await repositorio.reservarParaPedido(beto, '123')).toBe(false);
+      expect(
+        (await modelo.findById(ana).lean())?.provedorPix,
+      ).not.toHaveProperty('pedidosGravados');
+    });
   });
 });

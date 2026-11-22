@@ -72,7 +72,9 @@ const enderecoEsquema = new Schema<EnderecoLoja>(
   },
   { _id: false },
 );
-const provedorPixEsquema = new Schema<ConexaoPix>(
+const provedorPixEsquema = new Schema<
+  ConexaoPix & { pedidosGravados?: number }
+>(
   {
     provedor: { type: String, enum: PROVEDORES_PIX, required: true },
     idConta: textoObrigatorio,
@@ -81,6 +83,8 @@ const provedorPixEsquema = new Schema<ConexaoPix>(
     expiraEm: { type: Date, required: true },
     conectadoEm: { type: Date, required: true },
     credenciaisRecusadasEm: { type: Date, default: null },
+    /** Só o `$inc` de cada pedido PIX o cria (seção 11.15); sem ele no esquema, o Mongoose descarta o `$inc`. */
+    pedidosGravados: { type: Number },
   },
   { _id: false },
 );
