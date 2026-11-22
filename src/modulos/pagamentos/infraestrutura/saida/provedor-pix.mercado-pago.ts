@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { rotaReceberWebhookPixMercadoPago } from '../../../../contratos';
 import type { ConfiguracaoMercadoPago } from '../../../../compartilhado/configuracao/configuracao';
+import { lerJson } from '../../../../compartilhado/http/ler-json';
 import { comTempoLimite } from '../../../../compartilhado/tempo/com-tempo-limite';
 import type { Relogio } from '../../../../compartilhado/tempo/relogio.porta';
 import {
@@ -298,13 +299,4 @@ function cabecalhosDe(
     ...(tokenAcesso && { Authorization: `Bearer ${tokenAcesso}` }),
     ...(chaveIdempotencia && { 'X-Idempotency-Key': chaveIdempotencia }),
   };
-}
-
-/** Corpo que não é JSON vira `null` e cai na regra de resposta inesperada. */
-function lerJson(texto: string): unknown {
-  try {
-    return JSON.parse(texto);
-  } catch {
-    return null;
-  }
 }

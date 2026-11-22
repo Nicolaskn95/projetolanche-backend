@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { lerJson } from '../../../../compartilhado/http/ler-json';
 import { ufSchema, type Cep, type EnderecoCep } from '../../../../contratos';
 
 /** O que o ViaCEP respondeu dentro do tempo limite. */
@@ -37,14 +38,6 @@ const encontradoSchema = z
   );
 
 const respostaViaCepSchema = z.union([naoEncontradoSchema, encontradoSchema]);
-
-function lerJson(texto: string): unknown {
-  try {
-    return JSON.parse(texto);
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Converte a resposta do ViaCEP (seção 11.9, item 3; ARQUITETURA-BACKEND.md, 2.6). `null` quando o
