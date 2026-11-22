@@ -182,13 +182,14 @@ export class ServicoPagamentosPix implements PagamentosPix {
     { idConta, tokenAcesso }: CredenciaisProvedor,
     { valor, descricao, chaveIdempotencia }: PedidoDeCobranca,
   ): Promise<CobrancaGerada> {
+    const expiraEm = expiracaoDaCobranca(this.relogio.agora());
     const cobranca = await this.provedor.criarCobranca(tokenAcesso, {
       valor,
       descricao,
       referencia: chaveIdempotencia,
       chaveIdempotencia: chaveIdempotenciaCobranca(chaveIdempotencia, valor),
-      expiraEm: expiracaoDaCobranca(this.relogio.agora()),
+      expiraEm,
     });
-    return { provedor: this.provedor.nome, idConta, ...cobranca };
+    return { provedor: this.provedor.nome, idConta, ...cobranca, expiraEm };
   }
 }

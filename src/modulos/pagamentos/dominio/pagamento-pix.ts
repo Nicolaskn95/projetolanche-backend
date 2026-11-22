@@ -7,7 +7,7 @@ export interface CobrancaGerada {
   readonly idConta: string;
   readonly idExterno: string;
   readonly copiaECola: string;
-  /** A validade que o provedor devolveu. */
+  /** O fim da validade do pedido (o nosso, não o do provedor). */
   readonly expiraEm: Date;
 }
 

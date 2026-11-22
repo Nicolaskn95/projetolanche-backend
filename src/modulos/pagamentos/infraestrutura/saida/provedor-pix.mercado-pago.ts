@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { vencimentoNoProvedor } from '../../dominio/cobranca';
+
 import { rotaReceberWebhookPixMercadoPago } from '../../../../contratos';
 import type { ConfiguracaoMercadoPago } from '../../../../compartilhado/configuracao/configuracao';
 import { lerJson } from '../../../../compartilhado/http/ler-json';
@@ -55,7 +57,6 @@ const tokensComContaSchema = tokensSchema.extend({
 });
 const cobrancaSchema = z.object({
   id: z.union([z.number(), z.string()]),
-  date_of_expiration: z.string(),
   point_of_interaction: z.object({
     transaction_data: z.object({ qr_code: z.string().min(1) }),
   }),
@@ -150,7 +151,7 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
         notification_url:
           this.urlApiPublica + rotaReceberWebhookPixMercadoPago.caminho,
         external_reference: cobranca.referencia,
-        date_of_expiration: cobranca.expiraEm
+        date_of_expiration: vencimentoNoProvedor(cobranca.expiraEm)
           .toISOString()
           .replace('Z', '+00:00'),
       },
@@ -160,7 +161,6 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     return {
       idExterno: String(dados.id),
       copiaECola: dados.point_of_interaction.transaction_data.qr_code,
-      expiraEm: this.dataDe(dados.date_of_expiration),
     };
   }
 
@@ -251,12 +251,6 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     const dados = esquema.safeParse(corpo);
     if (status >= 300 || !dados.success) throw new ProvedorIndisponivel();
     return dados.data;
-  }
-
-  private dataDe(texto: string): Date {
-    const data = new Date(texto);
-    if (Number.isNaN(data.getTime())) throw new ProvedorIndisponivel();
-    return data;
   }
 
   /** Tempo esgotado, erro de rede e 5xx viram ProvedorIndisponivel. */

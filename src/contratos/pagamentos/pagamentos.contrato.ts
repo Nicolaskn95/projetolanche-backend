@@ -29,8 +29,8 @@ export const ROTULOS_PROVEDOR_PIX = {
   mercado_pago: 'Mercado Pago',
 } as const satisfies Record<ProvedorPix, string>;
 
-/** Validade do QR Code PIX, em minutos (seção 5.4: "expira em 15 minutos", premissa). */
-export const MINUTOS_EXPIRACAO_PIX = 15;
+/** Validade do QR Code PIX, em minutos (seção 5.4: "expira em 30 minutos"; mínimo do Mercado Pago). */
+export const MINUTOS_EXPIRACAO_PIX = 30;
 
 /**
  * Página do painel para onde o provedor devolve o lojista depois da autorização (RF29, OAuth). O back-end
@@ -183,7 +183,7 @@ export const rotaDesconectarProvedorPix = {
   acesso: 'lojista',
   descricao:
     'Desconecta a loja do provedor PIX (RF29: "pode desconectar"). Recusada com PEDIDOS_PIX_AGUARDANDO_PAGAMENTO ' +
-    'enquanto a loja tiver pedido em `aguardando_pagamento` (espera de no máximo 15 minutos, seção 5.4). Sem esses ' +
+    'enquanto a loja tiver pedido em `aguardando_pagamento` (espera de no máximo 30 minutos, seção 5.4). Sem esses ' +
     'pedidos, apaga as credenciais na hora: o PIX sai do checkout e a situação passa a `desconectado`. Estornos ' +
     'pedidos depois disso ficam `estorno_falhou` (o lojista devolve pela conta dele no provedor). Loja já ' +
     'desconectada também responde 204.',

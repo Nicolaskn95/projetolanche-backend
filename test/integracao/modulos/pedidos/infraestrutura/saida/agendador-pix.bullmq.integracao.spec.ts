@@ -61,7 +61,7 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
   });
 
   it('seção 5.4: o job fica atrasado até a validade, com o jobId do pagamento, e repetir não duplica', async () => {
-    const validade = new Date(AGORA.getTime() + 15 * 60_000);
+    const validade = new Date(AGORA.getTime() + 30 * 60_000);
 
     await agendador.agendarExpiracao(ANA, 'pag-1', validade, 7);
     await agendador.agendarExpiracao(ANA, 'pag-1', validade, 7);
@@ -70,7 +70,10 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
     expect(job).toMatchObject({
       name: 'expirar-pagamento',
       data: { tenantId: ANA, pagamentoId: 'pag-1' },
-      opts: expect.objectContaining({ delay: 900_000, attempts: 5 }) as unknown,
+      opts: expect.objectContaining({
+        delay: 1_800_000,
+        attempts: 5,
+      }) as unknown,
     });
     expect(await fila.getDelayedCount()).toBe(1);
   });

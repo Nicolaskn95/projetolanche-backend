@@ -21,14 +21,13 @@ export interface NovaCobranca {
   readonly referencia: string;
   /** Repetir a mesma chave devolve a mesma cobrança (RNF10). */
   readonly chaveIdempotencia: string;
+  /** O fim da validade do pedido; o adaptador soma a margem do provedor (seção 11.16). */
   readonly expiraEm: Date;
 }
 
 export interface Cobranca {
   readonly idExterno: string;
   readonly copiaECola: string;
-  /** A validade que o provedor registrou. */
-  readonly expiraEm: Date;
 }
 
 export type {

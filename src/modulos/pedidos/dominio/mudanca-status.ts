@@ -12,7 +12,7 @@ export const MOTIVO_CANCELAMENTO_CLIENTE = 'Cancelado pelo cliente.';
 
 /** Motivo gravado quando o PIX expira sem pagamento (seção 5.1: Cancelado por "PIX expirado"). */
 export const MOTIVO_PIX_EXPIRADO =
-  'O pagamento PIX não foi confirmado em 15 minutos.';
+  'O pagamento PIX não foi confirmado em 30 minutos.';
 
 /** Campos gravados junto com o status, quando for o caso (ARQUITETURA.md, seção 11.11, passo 3). */
 export type CamposDaMudanca = Partial<

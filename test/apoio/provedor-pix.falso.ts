@@ -23,7 +23,6 @@ export class ProvedorPixFalso implements ProvedorPix {
     Promise.resolve({
       idExterno: `pix-${this.cobrancas.length}`,
       copiaECola: `copia-e-cola-${cobranca.chaveIdempotencia}`,
-      expiraEm: cobranca.expiraEm,
     });
   aoTrocarCodigo: (codigo: string) => Promise<CredenciaisProvedor> = () =>
     Promise.resolve({

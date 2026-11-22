@@ -69,13 +69,12 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
   });
 
   describe('gerarCobranca (passo 8b)', () => {
-    it('cobra com o token da loja, a chave <chave>-<total>, a referência e a validade de 15 minutos', async () => {
+    it('cobra com o token da loja, a chave <chave>-<total>, a referência e a validade de 30 minutos', async () => {
       conectar();
       provedor.aoCobrar = () =>
         Promise.resolve({
           idExterno: '555',
           copiaECola: 'copia',
-          expiraEm: new Date('2026-11-21T22:14:59.000Z'),
         });
 
       expect(await servico.gerarCobranca(ANA, COBRANCA)).toEqual({
@@ -83,7 +82,7 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
         idConta: 'conta-1',
         idExterno: '555',
         copiaECola: 'copia',
-        expiraEm: new Date('2026-11-21T22:14:59.000Z'),
+        expiraEm: new Date('2026-11-21T22:30:00.000Z'),
       });
       expect(provedor.cobrancas).toEqual([
         {
@@ -93,7 +92,7 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
             descricao: 'Pedido na Lanche Ana',
             referencia: 'chave-1',
             chaveIdempotencia: 'chave-1-3500',
-            expiraEm: new Date('2026-11-21T22:15:00.000Z'),
+            expiraEm: new Date('2026-11-21T22:30:00.000Z'),
           },
         },
       ]);

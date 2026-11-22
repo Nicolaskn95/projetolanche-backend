@@ -65,8 +65,8 @@ import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 
 /** Sábado, 14/11/2026, 19:30 em São Paulo; a loja abre no sábado das 18:00 às 23:00. */
 const SABADO_19H30 = new Date('2026-11-14T22:30:00.000Z');
-/** Validade devolvida pelo provedor: 1 segundo antes dos 15 minutos pedidos. */
-const VALIDADE_DO_PROVEDOR = '2026-11-14T22:44:59.000Z';
+/** Validade do pedido: 30 minutos depois da criação (o provedor recebe 1 minuto a mais). */
+const VALIDADE_DO_PEDIDO = '2026-11-14T23:00:00.000Z';
 const TEMPO_LIMITE_TESTE_MS = 500;
 const COBRANCA = '/v1/payments';
 const SEM_DIA = {
@@ -160,7 +160,6 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       corpo: {
         id,
         status: 'pending',
-        date_of_expiration: '2026-11-14T19:44:59.000-03:00',
         point_of_interaction: {
           transaction_data: { qr_code: '00020126580014br.gov.bcb.pix0136' },
         },
@@ -301,7 +300,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
   });
 
   describe('201', () => {
-    it('RF06: aguardando pagamento, com o Copia e Cola e a validade do provedor; o pagamento pendente com o total', async () => {
+    it('RF06: aguardando pagamento, com o Copia e Cola e a validade do pedido; o pagamento pendente com o total', async () => {
       const pedido = await criado(entrada());
 
       expect(pedido).toMatchObject({
@@ -310,7 +309,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         podeCancelar: true,
         pix: {
           copiaECola: '00020126580014br.gov.bcb.pix0136',
-          expiraEm: VALIDADE_DO_PROVEDOR,
+          expiraEm: VALIDADE_DO_PEDIDO,
         },
       });
       const [pagamento] = await pagamentos.find({}).lean();
@@ -320,7 +319,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         idConta: '998877',
         valor: 4000,
         situacao: 'pendente',
-        expiraEm: new Date(VALIDADE_DO_PROVEDOR),
+        expiraEm: new Date(VALIDADE_DO_PEDIDO),
       });
       expect(cobrancasRecebidas()[0].corpo).toMatchObject({
         transaction_amount: 40,
@@ -360,7 +359,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         name: 'expirar-pagamento',
         data: { pagamentoId: pagamento._id.toHexString() },
         opts: expect.objectContaining({
-          delay: 14 * 60_000 + 59_000,
+          delay: 30 * 60_000,
         }) as unknown,
       });
     });
@@ -637,7 +636,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       expect((await pagamentos.findOne({}).lean())?.situacao).toBe('expirado');
       expect(await pedidoGravado()).toMatchObject({
         status: 'cancelado',
-        motivoCancelamento: 'O pagamento PIX não foi confirmado em 15 minutos.',
+        motivoCancelamento: 'O pagamento PIX não foi confirmado em 30 minutos.',
       });
     });
 

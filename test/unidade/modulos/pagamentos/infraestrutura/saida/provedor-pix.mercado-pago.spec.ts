@@ -174,20 +174,18 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       corpo: {
         id: 123456789,
         status: 'pending',
-        date_of_expiration: '2026-11-21T09:15:00.000-03:00',
         point_of_interaction: {
           transaction_data: { qr_code: '000201copiaecola' },
         },
       },
     };
 
-    it('cria a cobrança PIX e devolve id, Copia e Cola e a validade do provedor', async () => {
+    it('cria a cobrança PIX e devolve id, Copia e Cola ', async () => {
       simulado.responder('POST', '/v1/payments', sucesso);
 
       expect(await provedor.criarCobranca('APP_USR-loja', cobranca)).toEqual({
         idExterno: '123456789',
         copiaECola: '000201copiaecola',
-        expiraEm: new Date('2026-11-21T12:15:00.000Z'),
       });
     });
 
@@ -208,7 +206,7 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
         notification_url:
           'http://api.publica.teste/api/webhooks/pix/mercado-pago',
         external_reference: 'chave-do-pedido',
-        date_of_expiration: '2026-11-21T12:15:00.000+00:00',
+        date_of_expiration: '2026-11-21T12:16:00.000+00:00',
       });
     });
 
@@ -231,26 +229,16 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       ).rejects.toBeInstanceOf(ProvedorIndisponivel);
     });
 
-    it.each([
-      [
-        'sem o Copia e Cola',
-        { id: 1, date_of_expiration: '2026-11-21T09:15:00.000-03:00' },
-      ],
-      [
-        'com validade ilegível',
-        {
-          id: 1,
-          date_of_expiration: 'amanhã',
-          point_of_interaction: { transaction_data: { qr_code: 'x' } },
-        },
-      ],
-    ])('resposta %s: ProvedorIndisponivel', async (_caso, corpo) => {
-      simulado.responder('POST', '/v1/payments', { status: 201, corpo });
+    it.each([['sem o Copia e Cola', { id: 1 }]])(
+      'resposta %s: ProvedorIndisponivel',
+      async (_caso, corpo) => {
+        simulado.responder('POST', '/v1/payments', { status: 201, corpo });
 
-      await expect(
-        provedor.criarCobranca('t', cobranca),
-      ).rejects.toBeInstanceOf(ProvedorIndisponivel);
-    });
+        await expect(
+          provedor.criarCobranca('t', cobranca),
+        ).rejects.toBeInstanceOf(ProvedorIndisponivel);
+      },
+    );
 
     it('resposta que não é JSON: ProvedorIndisponivel', async () => {
       simulado.responder('POST', '/v1/payments', {

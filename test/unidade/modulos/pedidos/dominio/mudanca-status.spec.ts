@@ -235,11 +235,11 @@ describe('expiracaoDoPagamento (seção 5.4, seção 11.18)', () => {
       de: 'aguardando_pagamento',
       registro: { status: 'cancelado', em: AGORA },
       campos: {
-        motivoCancelamento: 'O pagamento PIX não foi confirmado em 15 minutos.',
+        motivoCancelamento: 'O pagamento PIX não foi confirmado em 30 minutos.',
       },
     });
     expect(MOTIVO_PIX_EXPIRADO).toBe(
-      'O pagamento PIX não foi confirmado em 15 minutos.',
+      'O pagamento PIX não foi confirmado em 30 minutos.',
     );
   });
 

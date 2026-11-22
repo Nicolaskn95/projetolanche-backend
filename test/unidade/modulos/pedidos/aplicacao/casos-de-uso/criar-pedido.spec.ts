@@ -480,7 +480,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         });
     });
 
-    it('RF06: aguardando pagamento, com o Copia e Cola e a validade do provedor; o pagamento pendente com o total', async () => {
+    it('RF06: aguardando pagamento, com o Copia e Cola e a validade do pedido; o pagamento pendente com o total', async () => {
       const resposta = await criar.executar('ana', entrada(PIX));
 
       expect(resposta).toMatchObject({
@@ -490,7 +490,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         podeCancelar: true,
         pix: {
           copiaECola: 'copia-e-cola',
-          expiraEm: '2026-11-20T22:14:59.000Z',
+          expiraEm: '2026-11-20T22:30:00.000Z',
         },
       });
       expect(pedidos.pedidos[0]).toMatchObject({
@@ -508,7 +508,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
           idConta: 'conta-1',
           idExterno: '555',
           copiaECola: 'copia-e-cola',
-          expiraEm: new Date('2026-11-20T22:14:59.000Z'),
+          expiraEm: new Date('2026-11-20T22:30:00.000Z'),
           valor: 3500,
           situacao: 'pendente',
         },
@@ -525,7 +525,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
           descricao: 'Pedido na Lanche Ana',
           referencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
           chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7-3500',
-          expiraEm: new Date('2026-11-20T22:15:00.000Z'),
+          expiraEm: new Date('2026-11-20T22:30:00.000Z'),
         },
       ]);
     });
@@ -544,7 +544,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         {
           tenantId: ana,
           pagamentoId: pagamentos.pagamentos[0].id,
-          expiraEm: new Date('2026-11-20T22:14:59.000Z'),
+          expiraEm: new Date('2026-11-20T22:30:00.000Z'),
           numeroPedido: 1,
         },
       ]);

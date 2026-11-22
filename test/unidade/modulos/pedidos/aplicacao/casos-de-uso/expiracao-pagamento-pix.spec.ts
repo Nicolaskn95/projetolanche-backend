@@ -28,7 +28,7 @@ const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
 const CRIADO = new Date('2026-11-21T22:00:00.000Z');
 const VALIDADE = new Date('2026-11-21T22:15:00.000Z');
 const AGORA = new Date('2026-11-21T22:15:00.000Z');
-const MOTIVO = 'O pagamento PIX não foi confirmado em 15 minutos.';
+const MOTIVO = 'O pagamento PIX não foi confirmado em 30 minutos.';
 const PENDENTE = { situacao: 'pendente', valor: 3500 } as const;
 
 describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', () => {

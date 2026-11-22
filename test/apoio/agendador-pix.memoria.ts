@@ -57,7 +57,13 @@ export class AgendadorPixMemoria implements AgendadorPix {
     numeroPedido: number,
   ): Promise<void> {
     this.aoAgendar();
-    this.reconsultas.push({ tenantId, provedor, idExterno, pagamentoId, numeroPedido });
+    this.reconsultas.push({
+      tenantId,
+      provedor,
+      idExterno,
+      pagamentoId,
+      numeroPedido,
+    });
     return Promise.resolve();
   }
 }

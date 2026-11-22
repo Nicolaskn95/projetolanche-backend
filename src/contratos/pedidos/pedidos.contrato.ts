@@ -257,7 +257,7 @@ export const pedidoPublicoSchema = z.object({
     .object({
       /** Código PIX Copia e Cola (BR Code), como o provedor devolveu. */
       copiaECola: z.string().min(1),
-      /** Fim da validade (seção 5.4: 15 minutos). Depois dele o servidor cancela o pedido sem pagamento. */
+      /** Fim da validade (seção 5.4: 30 minutos). Depois dele o servidor cancela o pedido sem pagamento. */
       expiraEm: dataHoraSchema,
     })
     .nullable(),
