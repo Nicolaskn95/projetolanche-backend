@@ -326,6 +326,18 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       expect(await pedidos.buscar(ANA, 'ffffffffffffffffffffffff')).toBeNull();
     });
 
+    it('listarPorIds: só os pedidos da loja com esses ids (RNF14)', async () => {
+      const a1 = await gravar(ANA);
+      const a2 = await gravar(ANA);
+      await gravar(ANA);
+      const beto = await gravar(BETO);
+
+      const lista = await pedidos.listarPorIds(ANA, [a1.id, a2.id, beto.id]);
+
+      expect(lista.map((p) => p.id).sort()).toEqual([a1.id, a2.id].sort());
+      expect(await pedidos.listarPorIds(ANA, [])).toEqual([]);
+    });
+
     it('em andamento e concluídos desde o início do dia, por criadoEm, só da loja', async () => {
       const primeiro = await gravar(ANA, { status: 'em_preparo' });
       const concluidoHoje = await gravar(ANA, {

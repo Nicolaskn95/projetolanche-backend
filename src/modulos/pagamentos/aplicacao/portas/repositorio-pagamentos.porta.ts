@@ -29,6 +29,15 @@ export interface RepositorioPagamentos {
     idExterno: string,
   ): Promise<PagamentoDaNotificacao | null>;
   /**
+   * Os pagamentos da loja em estorno (`estorno_pendente`, `estornado` ou `estorno_falhou`) com o
+   * estorno pedido desde `instante`, o mais recente primeiro (lista "Estornos de hoje", seção 11.19);
+   * pelo índice `{ tenantId, situacao, estornoSolicitadoEm }` (seção 4.11 do banco).
+   */
+  listarEstornosDesde(
+    tenantId: TenantId,
+    instante: Date,
+  ): Promise<PagamentoPix[]>;
+  /**
    * Quantos pagamentos `pendente` a loja tem (desconexão, E3-6 (b)); pelo índice
    * `{ tenantId, situacao, estornoSolicitadoEm }` (seção 4.11 do banco).
    */

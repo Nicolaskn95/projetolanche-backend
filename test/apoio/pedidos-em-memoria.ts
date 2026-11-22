@@ -62,6 +62,14 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
     );
   }
 
+  listarPorIds(tenantId: TenantId, ids: readonly string[]): Promise<Pedido[]> {
+    return Promise.resolve(
+      this.pedidos
+        .filter((p) => p.tenantId === tenantId && ids.includes(p.id))
+        .map(semTenant),
+    );
+  }
+
   async inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido> {
     this.aoGravar();
     if (

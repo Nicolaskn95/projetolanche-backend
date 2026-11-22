@@ -65,6 +65,15 @@ export class RepositorioPedidosMongodb
     return documentos.map(paraPedido);
   }
 
+  /** Pelo `_id`, sempre com o `tenantId` (RNF14). */
+  async listarPorIds(
+    tenantId: TenantId,
+    ids: readonly string[],
+  ): Promise<Pedido[]> {
+    const documentos = await this.modelo.find({ tenantId, _id: { $in: ids } });
+    return documentos.map(paraPedido);
+  }
+
   /** O índice único identificado pela última chave, `chaveIdempotencia` (ARQUITETURA.md, 11.10). */
   async inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido> {
     try {

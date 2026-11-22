@@ -32,6 +32,8 @@ export interface RepositorioPedidos {
   buscar(tenantId: TenantId, pedidoId: string): Promise<Pedido | null>;
   /** Os pedidos da loja que o filtro do Kanban aceita, por `criadoEm` crescente (seção 11.11). */
   listarKanban(tenantId: TenantId, filtro: FiltroKanban): Promise<Pedido[]>;
+  /** Os pedidos da loja com esses ids, em qualquer ordem; id de outra loja não vem (RNF14). */
+  listarPorIds(tenantId: TenantId, ids: readonly string[]): Promise<Pedido[]>;
   /** Grava o pedido na loja. Chave já usada na loja: ChaveIdempotenciaJaUsada. */
   inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido>;
   /**

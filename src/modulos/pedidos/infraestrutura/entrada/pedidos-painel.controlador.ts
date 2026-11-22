@@ -3,9 +3,11 @@ import { Controller } from '@nestjs/common';
 import {
   rotaAvancarStatusPedido,
   rotaCancelarPedidoLoja,
+  rotaListarEstornosPix,
   rotaListarPedidosPainel,
   rotaRecusarPedido,
   type AvancarStatusPedidoEntrada,
+  type ListaEstornosPix,
   type ListaPedidosPainel,
   type MotivoPedidoEntrada,
   type ParametrosPedidoPainel,
@@ -17,6 +19,7 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
 import { AvancarStatusPedido } from '../../aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
 import { CancelarPedidoLoja } from '../../aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
+import { ListarEstornosPix } from '../../aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from '../../aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { RecusarPedido } from '../../aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
 
@@ -28,6 +31,7 @@ import { RecusarPedido } from '../../aplicacao/casos-de-uso/recusar-pedido.caso-
 export class PedidosPainelControlador {
   constructor(
     private readonly listarPedidos: ListarPedidosPainel,
+    private readonly listarEstornos: ListarEstornosPix,
     private readonly avancarStatus: AvancarStatusPedido,
     private readonly recusarPedido: RecusarPedido,
     private readonly cancelarPedido: CancelarPedidoLoja,
@@ -36,6 +40,13 @@ export class PedidosPainelControlador {
   @Rota(rotaListarPedidosPainel)
   listar(@TenantAtual() tenantId: TenantId): Promise<ListaPedidosPainel> {
     return this.listarPedidos.executar(tenantId);
+  }
+
+  @Rota(rotaListarEstornosPix)
+  listarEstornosPix(
+    @TenantAtual() tenantId: TenantId,
+  ): Promise<ListaEstornosPix> {
+    return this.listarEstornos.executar(tenantId);
   }
 
   @Rota(rotaAvancarStatusPedido)

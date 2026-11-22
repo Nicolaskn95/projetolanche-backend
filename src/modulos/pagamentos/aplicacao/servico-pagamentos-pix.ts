@@ -98,6 +98,13 @@ export class ServicoPagamentosPix implements PagamentosPix {
     return this.repositorio.buscarPorId(tenantId, pagamentoId);
   }
 
+  listarEstornosDesde(
+    tenantId: TenantId,
+    instante: Date,
+  ): Promise<PagamentoPix[]> {
+    return this.repositorio.listarEstornosDesde(tenantId, instante);
+  }
+
   listarParaVarredura(instante: Date): Promise<PagamentoDaNotificacao[]> {
     return this.repositorio.listarParaVarredura(vencidoParaVarredura(instante));
   }

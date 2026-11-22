@@ -193,6 +193,74 @@ describe('RepositorioPagamentosMongodb (MongoDB de teste)', () => {
     });
   });
 
+  describe('listarEstornosDesde (lista "Estornos de hoje", seção 11.19)', () => {
+    const DESDE = new Date('2026-11-21T03:00:00.000Z');
+    let seq = 0;
+
+    async function pagamento(
+      tenantId: typeof ANA,
+      campos: Record<string, unknown>,
+    ): Promise<string> {
+      seq += 1;
+      const pedidoId = String(seq).padStart(24, 'a');
+      await repositorio.inserir(tenantId, {
+        ...NOVO,
+        pedidoId,
+        idExterno: `ext-${seq}`,
+      });
+      await modelo.updateOne({ pedidoId }, campos);
+      return pedidoId;
+    }
+
+    it('as três situações de estorno desde o instante (inclusive nele), o mais recente primeiro, sem as datas do banco', async () => {
+      const antigo = await pagamento(ANA, {
+        situacao: 'estornado',
+        estornoSolicitadoEm: DESDE,
+      });
+      const recente = await pagamento(ANA, {
+        situacao: 'estorno_pendente',
+        estornoSolicitadoEm: new Date('2026-11-21T12:00:00.000Z'),
+      });
+      const falho = await pagamento(ANA, {
+        situacao: 'estorno_falhou',
+        estornoSolicitadoEm: new Date('2026-11-21T08:00:00.000Z'),
+      });
+      await pagamento(ANA, {
+        situacao: 'estornado',
+        estornoSolicitadoEm: new Date(DESDE.getTime() - 1),
+      });
+      await pagamento(ANA, { situacao: 'aprovado' });
+      await pagamento(ANA, { situacao: 'expirado' });
+
+      const lista = await repositorio.listarEstornosDesde(ANA, DESDE);
+
+      expect(lista.map((p) => [p.pedidoId, p.situacao])).toEqual([
+        [recente, 'estorno_pendente'],
+        [falho, 'estorno_falhou'],
+        [antigo, 'estornado'],
+      ]);
+      expect(lista[0]).toEqual({
+        ...NOVO,
+        id: expect.stringMatching(/^[0-9a-f]{24}$/) as string,
+        pedidoId: recente,
+        idExterno: expect.any(String) as string,
+        situacao: 'estorno_pendente',
+      });
+    });
+
+    it('isolamento (RNF14): estorno de outra loja não aparece', async () => {
+      await pagamento(BETO, {
+        situacao: 'estornado',
+        estornoSolicitadoEm: DESDE,
+      });
+
+      expect(await repositorio.listarEstornosDesde(ANA, DESDE)).toEqual([]);
+      expect(await repositorio.listarEstornosDesde(BETO, DESDE)).toHaveLength(
+        1,
+      );
+    });
+  });
+
   describe('contarPendentes (desconexão, E3-6 (b))', () => {
     it('conta só os pendentes da loja; outras situações e outra loja não entram (RNF14)', async () => {
       await repositorio.inserir(ANA, NOVO);

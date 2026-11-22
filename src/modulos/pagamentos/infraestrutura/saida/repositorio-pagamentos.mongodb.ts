@@ -19,6 +19,7 @@ import {
 } from '../../dominio/mudanca-situacao';
 import {
   SITUACAO_INICIAL_PAGAMENTO,
+  SITUACOES_DE_ESTORNO,
   type PagamentoPix,
   type PagamentoPixNovo,
 } from '../../dominio/pagamento-pix';
@@ -81,6 +82,21 @@ export class RepositorioPagamentosMongodb
     pagamentoId: string,
   ): Promise<PagamentoPix | null> {
     return this.buscarUm({ tenantId, _id: pagamentoId });
+  }
+
+  /** Pelo índice `{ tenantId, situacao, estornoSolicitadoEm }` (seção 4.11); sempre com o `tenantId` (RNF14). */
+  async listarEstornosDesde(
+    tenantId: TenantId,
+    instante: Date,
+  ): Promise<PagamentoPix[]> {
+    const documentos = await this.modelo
+      .find({
+        tenantId,
+        situacao: { $in: SITUACOES_DE_ESTORNO },
+        estornoSolicitadoEm: { $gte: instante },
+      })
+      .sort({ estornoSolicitadoEm: -1, _id: -1 });
+    return documentos.map(paraPagamento);
   }
 
   contarPendentes(tenantId: TenantId): Promise<number> {

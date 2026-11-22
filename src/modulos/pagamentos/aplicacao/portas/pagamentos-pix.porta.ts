@@ -97,6 +97,14 @@ export interface PagamentosPix {
     idExterno: string,
     idConta: string,
   ): Promise<ResultadoEstorno>;
+  /**
+   * Os pagamentos da loja com estorno pedido desde `instante` (em andamento, concluído ou falho),
+   * do pedido de estorno mais recente ao mais antigo (seção 11.19, lista "Estornos de hoje").
+   */
+  listarEstornosDesde(
+    tenantId: TenantId,
+    instante: Date,
+  ): Promise<PagamentoPix[]>;
   /** Mudança condicional de situação; `false` se outra execução mudou antes (RNF10). */
   mudarSituacao(
     tenantId: TenantId,

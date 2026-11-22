@@ -5,6 +5,7 @@ import type request from 'supertest';
 import type { App } from 'supertest/types';
 
 import {
+  listaEstornosPixSchema,
   listaPedidosPainelSchema,
   pedidoPainelSchema,
   type PedidoPainel,
@@ -31,6 +32,14 @@ import {
   MODELO_PEDIDOS,
   type DocumentoPedido,
 } from '../../../../../../src/modulos/pedidos/infraestrutura/saida/pedidos.esquema';
+import {
+  REPOSITORIO_PAGAMENTOS,
+  type RepositorioPagamentos,
+} from '../../../../../../src/modulos/pagamentos/aplicacao/portas/repositorio-pagamentos.porta';
+import {
+  MODELO_PAGAMENTOS,
+  type DocumentoPagamento,
+} from '../../../../../../src/modulos/pagamentos/infraestrutura/saida/pagamentos.esquema';
 import { subirAplicacao } from '../../../../../apoio/aplicacao-teste';
 import {
   clientePainel,
@@ -481,6 +490,97 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
         troco: 500,
         pix: null,
       });
+    });
+  });
+
+  describe('GET /api/painel/pedidos/estornos-pix (RF26, E3-5 b)', () => {
+    async function estorno(
+      tenantId: TenantId,
+      situacao: string,
+      estornoEm: Date,
+      campos: Partial<Pedido> = {},
+    ): Promise<string> {
+      const pedido = await gravado(
+        { status: 'recusado', formaPagamento: 'pix', ...campos },
+        tenantId,
+      );
+      const repositorioPagamentos = app.get<RepositorioPagamentos>(
+        REPOSITORIO_PAGAMENTOS,
+        { strict: false },
+      );
+      await repositorioPagamentos.inserir(tenantId, {
+        pedidoId: pedido.id,
+        provedor: 'mercado_pago',
+        idConta: 'conta-1',
+        idExterno: `ext-${pedido.id}`,
+        copiaECola: 'copia-secreta',
+        expiraEm: AGORA,
+        valor: 1500,
+      });
+      await app
+        .get<Model<DocumentoPagamento>>(getModelToken(MODELO_PAGAMENTOS), {
+          strict: false,
+        })
+        .updateOne(
+          { pedidoId: pedido.id },
+          { situacao, estornoSolicitadoEm: estornoEm },
+        );
+      return pedido.id;
+    }
+
+    async function estornos(token = tokenAna) {
+      const resposta = await painel.chamar('get', '/estornos-pix', token);
+      expect(resposta.status).toBe(200);
+      return listaEstornosPixSchema.parse(resposta.body).pedidos;
+    }
+
+    it('os de hoje no fuso de São Paulo, do mais recente ao mais antigo, só da loja, sem o Copia e Cola', async () => {
+      await app
+        .get<Model<DocumentoPagamento>>(getModelToken(MODELO_PAGAMENTOS), {
+          strict: false,
+        })
+        .deleteMany({});
+      const antigo = await estorno(
+        ana,
+        'estornado',
+        new Date('2026-11-20T03:00:00.000Z'),
+      );
+      const recente = await estorno(
+        ana,
+        'estorno_falhou',
+        new Date('2026-11-20T22:00:00.000Z'),
+        { status: 'cancelado' },
+      );
+      await estorno(ana, 'estornado', new Date('2026-11-20T02:59:59.999Z'));
+      await gravado({ status: 'cancelado', formaPagamento: 'dinheiro' });
+      await gravado({ status: 'novo', formaPagamento: 'pix' });
+      await estorno(
+        tenantIdDe(String(new Types.ObjectId())),
+        'estornado',
+        new Date('2026-11-20T22:00:00.000Z'),
+      );
+
+      const lista = await estornos();
+
+      expect(lista.map((p) => [p.id, p.pagamento.pix?.situacao])).toEqual([
+        [recente, 'estorno_falhou'],
+        [antigo, 'estornado'],
+      ]);
+      expect(await estornos(tokenBeto)).toEqual([]);
+      expect(JSON.stringify(lista)).not.toContain('copia-secreta');
+    });
+
+    it('sem token: 401; Super Admin: 403', async () => {
+      erroDa(
+        await painel.chamar('get', '/estornos-pix'),
+        401,
+        'NAO_AUTENTICADO',
+      );
+      erroDa(
+        await painel.chamar('get', '/estornos-pix', tokenSuperAdmin()),
+        403,
+        'ACESSO_NEGADO',
+      );
     });
   });
 

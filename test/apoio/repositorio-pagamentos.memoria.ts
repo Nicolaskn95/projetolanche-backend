@@ -4,17 +4,27 @@ import type {
   PagamentoDaNotificacao,
   RepositorioPagamentos,
 } from '../../src/modulos/pagamentos/aplicacao/portas/repositorio-pagamentos.porta';
-import type { MudancaDeSituacao } from '../../src/modulos/pagamentos/dominio/mudanca-situacao';
+import {
+  datasDaSituacao,
+  type CampoDaData,
+  type MudancaDeSituacao,
+} from '../../src/modulos/pagamentos/dominio/mudanca-situacao';
 import {
   SITUACAO_INICIAL_PAGAMENTO,
+  SITUACOES_DE_ESTORNO,
   type PagamentoPix,
   type PagamentoPixNovo,
 } from '../../src/modulos/pagamentos/dominio/pagamento-pix';
 import { proximoId } from './ids';
 
 /** Pagamentos em memória, separados por loja como o filtro `tenantId` do MongoDB. */
+/** O pagamento com a loja dona e as datas que o banco guarda por situação (seção 4.11). */
+type PagamentoGravado = PagamentoPix & {
+  readonly tenantId: TenantId;
+} & Partial<Record<CampoDaData, Date>>;
+
 export class RepositorioPagamentosMemoria implements RepositorioPagamentos {
-  pagamentos: (PagamentoPix & { readonly tenantId: TenantId })[] = [];
+  pagamentos: PagamentoGravado[] = [];
 
   /** Chamado antes de cada gravação; o teste o usa para ver se ela ocorre dentro da transação. */
   aoGravar: () => void = () => undefined;
@@ -54,6 +64,29 @@ export class RepositorioPagamentosMemoria implements RepositorioPagamentos {
     return Promise.resolve(pagamento);
   }
 
+  /** Como a consulta do MongoDB: estorno pedido desde `instante`, o mais recente primeiro. */
+  listarEstornosDesde(
+    tenantId: TenantId,
+    instante: Date,
+  ): Promise<PagamentoPix[]> {
+    return Promise.resolve(
+      this.pagamentos
+        .filter(
+          (p) =>
+            p.tenantId === tenantId &&
+            SITUACOES_DE_ESTORNO.includes(p.situacao) &&
+            p.estornoSolicitadoEm !== undefined &&
+            p.estornoSolicitadoEm >= instante,
+        )
+        .sort(
+          (a, b) =>
+            (b.estornoSolicitadoEm?.getTime() ?? 0) -
+            (a.estornoSolicitadoEm?.getTime() ?? 0),
+        )
+        .map(({ tenantId: _tenantId, ...pagamento }) => pagamento),
+    );
+  }
+
   contarPendentes(tenantId: TenantId): Promise<number> {
     return Promise.resolve(
       this.pagamentos.filter(
@@ -86,7 +119,7 @@ export class RepositorioPagamentosMemoria implements RepositorioPagamentos {
   mudarSituacao(
     tenantId: TenantId,
     pagamentoId: string,
-    { de, para }: MudancaDeSituacao,
+    { de, para, em }: MudancaDeSituacao,
   ): Promise<boolean> {
     this.aoGravar();
     const indice = this.pagamentos.findIndex(
@@ -94,7 +127,11 @@ export class RepositorioPagamentosMemoria implements RepositorioPagamentos {
         p.tenantId === tenantId && p.id === pagamentoId && p.situacao === de,
     );
     if (indice >= 0) {
-      this.pagamentos[indice] = { ...this.pagamentos[indice], situacao: para };
+      this.pagamentos[indice] = {
+        ...this.pagamentos[indice],
+        situacao: para,
+        ...datasDaSituacao(para, em),
+      };
     }
     return Promise.resolve(indice >= 0);
   }

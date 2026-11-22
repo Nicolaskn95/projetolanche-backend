@@ -60,6 +60,7 @@ import { EstornarPagamentoPix } from './aplicacao/casos-de-uso/estornar-pagament
 import { ExpirarPagamentoPix } from './aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from './aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
+import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
 import { RecusarPedido } from './aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
@@ -363,6 +364,15 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
         pagamentos: PagamentosPix,
       ) => new ListarPedidosPainel(pedidos, relogio, pagamentos),
+    },
+    {
+      provide: ListarEstornosPix,
+      inject: [REPOSITORIO_PEDIDOS, RELOGIO, PAGAMENTOS_PIX],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        relogio: Relogio,
+        pagamentos: PagamentosPix,
+      ) => new ListarEstornosPix(pedidos, relogio, pagamentos),
     },
     {
       provide: MudancaNoPainel,

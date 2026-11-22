@@ -34,5 +34,12 @@ export interface PagamentoConsultado {
   readonly valor: number;
 }
 
+/** As situações de um pagamento cujo estorno foi pedido: a lista "Estornos de hoje" (seção 11.19, RF26). */
+export const SITUACOES_DE_ESTORNO: readonly SituacaoPagamentoPix[] = [
+  'estorno_pendente',
+  'estornado',
+  'estorno_falhou',
+];
+
 /** Todo pagamento nasce aguardando o PIX do cliente (seção 11.16, passo 9). */
 export const SITUACAO_INICIAL_PAGAMENTO: SituacaoPagamentoPix = 'pendente';
