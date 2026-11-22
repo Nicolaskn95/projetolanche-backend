@@ -1,4 +1,5 @@
 import type { PedidoPainel } from '../../../contratos';
+import type { UnidadeTrabalho } from '../../../compartilhado/banco/unidade-trabalho.porta';
 import type { Relogio } from '../../../compartilhado/tempo/relogio.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import {
@@ -7,8 +8,14 @@ import {
 } from '../dominio/erros-pedido';
 import { comMudanca, type MudancaDeStatus } from '../dominio/mudanca-status';
 import type { Pedido } from '../dominio/pedido';
-import { comPagamento, type LeituraPagamentos } from './pagamento-do-pedido';
+import {
+  EncerramentoNaoAplicado,
+  gravarEncerramento,
+  type PagamentosDoEncerramento,
+} from './gravacao-do-encerramento';
+import { comPagamento } from './pagamento-do-pedido';
 import { pedidoPainelDe } from './pedido-painel';
+import type { AgendadorPix } from './portas/agendador-pix.porta';
 import type { NotificadorPedidos } from './portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from './portas/repositorio-pedidos.porta';
 
@@ -26,23 +33,80 @@ export class MudancaNoPainel {
     private readonly pedidos: RepositorioPedidos,
     private readonly relogio: Relogio,
     private readonly notificador: NotificadorPedidos,
-    private readonly pagamentos: LeituraPagamentos,
+    private readonly pagamentos: PagamentosDoEncerramento,
+    private readonly unidade: UnidadeTrabalho,
+    private readonly agendador: AgendadorPix,
   ) {}
 
-  async mudar(
+  mudar(
     tenantId: TenantId,
     pedidoId: string,
     montar: MontarMudanca,
   ): Promise<PedidoPainel> {
+    return this.aplicar(tenantId, pedidoId, montar, async (pedido, mudanca) => {
+      if (!(await this.pedidos.mudarStatus(tenantId, pedido.id, mudanca))) {
+        throw new EncerramentoNaoAplicado();
+      }
+      return null;
+    });
+  }
+
+  /**
+   * Recusa ou cancelamento (RF26): o pedido PIX pago tem o pagamento mudado para `estorno_pendente`
+   * na mesma transação e o estorno agendado depois dela (seção 11.19).
+   */
+  encerrar(
+    tenantId: TenantId,
+    pedidoId: string,
+    montar: MontarMudanca,
+  ): Promise<PedidoPainel> {
+    return this.aplicar(tenantId, pedidoId, montar, (pedido, mudanca) =>
+      gravarEncerramento(
+        this.unidade,
+        this.pedidos,
+        this.pagamentos,
+        tenantId,
+        pedido,
+        mudanca,
+      ),
+    );
+  }
+
+  private async aplicar(
+    tenantId: TenantId,
+    pedidoId: string,
+    montar: MontarMudanca,
+    gravar: (
+      pedido: Pedido,
+      mudanca: MudancaDeStatus,
+    ) => Promise<string | null>,
+  ): Promise<PedidoPainel> {
     const pedido = await this.daLoja(tenantId, pedidoId);
     const mudanca = montar(pedido, this.relogio.agora());
-    if (!(await this.pedidos.mudarStatus(tenantId, pedidoId, mudanca))) {
-      throw transicaoInvalida((await this.daLoja(tenantId, pedidoId)).status);
+    const estornar = await this.gravarOuRecusar(tenantId, pedido, () =>
+      gravar(pedido, mudanca),
+    );
+    if (estornar !== null) {
+      await this.agendador.agendarEstorno(tenantId, estornar, pedido.numero);
     }
     const mudado = comMudanca(pedido, mudanca);
     const { pagamento } = await comPagamento(this.pagamentos, tenantId, mudado);
     this.notificador.pedidoAtualizado(tenantId, mudado, pagamento);
     return pedidoPainelDe(mudado, pagamento);
+  }
+
+  /** Mudança que não valeu: TRANSICAO_STATUS_INVALIDA com o status de agora. */
+  private async gravarOuRecusar(
+    tenantId: TenantId,
+    pedido: Pedido,
+    gravar: () => Promise<string | null>,
+  ): Promise<string | null> {
+    try {
+      return await gravar();
+    } catch (erro) {
+      if (!(erro instanceof EncerramentoNaoAplicado)) throw erro;
+      throw transicaoInvalida((await this.daLoja(tenantId, pedido.id)).status);
+    }
   }
 
   /** Pedido de outra loja ou inexistente: PEDIDO_NAO_ENCONTRADO (RNF14). */

@@ -30,6 +30,10 @@ export type ConsultaNoProvedor =
   | { readonly tipo: 'consultado'; readonly consultado: PagamentoConsultado }
   | { readonly tipo: 'sem_credenciais' };
 
+/** O estorno feito no provedor, ou a loja sem credenciais para pedi-lo (RNF13). */
+export type ResultadoEstorno =
+  { readonly tipo: 'estornado' } | { readonly tipo: 'sem_credenciais' };
+
 /**
  * Porta oferecida pelo módulo pagamentos ao módulo pedidos (ARQUITETURA-BACKEND.md, seção 2.7). As
  * operações seguintes (confirmação, expiração e estorno) entram nas fatias B24 a B26.
@@ -79,6 +83,17 @@ export interface PagamentosPix {
     tenantId: TenantId,
     idExterno: string,
   ): Promise<ConsultaNoProvedor>;
+  /**
+   * Estorno integral no provedor, com as credenciais válidas da loja e a chave de idempotência
+   * `estorno-<pagamentoId>` (seção 11.19). Loja sem conexão ou com as credenciais recusadas:
+   * `sem_credenciais`, sem repetir. Provedor fora: lança ProvedorIndisponivel; estorno recusado:
+   * lança EstornoRecusado; nos dois o job é repetido (RNF02).
+   */
+  estornarNoProvedor(
+    tenantId: TenantId,
+    pagamentoId: string,
+    idExterno: string,
+  ): Promise<ResultadoEstorno>;
   /** Mudança condicional de situação; `false` se outra execução mudou antes (RNF10). */
   mudarSituacao(
     tenantId: TenantId,

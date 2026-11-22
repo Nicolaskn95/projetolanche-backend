@@ -4,6 +4,7 @@ import {
 } from '../../../../../src/contratos';
 import {
   descricaoDaCobranca,
+  destinoDoPagamentoAoEncerrar,
   pixParaCliente,
   type PagamentoPixDoPedido,
 } from '../../../../../src/modulos/pedidos/dominio/pagamento-do-pedido';
@@ -51,4 +52,35 @@ describe('descricaoDaCobranca (seção 11.16, passo 8b)', () => {
       'Pedido na Lanche da Ana',
     );
   });
+});
+
+describe('destinoDoPagamentoAoEncerrar (seção 5.4, RF26)', () => {
+  it('pedido pago (depois de aguardando_pagamento) com o pagamento aprovado: estorno pendente', () => {
+    expect(destinoDoPagamentoAoEncerrar('novo', 'aprovado')).toEqual({
+      de: 'aprovado',
+      para: 'estorno_pendente',
+    });
+  });
+
+  it('aguardando pagamento com a cobrança aberta: cancelada', () => {
+    expect(
+      destinoDoPagamentoAoEncerrar('aguardando_pagamento', 'pendente'),
+    ).toEqual({ de: 'pendente', para: 'cancelado' });
+  });
+
+  it.each(SITUACOES_PAGAMENTO_PIX.filter((s) => s !== 'aprovado'))(
+    'pedido pago com o pagamento %s: sem destino',
+    (situacao) => {
+      expect(destinoDoPagamentoAoEncerrar('confirmado', situacao)).toBeNull();
+    },
+  );
+
+  it.each(SITUACOES_PAGAMENTO_PIX.filter((s) => s !== 'pendente'))(
+    'aguardando pagamento com o pagamento %s: sem destino',
+    (situacao) => {
+      expect(
+        destinoDoPagamentoAoEncerrar('aguardando_pagamento', situacao),
+      ).toBeNull();
+    },
+  );
 });

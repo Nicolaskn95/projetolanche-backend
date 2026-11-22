@@ -11,6 +11,7 @@ import type { App } from 'supertest/types';
 import {
   categoriaSchema,
   listaPedidosPainelSchema,
+  pedidoPainelSchema,
   pedidoPublicoSchema,
   produtoSchema,
   type CriarPedidoEntrada,
@@ -24,7 +25,10 @@ import {
   CIFRADOR,
   type Cifrador,
 } from '../../../../../../src/compartilhado/criptografia/cifrador.porta';
-import { FILA_EXPIRACAO_PIX } from '../../../../../../src/compartilhado/filas/filas';
+import {
+  FILA_ESTORNOS_PIX,
+  FILA_EXPIRACAO_PIX,
+} from '../../../../../../src/compartilhado/filas/filas';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { ExpirarPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
@@ -644,6 +648,155 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
 
       const jobs = await fila.getJobs(['delayed', 'waiting', 'active']);
       expect(jobs.map((job) => job.name)).toEqual(['expirar-pagamento']);
+    });
+  });
+
+  describe('seção 11.19 e RF26: estorno do pedido PIX pago', () => {
+    const NO_PROVEDOR = '/v1/payments/1234567890';
+    const ESTORNO = `${NO_PROVEDOR}/refunds`;
+    const pagamentoGravado = () => pagamentos.findOne({}).lean();
+    const estornosRecebidos = () =>
+      simulado.recebidas.filter(({ caminho }) => caminho === ESTORNO);
+    const aguardar = async (condicao: () => Promise<boolean>) => {
+      for (let i = 0; i < 100 && !(await condicao()); i += 1) {
+        await new Promise((resolver) => setTimeout(resolver, 50));
+      }
+    };
+
+    /** Põe o único pedido da loja no status e devolve o id dele. */
+    async function pedidoId(status: string): Promise<string> {
+      const pedido = await modelo<{ _id: { toHexString(): string } }>(
+        MODELO_PEDIDOS,
+      ).findOneAndUpdate({}, { $set: { status } });
+      return pedido!._id.toHexString();
+    }
+
+    /** O pedido PIX já pago: o que a confirmação do webhook (B24) deixa gravado. */
+    async function pago(status = 'novo'): Promise<string> {
+      await criado(entrada());
+      await pagamentos.updateOne({}, { $set: { situacao: 'aprovado' } });
+      return pedidoId(status);
+    }
+    const encerrar = (acao: 'recusa' | 'cancelamento', id: string) =>
+      request(app.getHttpServer())
+        .post(`/api/painel/pedidos/${id}/${acao}`)
+        .set('Authorization', `Bearer ${tokenAna}`)
+        .send({ motivo: 'Acabou o pão.' });
+
+    it.each([
+      ['recusar um novo', 'recusa', 'novo', 'recusado'],
+      ['cancelar um confirmado', 'cancelamento', 'confirmado', 'cancelado'],
+    ] as const)(
+      'RF26: %s pago: responde estorno_pendente e o job estorna com a chave estorno-<id> e passa a estornado',
+      async (_caso, acao, status, destino) => {
+        const id = await pago(status);
+        simulado.responder('POST', ESTORNO, { status: 201, corpo: {} });
+
+        const resposta = await encerrar(acao, id);
+
+        expect(resposta.status).toBe(200);
+        expect(pedidoPainelSchema.parse(resposta.body)).toMatchObject({
+          status: destino,
+          pagamento: { pix: { situacao: 'estorno_pendente' } },
+        });
+        await aguardar(
+          async () => (await pagamentoGravado())?.situacao === 'estornado',
+        );
+        const pagamento = (await pagamentoGravado())!;
+        expect(pagamento.situacao).toBe('estornado');
+        expect(pagamento.estornoSolicitadoEm).toBeInstanceOf(Date);
+        expect(pagamento.estornadoEm).toBeInstanceOf(Date);
+        expect(estornosRecebidos()).toHaveLength(1);
+        expect(estornosRecebidos()[0].cabecalhos['x-idempotency-key']).toBe(
+          `estorno-${pagamento._id.toHexString()}`,
+        );
+      },
+    );
+
+    it('seção 5.4: o cliente cancela o novo pago e o estorno é feito do mesmo jeito', async () => {
+      const { tokenAcompanhamento } = await criado(entrada());
+      await pagamentos.updateOne({}, { $set: { situacao: 'aprovado' } });
+      await modelo(MODELO_PEDIDOS).updateOne({}, { $set: { status: 'novo' } });
+      simulado.responder('POST', ESTORNO, { status: 201, corpo: {} });
+
+      await request(app.getHttpServer())
+        .post(
+          `/api/publico/lojas/lanche-pix-ana/pedidos/${tokenAcompanhamento}/cancelamento`,
+        )
+        .expect(200);
+
+      await aguardar(
+        async () => (await pagamentoGravado())?.situacao === 'estornado',
+      );
+      expect((await pagamentoGravado())?.situacao).toBe('estornado');
+      expect(estornosRecebidos()).toHaveLength(1);
+    });
+
+    it('RF26: o pagamento mudou antes da gravação: 422, pedido intacto e nenhum estorno', async () => {
+      const id = await pago();
+      await pagamentos.updateOne({}, { $set: { situacao: 'estornado' } });
+
+      const resposta = await encerrar('recusa', id);
+
+      expect(resposta.status).toBe(422);
+      expect(
+        (await modelo<{ status: string }>(MODELO_PEDIDOS).findOne({}).lean())
+          ?.status,
+      ).toBe('novo');
+      expect(estornosRecebidos()).toEqual([]);
+    });
+
+    it('RNF02: o provedor fora na última tentativa deixa estorno_falhou com estornoFalhouEm', async () => {
+      await pago();
+      const pagamento = (await pagamentoGravado())!;
+      await pagamentos.updateOne(
+        {},
+        { $set: { situacao: 'estorno_pendente' } },
+      );
+      simulado.responder('POST', ESTORNO, { status: 500, corpo: {} });
+      const filaEstornos = app.get<Queue>(getQueueToken(FILA_ESTORNOS_PIX), {
+        strict: false,
+      });
+
+      await filaEstornos.add(
+        'estornar-pagamento',
+        {
+          tenantId: pagamento.tenantId.toHexString(),
+          pagamentoId: pagamento._id.toHexString(),
+        },
+        { attempts: 1 },
+      );
+
+      await aguardar(
+        async () => (await pagamentoGravado())?.situacao === 'estorno_falhou',
+      );
+      expect((await pagamentoGravado())?.situacao).toBe('estorno_falhou');
+      expect((await pagamentoGravado())?.estornoFalhouEm).toBeInstanceOf(Date);
+      await filaEstornos.obliterate({ force: true });
+    });
+
+    it('credenciais recusadas pelo provedor: estorno_falhou direto, sem nova tentativa', async () => {
+      const id = await pago();
+      simulado.responder('POST', ESTORNO, { status: 401, corpo: {} });
+
+      await encerrar('recusa', id);
+
+      await aguardar(
+        async () => (await pagamentoGravado())?.situacao === 'estorno_falhou',
+      );
+      expect((await pagamentoGravado())?.situacao).toBe('estorno_falhou');
+      expect(estornosRecebidos()).toHaveLength(1);
+    });
+
+    it('RF26: pedido com Dinheiro não pede estorno', async () => {
+      await criado(
+        entrada({ pagamento: { forma: 'dinheiro', trocoPara: null } }),
+      );
+      const id = await pedidoId('novo');
+
+      expect((await encerrar('recusa', id)).status).toBe(200);
+
+      expect(estornosRecebidos()).toEqual([]);
     });
   });
 });

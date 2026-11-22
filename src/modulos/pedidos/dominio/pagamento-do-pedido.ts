@@ -36,3 +36,30 @@ export function pixParaCliente(
 export function descricaoDaCobranca(nomeLoja: string): string {
   return `Pedido na ${nomeLoja}`;
 }
+
+/** A mudança de situação do pagamento: `de` é a lida, a gravação só vale se ainda for essa. */
+export interface DestinoDoPagamento {
+  readonly de: SituacaoPagamentoPix;
+  readonly para: SituacaoPagamentoPix;
+}
+
+/**
+ * O que acontece com o pagamento PIX quando o pedido é recusado ou cancelado (seção 5.4 e RF26):
+ * antes do pagamento (`aguardando_pagamento`), a cobrança aberta é cancelada (`pendente` vai para
+ * `cancelado`); depois dele, pedido pago precisa de estorno integral (`aprovado` vai para
+ * `estorno_pendente`). Qualquer outra combinação não tem destino (`null`): o pagamento não está
+ * onde o pedido supõe.
+ */
+export function destinoDoPagamentoAoEncerrar(
+  status: StatusPedido,
+  situacao: SituacaoPagamentoPix,
+): DestinoDoPagamento | null {
+  if (status === 'aguardando_pagamento') {
+    return situacao === 'pendente'
+      ? { de: 'pendente', para: 'cancelado' }
+      : null;
+  }
+  return situacao === 'aprovado'
+    ? { de: 'aprovado', para: 'estorno_pendente' }
+    : null;
+}

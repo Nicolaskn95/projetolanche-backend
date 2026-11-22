@@ -3,6 +3,7 @@ import { ErroAplicacao } from '../../../../../src/compartilhado/erros/erro-aplic
 import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
 import {
   CredenciaisRecusadas,
+  EstornoRecusado,
   ProvedorIndisponivel,
 } from '../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 import { ServicoCredenciaisPix } from '../../../../../src/modulos/pagamentos/aplicacao/servico-credenciais-pix';
@@ -260,6 +261,72 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       await expect(servico.consultarNoProvedor(ANA, '555')).rejects.toThrow(
         'inesperado',
       );
+      expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toBeNull();
+    });
+  });
+
+  describe('estornarNoProvedor (seção 11.19, passo 2)', () => {
+    it('estorna com o token da loja e a chave estorno-<pagamentoId>', async () => {
+      conectar();
+
+      expect(await servico.estornarNoProvedor(ANA, 'pag-1', '555')).toEqual({
+        tipo: 'estornado',
+      });
+      expect(provedor.estornos).toEqual([
+        {
+          tokenAcesso: 'acesso-1',
+          idExterno: '555',
+          chaveIdempotencia: 'estorno-pag-1',
+        },
+      ]);
+    });
+
+    it.each([
+      ['sem conexão', null],
+      ['com as credenciais recusadas', { credenciaisRecusadasEm: AGORA }],
+    ])(
+      'RNF13: loja %s: sem_credenciais, sem chamar o provedor',
+      async (_c, extra) => {
+        if (extra !== null) conectar(ANA, extra);
+
+        expect(await servico.estornarNoProvedor(ANA, 'pag-1', '555')).toEqual({
+          tipo: 'sem_credenciais',
+        });
+        expect(provedor.estornos).toEqual([]);
+      },
+    );
+
+    it('o provedor recusa o token: sem_credenciais e a loja fica com as credenciais recusadas', async () => {
+      conectar();
+      provedor.aoEstornar = () => Promise.reject(new CredenciaisRecusadas());
+
+      expect(await servico.estornarNoProvedor(ANA, 'pag-1', '555')).toEqual({
+        tipo: 'sem_credenciais',
+      });
+      expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toEqual(AGORA);
+    });
+
+    it('RNF02: provedor fora, ao obter as credenciais ou ao estornar, lança ProvedorIndisponivel', async () => {
+      conectar();
+      provedor.aoEstornar = () => Promise.reject(new ProvedorIndisponivel());
+      await expect(
+        servico.estornarNoProvedor(ANA, 'pag-1', '555'),
+      ).rejects.toThrow(ProvedorIndisponivel);
+
+      conectar(ANA, { expiraEm: AGORA });
+      provedor.aoRenovar = () => Promise.reject(new ProvedorIndisponivel());
+      await expect(
+        servico.estornarNoProvedor(ANA, 'pag-1', '555'),
+      ).rejects.toThrow(ProvedorIndisponivel);
+    });
+
+    it('estorno recusado pelo provedor chega como EstornoRecusado, sem marcar credenciais', async () => {
+      conectar();
+      provedor.aoEstornar = () => Promise.reject(new EstornoRecusado());
+
+      await expect(
+        servico.estornarNoProvedor(ANA, 'pag-1', '555'),
+      ).rejects.toThrow(EstornoRecusado);
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toBeNull();
     });
   });

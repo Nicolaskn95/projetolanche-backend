@@ -17,7 +17,7 @@ export abstract class EncerramentoPeloLojista {
     pedidoId: string,
     motivo: string,
   ): Promise<PedidoPainel> {
-    return this.mudanca.mudar(tenantId, pedidoId, (pedido, em) =>
+    return this.mudanca.encerrar(tenantId, pedidoId, (pedido, em) =>
       encerramentoPeloLojista(pedido, this.destino, motivo, em),
     );
   }

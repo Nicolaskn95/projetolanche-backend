@@ -16,3 +16,7 @@ export const chaveIdempotenciaCobranca = (
 export function expiracaoDaCobranca(agora: Date): Date {
   return new Date(agora.getTime() + MINUTOS_EXPIRACAO_PIX * MS_POR_MINUTO);
 }
+
+/** Chave de idempotência do estorno no provedor (seção 11.19, passo 2): repetir o job não estorna duas vezes. */
+export const chaveIdempotenciaEstorno = (pagamentoId: string): string =>
+  `estorno-${pagamentoId}`;

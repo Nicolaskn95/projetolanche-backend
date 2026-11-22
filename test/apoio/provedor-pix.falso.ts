@@ -75,8 +75,20 @@ export class ProvedorPixFalso implements ProvedorPix {
     return this.aoConsultar();
   }
 
-  estornar(): Promise<void> {
-    return Promise.reject(new Error('não usado na B22'));
+  readonly estornos: {
+    tokenAcesso: string;
+    idExterno: string;
+    chaveIdempotencia: string;
+  }[] = [];
+  aoEstornar: () => Promise<void> = () => Promise.resolve();
+
+  estornar(
+    tokenAcesso: string,
+    idExterno: string,
+    chaveIdempotencia: string,
+  ): Promise<void> {
+    this.estornos.push({ tokenAcesso, idExterno, chaveIdempotencia });
+    return this.aoEstornar();
   }
 
   readonly notificacoes: RequisicaoNotificacao[] = [];

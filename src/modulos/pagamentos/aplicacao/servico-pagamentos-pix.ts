@@ -3,6 +3,7 @@ import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import type { ConexaoPixLoja } from '../../lojas/aplicacao/portas/conexao-pix-loja.porta';
 import {
   chaveIdempotenciaCobranca,
+  chaveIdempotenciaEstorno,
   expiracaoDaCobranca,
 } from '../dominio/cobranca';
 import type { ProvedorPix as NomeProvedorPix } from '../../../contratos';
@@ -21,6 +22,7 @@ import type {
   ConsultaNoProvedor,
   PagamentosPix,
   PedidoDeCobranca,
+  ResultadoEstorno,
 } from './portas/pagamentos-pix.porta';
 import {
   CredenciaisRecusadas,
@@ -127,6 +129,28 @@ export class ServicoPagamentosPix implements PagamentosPix {
       if (!(erro instanceof CredenciaisRecusadas)) throw erro;
       await this.marcarRecusadas(tenantId);
       return SEM_CREDENCIAIS;
+    }
+  }
+
+  async estornarNoProvedor(
+    tenantId: TenantId,
+    pagamentoId: string,
+    idExterno: string,
+  ): Promise<ResultadoEstorno> {
+    const resultado = await this.credenciais.obter(tenantId);
+    if (resultado.tipo === 'indisponivel') throw new ProvedorIndisponivel();
+    if (resultado.tipo !== 'validas') return { tipo: 'sem_credenciais' };
+    try {
+      await this.provedor.estornar(
+        resultado.credenciais.tokenAcesso,
+        idExterno,
+        chaveIdempotenciaEstorno(pagamentoId),
+      );
+      return { tipo: 'estornado' };
+    } catch (erro) {
+      if (!(erro instanceof CredenciaisRecusadas)) throw erro;
+      await this.marcarRecusadas(tenantId);
+      return { tipo: 'sem_credenciais' };
     }
   }
 

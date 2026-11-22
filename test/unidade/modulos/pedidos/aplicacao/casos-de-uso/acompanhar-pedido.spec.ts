@@ -9,6 +9,7 @@ import {
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
 import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
@@ -33,6 +34,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
   let beto: TenantId;
   let pagamentos: RepositorioPagamentosMemoria;
   let unidade: UnidadeTrabalhoFalsa;
+  let agendador: AgendadorPixMemoria;
 
   /** O pagamento PIX pendente do pedido-1, gravado na loja `tenantId`. */
   async function pagamentoPendente(tenantId: TenantId): Promise<void> {
@@ -71,6 +73,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
     unidade = new UnidadeTrabalhoFalsa();
+    agendador = new AgendadorPixMemoria();
     obter = new ObterPedidoAcompanhamento(resolucao, pedidos, pagamentos);
     cancelar = new CancelarPedidoCliente(
       resolucao,
@@ -79,6 +82,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       notificador,
       pagamentos,
       unidade,
+      agendador,
     );
   });
 
@@ -176,7 +180,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       ]);
     });
 
-    it('RF19: PIX já pago (novo): o pedido é cancelado e o pagamento aprovado não é tocado (o estorno é da B26)', async () => {
+    it('RF19, seção 5.4: PIX já pago (novo): o pedido é cancelado, o pagamento vai a estorno_pendente e o estorno é agendado', async () => {
       gravar(ana, { ...PIX_AGUARDANDO, status: 'novo' });
       await pagamentoPendente(ana);
       pagamentos.pagamentos[0] = {
@@ -187,7 +191,26 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       const resposta = await cancelar.executar('lanche-ana', TOKEN);
 
       expect(resposta.status).toBe('cancelado');
-      expect(pagamentos.pagamentos[0].situacao).toBe('aprovado');
+      expect(pagamentos.pagamentos[0].situacao).toBe('estorno_pendente');
+      expect(agendador.estornos).toEqual([
+        {
+          tenantId: ana,
+          pagamentoId: pagamentos.pagamentos[0].id,
+          numeroPedido: 12,
+        },
+      ]);
+      expect(notificador.pagamentosAvisados).toEqual([
+        expect.objectContaining({ situacao: 'estorno_pendente' }),
+      ]);
+    });
+
+    it('RF19: cancelar em aguardando_pagamento não agenda estorno', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(ana);
+
+      await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(agendador.estornos).toEqual([]);
     });
 
     it('RF19: o pagamento foi aprovado no mesmo instante: TRANSICAO_STATUS_INVALIDA, tudo desfeito e nenhum aviso', async () => {

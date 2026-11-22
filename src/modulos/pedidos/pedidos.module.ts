@@ -56,6 +56,7 @@ import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-
 import { ConfirmarPagamentoPix } from './aplicacao/casos-de-uso/confirmar-pagamento-pix.caso-de-uso';
 import { ProcessarNotificacaoPagamentoPix } from './aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
 import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
+import { EstornarPagamentoPix } from './aplicacao/casos-de-uso/estornar-pagamento-pix.caso-de-uso';
 import { ExpirarPagamentoPix } from './aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from './aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
@@ -81,6 +82,7 @@ import {
   type RepositorioPedidos,
 } from './aplicacao/portas/repositorio-pedidos.porta';
 import { CanalAcompanhamentoSocketio } from './infraestrutura/entrada/canal-acompanhamento.socketio';
+import { ConsumidorEstornosPix } from './infraestrutura/entrada/consumidor-estornos-pix';
 import { ConsumidorExpiracaoPix } from './infraestrutura/entrada/consumidor-expiracao-pix';
 import { ConsumidorWebhooksPix } from './infraestrutura/entrada/consumidor-webhooks-pix';
 import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
@@ -104,7 +106,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * (fatia B19, RF09, RF26) e o tempo real: canal `/acompanhamento` e avisos pelo Socket.io
  * (fatia B20, RF09, RF17); o pedido com PIX e o agendamento da expiração (fatia B23, RF06, RNF02), a confirmação do pagamento pela fila `webhooks-pix` e o agendamento do
  * estorno (fatia B24, RF10, seção 5.4), a expiração do PIX, a varredura e o cancelamento antes do
- * pagamento (fatia B25, RF19, seção 5.4).
+ * pagamento (fatia B25, RF19, seção 5.4) e o estorno do PIX pago, pela fila `estornos-pix` (fatia B26,
+ * RF26, seção 5.4).
  */
 @Module({
   imports: [
@@ -295,8 +298,24 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
       ) => new VarrerPagamentosPix(pagamentos, pedidos, agendador, relogio),
     },
+    {
+      provide: EstornarPagamentoPix,
+      inject: [
+        PAGAMENTOS_PIX,
+        REPOSITORIO_PEDIDOS,
+        NOTIFICADOR_PEDIDOS,
+        RELOGIO,
+      ],
+      useFactory: (
+        pagamentos: PagamentosPix,
+        pedidos: RepositorioPedidos,
+        notificador: NotificadorPedidos,
+        relogio: Relogio,
+      ) => new EstornarPagamentoPix(pagamentos, pedidos, notificador, relogio),
+    },
     ConsumidorWebhooksPix,
     ConsumidorExpiracaoPix,
+    ConsumidorEstornosPix,
     {
       provide: ObterPedidoAcompanhamento,
       inject: [RESOLUCAO_TENANT, REPOSITORIO_PEDIDOS, PAGAMENTOS_PIX],
@@ -315,6 +334,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         NOTIFICADOR_PEDIDOS,
         PAGAMENTOS_PIX,
         UNIDADE_TRABALHO,
+        AGENDADOR_PIX,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -323,6 +343,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         notificador: NotificadorPedidos,
         pagamentos: PagamentosPix,
         unidade: UnidadeTrabalho,
+        agendador: AgendadorPix,
       ) =>
         new CancelarPedidoCliente(
           resolucao,
@@ -331,6 +352,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           notificador,
           pagamentos,
           unidade,
+          agendador,
         ),
     },
     {
@@ -349,13 +371,25 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         RELOGIO,
         NOTIFICADOR_PEDIDOS,
         PAGAMENTOS_PIX,
+        UNIDADE_TRABALHO,
+        AGENDADOR_PIX,
       ],
       useFactory: (
         pedidos: RepositorioPedidos,
         relogio: Relogio,
         notificador: NotificadorPedidos,
         pagamentos: PagamentosPix,
-      ) => new MudancaNoPainel(pedidos, relogio, notificador, pagamentos),
+        unidade: UnidadeTrabalho,
+        agendador: AgendadorPix,
+      ) =>
+        new MudancaNoPainel(
+          pedidos,
+          relogio,
+          notificador,
+          pagamentos,
+          unidade,
+          agendador,
+        ),
     },
     {
       provide: AvancarStatusPedido,

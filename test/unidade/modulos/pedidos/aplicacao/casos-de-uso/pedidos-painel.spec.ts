@@ -19,6 +19,8 @@ import {
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
+import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
 import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
 
 const CRIADO_EM = new Date('2026-11-20T22:00:00.000Z');
@@ -43,6 +45,8 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
   let cancelar: CancelarPedidoLoja;
 
   let pagamentos: RepositorioPagamentosMemoria;
+  let agendador: AgendadorPixMemoria;
+  let unidade: UnidadeTrabalhoFalsa;
 
   /** Pedido PIX já pago (o que B24 grava): `novo` com o pagamento `aprovado` na loja `tenantId`. */
   async function gravarPixPago(id: string, tenantId = ANA): Promise<void> {
@@ -75,6 +79,8 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
     pagamentos = new RepositorioPagamentosMemoria();
+    agendador = new AgendadorPixMemoria();
+    unidade = new UnidadeTrabalhoFalsa();
     loja = {
       nome: 'Lanche Ana',
       indisponibilidade: null,
@@ -96,6 +102,8 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       relogio,
       notificador,
       pagamentos,
+      unidade,
+      agendador,
     );
     listar = new ListarPedidosPainel(pedidos, relogio, pagamentos);
     avancar = new AvancarStatusPedido(lojas, mudanca);
@@ -297,6 +305,97 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(pedidos.pedidos[0]).toMatchObject({
         status: 'cancelado',
         motivoCancelamento: 'Sem entregador.',
+      });
+    });
+
+    describe('pedido PIX pago (RF26, seção 5.4, seção 11.19)', () => {
+      it('recusar: o pagamento vai a estorno_pendente na mesma transação, o estorno é agendado depois e a resposta traz a situação', async () => {
+        await gravarPixPago('pedido-1');
+        const durante: boolean[] = [];
+        pedidos.aoGravar = () => durante.push(unidade.emAndamento);
+        pagamentos.aoGravar = () => durante.push(unidade.emAndamento);
+        agendador.aoAgendar = () => durante.push(unidade.emAndamento);
+
+        const resposta = await recusar.executar(ANA, 'pedido-1', 'Acabou.');
+
+        expect(resposta).toMatchObject({
+          status: 'recusado',
+          pagamento: { pix: { situacao: 'estorno_pendente' } },
+        });
+        expect(durante).toEqual([true, true, false]);
+        expect(pagamentos.pagamentos[0].situacao).toBe('estorno_pendente');
+        expect(agendador.estornos).toEqual([
+          {
+            tenantId: ANA,
+            pagamentoId: pagamentos.pagamentos[0].id,
+            numeroPedido: pedidos.pedidos[0].numero,
+          },
+        ]);
+        expect(notificador.pagamentosAvisados).toEqual([
+          expect.objectContaining({ situacao: 'estorno_pendente' }),
+        ]);
+      });
+
+      it('cancelar um confirmado pago faz o mesmo', async () => {
+        await gravarPixPago('pedido-1');
+        pedidos.pedidos[0] = { ...pedidos.pedidos[0], status: 'confirmado' };
+
+        await cancelar.executar(ANA, 'pedido-1', 'Sem entregador.');
+
+        expect(pagamentos.pagamentos[0].situacao).toBe('estorno_pendente');
+        expect(agendador.estornos).toHaveLength(1);
+      });
+
+      it('o pagamento mudou no mesmo instante: TRANSICAO_STATUS_INVALIDA, tudo desfeito, sem estorno nem aviso', async () => {
+        await gravarPixPago('pedido-1');
+        pagamentos.aoGravar = () => {
+          pagamentos.pagamentos[0] = {
+            ...pagamentos.pagamentos[0],
+            situacao: 'estornado',
+          };
+        };
+
+        const erro = await erroDe(recusar.executar(ANA, 'pedido-1', 'Motivo.'));
+
+        expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+        expect(unidade.desfeitas).toBe(1);
+        expect(agendador.estornos).toEqual([]);
+        expect(notificador.atualizados).toEqual([]);
+      });
+
+      it('pagamento que não está aprovado (já estornado): recusa falha sem tentar gravar o pagamento', async () => {
+        await gravarPixPago('pedido-1');
+        pagamentos.pagamentos[0] = {
+          ...pagamentos.pagamentos[0],
+          situacao: 'estornado',
+        };
+        let gravacoes = 0;
+        pagamentos.aoGravar = () => (gravacoes += 1);
+
+        const erro = await erroDe(recusar.executar(ANA, 'pedido-1', 'Motivo.'));
+
+        expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+        expect(gravacoes).toBe(0);
+        expect(agendador.estornos).toEqual([]);
+      });
+
+      it('RNF14: o pagamento de outra loja não é tocado e a recusa falha', async () => {
+        await gravarPixPago('pedido-1', BETO);
+
+        const erro = await erroDe(recusar.executar(ANA, 'pedido-1', 'Motivo.'));
+
+        expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+        expect(pagamentos.pagamentos[0].situacao).toBe('aprovado');
+        expect(agendador.estornos).toEqual([]);
+      });
+
+      it('Dinheiro e Cartão não pedem estorno', async () => {
+        gravar();
+
+        await recusar.executar(ANA, 'pedido-1', 'Motivo.');
+
+        expect(agendador.estornos).toEqual([]);
+        expect(pagamentos.pagamentos).toEqual([]);
       });
     });
   });
