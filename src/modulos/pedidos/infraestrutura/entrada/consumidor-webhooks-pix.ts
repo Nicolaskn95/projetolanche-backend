@@ -37,7 +37,15 @@ function registrar(
     );
   } else if (resultado.tipo === 'valor_divergente') {
     registro.error(
-      `Pagamento do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} não confirmado: o provedor aprovou um valor diferente do cobrado.`,
+      `Pagamento do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} não confirmado: o provedor aprovou um valor diferente do cobrado (cobrado ${resultado.valorCobrado}, recebido ${resultado.valorRecebido}).`,
+    );
+  } else if (
+    resultado.tipo === 'estorno_agendado' &&
+    resultado.divergencia !== undefined
+  ) {
+    const d = resultado.divergencia;
+    registro.error(
+      `Pagamento do pedido ${d.numeroPedido} da loja ${d.tenantId} aprovado com valor diferente do cobrado (cobrado ${d.valorCobrado}, recebido ${d.valorRecebido}): estorno inteiro agendado.`,
     );
   }
 }

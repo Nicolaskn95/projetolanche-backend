@@ -230,6 +230,8 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
         tipo: 'valor_divergente',
         tenantId: ANA,
         numeroPedido: 12,
+        valorCobrado: 3500,
+        valorRecebido: 3499,
       });
       expect(situacaoDoPagamento()).toBe('pendente');
       expect(pedidoDe().status).toBe('aguardando_pagamento');
@@ -338,19 +340,85 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
       expect(agendador.estornos).toEqual([]);
     });
 
-    it('aprovado com outro valor, depois do cancelamento: não estorna sozinho', async () => {
+    it.each(['expirado', 'cancelado'] as const)(
+      'E3-7 b: pagamento %s com o provedor aprovado em outro valor: estorno_pendente, estorno agendado, pedido cancelado e o alerta com os dois valores (RNF13)',
+      async (situacao) => {
+        await semear(ANA, 'pedido-1', '555', 'cancelado');
+        pagamentos.pagamentos[0] = { ...pagamentos.pagamentos[0], situacao };
+        provedor.aoConsultar = () =>
+          Promise.resolve({ situacao: 'aprovado', valor: 1 });
+
+        expect(await processar.executar(NOTIFICACAO)).toEqual({
+          tipo: 'estorno_agendado',
+          divergencia: {
+            tenantId: ANA,
+            numeroPedido: 12,
+            valorCobrado: 3500,
+            valorRecebido: 1,
+          },
+        });
+
+        expect(situacaoDoPagamento()).toBe('estorno_pendente');
+        expect(pagamentos.pagamentos[0].estornoSolicitadoEm).toEqual(AGORA);
+        expect(pedidoDe().status).toBe('cancelado');
+        expect(agendador.estornos).toHaveLength(1);
+      },
+    );
+
+    it('E3-7 b: pendente com outro valor só dá log; depois que o cliente cancela, a reconsulta estorna', async () => {
+      await semear();
+      provedor.aoConsultar = () =>
+        Promise.resolve({ situacao: 'aprovado', valor: 1 });
+      expect((await processar.executar(NOTIFICACAO)).tipo).toBe(
+        'valor_divergente',
+      );
+      expect(situacaoDoPagamento()).toBe('pendente');
+      pagamentos.pagamentos[0] = {
+        ...pagamentos.pagamentos[0],
+        situacao: 'cancelado',
+      };
+
+      expect((await processar.executar(NOTIFICACAO)).tipo).toBe(
+        'estorno_agendado',
+      );
+      expect(situacaoDoPagamento()).toBe('estorno_pendente');
+    });
+
+    it('E3-7 b: reconsulta sem pagamento no provedor (pendente): nada muda', async () => {
       await semear(ANA, 'pedido-1', '555', 'cancelado');
       pagamentos.pagamentos[0] = {
         ...pagamentos.pagamentos[0],
         situacao: 'cancelado',
       };
       provedor.aoConsultar = () =>
+        Promise.resolve({ situacao: 'pendente', valor: 3500 });
+
+      expect(await processar.executar(NOTIFICACAO)).toEqual({
+        tipo: 'sem_efeito',
+      });
+      expect(situacaoDoPagamento()).toBe('cancelado');
+      expect(agendador.estornos).toEqual([]);
+    });
+
+    it('RNF10: reconsulta e notificação atrasada processadas juntas geram um estorno_pendente e um agendarEstorno', async () => {
+      await semear(ANA, 'pedido-1', '555', 'cancelado');
+      pagamentos.pagamentos[0] = {
+        ...pagamentos.pagamentos[0],
+        situacao: 'expirado',
+      };
+      provedor.aoConsultar = () =>
         Promise.resolve({ situacao: 'aprovado', valor: 1 });
 
-      expect((await processar.executar(NOTIFICACAO)).tipo).toBe(
-        'valor_divergente',
-      );
-      expect(agendador.estornos).toEqual([]);
+      const resultados = await Promise.all([
+        processar.executar(NOTIFICACAO),
+        processar.executar(NOTIFICACAO),
+      ]);
+
+      expect(resultados.map((r) => r.tipo).sort()).toEqual([
+        'estorno_agendado',
+        'sem_efeito',
+      ]);
+      expect(agendador.estornos).toHaveLength(1);
     });
   });
 

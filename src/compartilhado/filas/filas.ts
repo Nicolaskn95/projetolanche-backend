@@ -44,6 +44,11 @@ export function idJobEstorno(pagamentoId: string): string {
   return `estornar-${pagamentoId}`;
 }
 
+/** `jobId` da reconsulta do pagamento: um por pagamento, sem `:` (seção 11.18, B29). */
+export function idJobReconsulta(pagamentoId: string): string {
+  return `reconsultar-${pagamentoId}`;
+}
+
 /** Espera até o instante; já passado, roda agora. */
 export function atrasoAte(instante: Date, agora: Date): number {
   return Math.max(0, instante.getTime() - agora.getTime());

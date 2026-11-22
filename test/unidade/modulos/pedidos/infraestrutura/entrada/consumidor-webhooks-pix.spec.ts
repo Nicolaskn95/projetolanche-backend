@@ -93,13 +93,36 @@ describe('ConsumidorWebhooksPix (fila webhooks-pix, seção 11.20)', () => {
         tipo: 'valor_divergente',
         tenantId: ANA,
         numeroPedido: 12,
+        valorCobrado: 3500,
+        valorRecebido: 3499,
       });
 
     await expect(processar()).resolves.toBeUndefined();
 
     expect(registro.erros).toEqual([
       expect.stringContaining(
-        'Pagamento do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não confirmado: o provedor aprovou um valor diferente do cobrado.',
+        'Pagamento do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não confirmado: o provedor aprovou um valor diferente do cobrado (cobrado 3500, recebido 3499).',
+      ),
+    ]);
+  });
+
+  it('E3-7 b: estorno de pagamento tardio com outro valor: log de erro com a loja, o número do pedido e os dois valores', async () => {
+    resultado = () =>
+      Promise.resolve({
+        tipo: 'estorno_agendado',
+        divergencia: {
+          tenantId: ANA,
+          numeroPedido: 12,
+          valorCobrado: 3500,
+          valorRecebido: 1,
+        },
+      });
+
+    await expect(processar()).resolves.toBeUndefined();
+
+    expect(registro.erros).toEqual([
+      expect.stringContaining(
+        'Pagamento do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa aprovado com valor diferente do cobrado (cobrado 3500, recebido 1): estorno inteiro agendado.',
       ),
     ]);
   });

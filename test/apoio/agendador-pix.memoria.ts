@@ -1,4 +1,5 @@
 import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
+import type { ProvedorPix } from '../../src/contratos';
 import type { AgendadorPix } from '../../src/modulos/pedidos/aplicacao/portas/agendador-pix.porta';
 
 /** Guarda as expirações agendadas, sem Redis. */
@@ -14,6 +15,12 @@ export class AgendadorPixMemoria implements AgendadorPix {
     tenantId: TenantId;
     pagamentoId: string;
     numeroPedido: number;
+  }[] = [];
+
+  readonly reconsultas: {
+    provedor: ProvedorPix;
+    idExterno: string;
+    pagamentoId: string;
   }[] = [];
 
   /** Chamado a cada agendamento; o teste o usa para ver se ele ocorre fora da transação. */
@@ -37,6 +44,16 @@ export class AgendadorPixMemoria implements AgendadorPix {
   ): Promise<void> {
     this.aoAgendar();
     this.estornos.push({ tenantId, pagamentoId, numeroPedido });
+    return Promise.resolve();
+  }
+
+  agendarReconsulta(
+    provedor: ProvedorPix,
+    idExterno: string,
+    pagamentoId: string,
+  ): Promise<void> {
+    this.aoAgendar();
+    this.reconsultas.push({ provedor, idExterno, pagamentoId });
     return Promise.resolve();
   }
 }

@@ -38,9 +38,16 @@ export interface DadosExpiracao {
 }
 
 function registrarExpiracao(resultado: ResultadoExpiracao): void {
-  if (resultado.tipo === 'expirado' && resultado.semConsulta) {
+  if (resultado.tipo !== 'expirado') return;
+  if (resultado.semConsulta) {
     registro.warn(
       `PIX do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} expirado sem conferir o pagamento: provedor fora ou loja sem credenciais.`,
+    );
+  }
+  if (resultado.valorDivergente !== undefined) {
+    const { valorCobrado, valorRecebido } = resultado.valorDivergente;
+    registro.error(
+      `PIX do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} expirado: o provedor aprovou um valor diferente do cobrado (cobrado ${valorCobrado}, recebido ${valorRecebido}); reconsulta agendada para estornar.`,
     );
   }
 }

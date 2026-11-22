@@ -118,6 +118,31 @@ describe('ConsumidorExpiracaoPix (fila expiracao-pix, seção 11.20)', () => {
     expect(registro.erros).toEqual([]);
   });
 
+  it('E3-7 b, RNF13: expirado com outro valor aprovado: log de erro com a loja, o número do pedido e os dois valores', async () => {
+    resultado = () =>
+      Promise.resolve({
+        tipo: 'expirado',
+        semConsulta: false,
+        tenantId: ANA,
+        numeroPedido: 12,
+        valorDivergente: {
+          tenantId: ANA,
+          numeroPedido: 12,
+          valorCobrado: 3500,
+          valorRecebido: 1,
+        },
+      });
+
+    await processar('expirar-pagamento', DADOS);
+
+    expect(registro.erros).toEqual([
+      expect.stringContaining(
+        'PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa expirado: o provedor aprovou um valor diferente do cobrado (cobrado 3500, recebido 1)',
+      ),
+    ]);
+    expect(registro.avisos).toEqual([]);
+  });
+
   it('RNF13: expirado sem conferir o provedor: aviso com a loja e o número do pedido, sem Copia e Cola', async () => {
     resultado = () =>
       Promise.resolve({

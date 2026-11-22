@@ -690,6 +690,57 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         .set('Authorization', `Bearer ${tokenAna}`)
         .send({ motivo: 'Acabou o pão.' });
 
+    const statusDoPedido = async () =>
+      (await modelo<{ status: string }>(MODELO_PEDIDOS).findOne({}).lean())
+        ?.status;
+    const aprovadoComOutroValor = () =>
+      simulado.responder('GET', NO_PROVEDOR, {
+        status: 200,
+        corpo: { status: 'approved', transaction_amount: 39.99 },
+      });
+
+    it('E3-7 b, RF26: o PIX aprovado com outro valor visto na expiração: pedido cancelado, reconsulta e estorno sem valor (inteiro), pagamento estornado', async () => {
+      await criado(entrada());
+      const pagamento = (await pagamentos.findOne({}).lean())!;
+      aprovadoComOutroValor();
+      simulado.responder('POST', ESTORNO, { status: 201, corpo: {} });
+
+      const resultado = await app
+        .get(ExpirarPagamentoPix, { strict: false })
+        .executar(
+          tenantIdDe(pagamento.tenantId.toHexString()),
+          pagamento._id.toHexString(),
+        );
+
+      expect(resultado.tipo).toBe('expirado');
+      await aguardar(
+        async () => (await pagamentoGravado())?.situacao === 'estornado',
+      );
+      expect((await pagamentoGravado())?.situacao).toBe('estornado');
+      expect(await statusDoPedido()).toBe('cancelado');
+      expect(estornosRecebidos()).toHaveLength(1);
+      expect(estornosRecebidos()[0].corpo).toEqual({});
+    });
+
+    it('E3-7 b: o cliente cancela aguardando o PIX e o provedor tinha aprovado outro valor: a reconsulta leva ao estorno', async () => {
+      const { tokenAcompanhamento } = await criado(entrada());
+      aprovadoComOutroValor();
+      simulado.responder('POST', ESTORNO, { status: 201, corpo: {} });
+
+      await request(app.getHttpServer())
+        .post(
+          `/api/publico/lojas/lanche-pix-ana/pedidos/${tokenAcompanhamento}/cancelamento`,
+        )
+        .expect(200);
+
+      await aguardar(
+        async () => (await pagamentoGravado())?.situacao === 'estornado',
+      );
+      expect((await pagamentoGravado())?.situacao).toBe('estornado');
+      expect(await statusDoPedido()).toBe('cancelado');
+      expect(estornosRecebidos()).toHaveLength(1);
+    });
+
     it.each([
       ['recusar um novo', 'recusa', 'novo', 'recusado'],
       ['cancelar um confirmado', 'cancelamento', 'confirmado', 'cancelado'],

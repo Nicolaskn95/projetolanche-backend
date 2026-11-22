@@ -7,6 +7,7 @@ import {
 import { ServicoCredenciaisPix } from '../../../../../../src/modulos/pagamentos/aplicacao/servico-credenciais-pix';
 import { ServicoPagamentosPix } from '../../../../../../src/modulos/pagamentos/aplicacao/servico-pagamentos-pix';
 import { ConfirmarPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/confirmar-pagamento-pix.caso-de-uso';
+import { ProcessarNotificacaoPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
 import { ExpirarPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
@@ -41,6 +42,8 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
   let expirar: ExpirarPagamentoPix;
   let varrer: VarrerPagamentosPix;
   let relogio: RelogioFixo;
+  let servico: ServicoPagamentosPix;
+  let confirmar: ConfirmarPagamentoPix;
 
   function conectar(tenantId = ANA): void {
     const cifrador = new CifradorAesGcm(
@@ -101,7 +104,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
     agendador = new AgendadorPixMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     relogio = new RelogioFixo(AGORA);
-    const servico = new ServicoPagamentosPix(
+    servico = new ServicoPagamentosPix(
       new ServicoCredenciaisPix(
         lojas,
         provedor,
@@ -113,18 +116,20 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       pagamentos,
       relogio,
     );
+    confirmar = new ConfirmarPagamentoPix(
+      unidade,
+      pedidos,
+      servico,
+      notificador,
+      relogio,
+    );
     expirar = new ExpirarPagamentoPix(
       unidade,
       servico,
       pedidos,
-      new ConfirmarPagamentoPix(
-        unidade,
-        pedidos,
-        servico,
-        notificador,
-        relogio,
-      ),
+      confirmar,
       notificador,
+      agendador,
       relogio,
     );
     varrer = new VarrerPagamentosPix(servico, pedidos, agendador, relogio);
@@ -200,13 +205,82 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       expect(notificador.confirmados).toEqual([]);
     });
 
-    it('aprovado com outro valor: não confirma, e o pedido é cancelado', async () => {
+    it('E3-7 b: aprovado com outro valor: não confirma, o pedido é cancelado com o motivo de sempre e a reconsulta é agendada depois da transação', async () => {
       const id = await semear();
       provedor.aoConsultar = () =>
         Promise.resolve({ situacao: 'aprovado', valor: 1 });
+      const durante: boolean[] = [];
+      agendador.aoAgendar = () => durante.push(unidade.emAndamento);
 
-      expect((await expirar.executar(ANA, id)).tipo).toBe('expirado');
+      expect(await expirar.executar(ANA, id)).toMatchObject({
+        tipo: 'expirado',
+        valorDivergente: { valorCobrado: 3500, valorRecebido: 1 },
+      });
+
+      expect(pedidoDe()).toMatchObject({
+        status: 'cancelado',
+        motivoCancelamento: MOTIVO,
+      });
+      expect(agendador.reconsultas).toEqual([
+        {
+          provedor: 'mercado_pago',
+          idExterno: 'ext-pedido-1',
+          pagamentoId: id,
+        },
+      ]);
+      expect(durante).toEqual([false]);
+    });
+
+    it('E3-7 b: a reconsulta processada deixa o pagamento estorno_pendente com o estorno agendado, e o pedido segue cancelado', async () => {
+      const id = await semear();
+      provedor.aoConsultar = () =>
+        Promise.resolve({ situacao: 'aprovado', valor: 1 });
+      await expirar.executar(ANA, id);
+      const processar = new ProcessarNotificacaoPagamentoPix(
+        servico,
+        pedidos,
+        confirmar,
+        agendador,
+        relogio,
+      );
+
+      const { provedor: p, idExterno } = agendador.reconsultas[0];
+      await processar.executar({ provedor: p, idExterno });
+
+      expect(pagamentoDe().situacao).toBe('estorno_pendente');
       expect(pedidoDe().status).toBe('cancelado');
+      expect(agendador.estornos).toEqual([
+        { tenantId: ANA, pagamentoId: id, numeroPedido: 12 },
+      ]);
+    });
+
+    it('provedor fora na expiração: a reconsulta é agendada; credenciais recusadas, loja sem conexão ou provedor pendente: não', async () => {
+      const id = await semear();
+      provedor.aoConsultar = () => Promise.reject(new ProvedorIndisponivel());
+      await expirar.executar(ANA, id);
+      expect(agendador.reconsultas).toHaveLength(1);
+
+      const outro = await semear(ANA, 'pedido-2');
+      provedor.aoConsultar = () => Promise.reject(new CredenciaisRecusadas());
+      await expirar.executar(ANA, outro);
+      const terceiro = await semear(ANA, 'pedido-3');
+      provedor.aoConsultar = () => Promise.resolve(PENDENTE);
+      await expirar.executar(ANA, terceiro);
+      const quarto = await semear(ANA, 'pedido-4');
+      lojas.conectarPix(ANA, null);
+      await expirar.executar(ANA, quarto);
+
+      expect(agendador.reconsultas).toHaveLength(1);
+    });
+
+    it('pago no último minuto (mesmo valor): confirma e não agenda reconsulta', async () => {
+      const id = await semear();
+      provedor.aoConsultar = () =>
+        Promise.resolve({ situacao: 'aprovado', valor: 3500 });
+
+      await expirar.executar(ANA, id);
+
+      expect(agendador.reconsultas).toEqual([]);
     });
 
     it.each([

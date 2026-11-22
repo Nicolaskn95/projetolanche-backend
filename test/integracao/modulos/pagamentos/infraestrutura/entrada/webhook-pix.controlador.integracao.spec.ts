@@ -503,6 +503,27 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
       expect(await situacaoDoPagamento(cobranca)).toBe('pendente');
     });
 
+    it('E3-7 b: pagamento expirado com o provedor aprovado em outro valor: estorno_pendente, um só job de estorno e o pedido continua cancelado', async () => {
+      const cobranca = await semear(ana, {
+        status: 'cancelado',
+        situacao: 'expirado',
+      });
+      simulado.responder('GET', PAGAMENTO_NO_PROVEDOR, {
+        status: 200,
+        corpo: { status: 'approved', transaction_amount: 34.99 },
+      });
+
+      expect(await executar()).toMatchObject({
+        tipo: 'estorno_agendado',
+        divergencia: { valorCobrado: 3500, valorRecebido: 3499 },
+      });
+      expect(await executar()).toEqual({ tipo: 'sem_efeito' });
+
+      expect(await situacaoDoPagamento(cobranca)).toBe('estorno_pendente');
+      expect((await pedidoDe(cobranca)).status).toBe('cancelado');
+      expect(await filaEstornos.count()).toBe(1);
+    });
+
     it.each(['expirado', 'cancelado'] as const)(
       'pagamento %s com o provedor aprovado: estorno_pendente, estorno agendado e o pedido continua cancelado (seção 5.4)',
       async (situacao) => {

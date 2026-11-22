@@ -7,9 +7,11 @@ import { decidirPagamentoConsultado } from '../../../pagamentos/dominio/decisao-
 import type { PagamentoPix } from '../../../pagamentos/dominio/pagamento-pix';
 import { comMudanca, expiracaoDoPagamento } from '../../dominio/mudanca-status';
 import type { Pedido } from '../../dominio/pedido';
+import type { AgendadorPix } from '../portas/agendador-pix.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from '../portas/repositorio-pedidos.porta';
 import type { ConfirmarPagamentoPix } from './confirmar-pagamento-pix.caso-de-uso';
+import type { DivergenciaDeValor } from './processar-notificacao-pagamento-pix.caso-de-uso';
 
 /** O que o job fez, para o consumidor registrar no log (RNF13): nunca token nem Copia e Cola. */
 export type ResultadoExpiracao =
@@ -20,7 +22,23 @@ export type ResultadoExpiracao =
       readonly semConsulta: boolean;
       readonly tenantId: TenantId;
       readonly numeroPedido: number;
+      /** O provedor aprovou outro valor que o cobrado (E3-7 b): o consumidor registra o erro. */
+      readonly valorDivergente?: DivergenciaDeValor;
     };
+
+/** O que a consulta antes de expirar decidiu (seção 11.18, passo 2). */
+interface ConsultaAoExpirar {
+  /** Provedor fora ou loja sem credenciais: expirou sem conferir. */
+  readonly semConsulta: boolean;
+  /** Agenda a reconsulta depois da expiração (B29): provedor fora ou valor diferente aprovado. */
+  readonly reconsultar: boolean;
+  readonly valorDivergente?: DivergenciaDeValor;
+}
+
+const EXPIRAR_SEM_NOVIDADE: ConsultaAoExpirar = {
+  semConsulta: false,
+  reconsultar: false,
+};
 
 /** Uma das duas atualizações condicionais não valeu: a transação é desfeita (seção 11.18, passo 3). */
 class ExpiracaoNaoAplicada extends Error {}
@@ -29,7 +47,8 @@ class ExpiracaoNaoAplicada extends Error {}
  * Job `expirar-pagamento` (seção 11.18; seção 5.4 dos requisitos: "sem pagamento, o pedido passa
  * a Cancelado automaticamente"). Antes de cancelar, pergunta ao provedor: pago no último minuto
  * confirma pelo mesmo caso de uso da notificação. Provedor fora ou loja sem credenciais não
- * seguram o cancelamento; se o PIX tiver sido pago, a notificação seguinte é estornada. Mudança
+ * seguram o cancelamento; se o PIX tiver sido pago, a notificação seguinte é estornada. Provedor
+ * fora ou valor diferente aprovado agendam a reconsulta depois de cancelar (E3-7 b). Mudança
  * condicional à situação lida: job repetido ou atrasado não faz nada.
  */
 export class ExpirarPagamentoPix {
@@ -45,6 +64,7 @@ export class ExpirarPagamentoPix {
     >,
     private readonly confirmar: Pick<ConfirmarPagamentoPix, 'executar'>,
     private readonly notificador: Pick<NotificadorPedidos, 'pedidoAtualizado'>,
+    private readonly agendador: Pick<AgendadorPix, 'agendarReconsulta'>,
     private readonly relogio: Relogio,
   ) {}
 
@@ -56,7 +76,7 @@ export class ExpirarPagamentoPix {
     if (pagamento?.situacao !== 'pendente') return { tipo: 'sem_efeito' };
     const pedido = await this.pedidos.buscar(tenantId, pagamento.pedidoId);
     if (pedido === null) return { tipo: 'sem_efeito' };
-    const consulta = await this.consultar(tenantId, pagamento);
+    const consulta = await this.consultar(tenantId, pagamento, pedido.numero);
     if (consulta === 'confirmar') {
       const confirmou = await this.confirmar.executar(
         tenantId,
@@ -65,34 +85,52 @@ export class ExpirarPagamentoPix {
       );
       return { tipo: confirmou ? 'confirmado' : 'sem_efeito' };
     }
-    return this.expirar(
-      tenantId,
-      pagamento,
-      pedido,
-      consulta === 'sem_consulta',
-    );
+    const resultado = await this.expirar(tenantId, pagamento, pedido, consulta);
+    if (resultado.tipo === 'expirado' && consulta.reconsultar) {
+      await this.agendador.agendarReconsulta(
+        pagamento.provedor,
+        pagamento.idExterno,
+        pagamento.id,
+      );
+    }
+    return resultado;
   }
 
-  /** `sem_consulta`: provedor fora ou loja sem credenciais (seção 11.18, passo 2). */
   private async consultar(
     tenantId: TenantId,
     pagamento: PagamentoPix,
-  ): Promise<'confirmar' | 'expirar' | 'sem_consulta'> {
+    numeroPedido: number,
+  ): Promise<'confirmar' | ConsultaAoExpirar> {
     try {
       const resposta = await this.pagamentos.consultarNoProvedor(
         tenantId,
         pagamento.idExterno,
         pagamento.idConta,
       );
-      if (resposta.tipo === 'sem_credenciais') return 'sem_consulta';
+      if (resposta.tipo === 'sem_credenciais') {
+        return { semConsulta: true, reconsultar: false };
+      }
       const decisao = decidirPagamentoConsultado(
         pagamento.situacao,
         resposta.consultado,
         pagamento.valor,
       );
-      return decisao === 'confirmar' ? 'confirmar' : 'expirar';
+      if (decisao === 'confirmar') return 'confirmar';
+      if (decisao !== 'valor_divergente') return EXPIRAR_SEM_NOVIDADE;
+      return {
+        semConsulta: false,
+        reconsultar: true,
+        valorDivergente: {
+          tenantId,
+          numeroPedido,
+          valorCobrado: pagamento.valor,
+          valorRecebido: resposta.consultado.valor,
+        },
+      };
     } catch (erro) {
-      if (erro instanceof ProvedorIndisponivel) return 'sem_consulta';
+      if (erro instanceof ProvedorIndisponivel) {
+        return { semConsulta: true, reconsultar: true };
+      }
       throw erro;
     }
   }
@@ -101,7 +139,7 @@ export class ExpirarPagamentoPix {
     tenantId: TenantId,
     pagamento: PagamentoPix,
     pedido: Pedido,
-    semConsulta: boolean,
+    { semConsulta, valorDivergente }: ConsultaAoExpirar,
   ): Promise<ResultadoExpiracao> {
     const em = this.relogio.agora();
     const mudanca = expiracaoDoPagamento(em);
@@ -130,6 +168,7 @@ export class ExpirarPagamentoPix {
       semConsulta,
       tenantId,
       numeroPedido: pedido.numero,
+      ...(valorDivergente === undefined ? {} : { valorDivergente }),
     };
   }
 }

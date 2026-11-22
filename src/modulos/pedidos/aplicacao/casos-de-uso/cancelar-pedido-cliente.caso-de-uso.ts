@@ -14,6 +14,7 @@ import {
   EncerramentoNaoAplicado,
   gravarEncerramento,
   type PagamentosDoEncerramento,
+  type ResultadoEncerramento,
 } from '../gravacao-do-encerramento';
 import { comPagamento } from '../pagamento-do-pedido';
 import { pedidoDoAcompanhamento } from '../pedido-do-acompanhamento';
@@ -28,7 +29,8 @@ import type { RepositorioPedidos } from '../portas/repositorio-pedidos.porta';
  * gravado e a resposta é TRANSICAO_STATUS_INVALIDA. Em `aguardando_pagamento` com PIX, o
  * pagamento `pendente` passa a `cancelado` na mesma transação (seção 11.18); em `novo` com PIX
  * pago, passa a `estorno_pendente` e o estorno é agendado (seção 5.4, seção 11.19); pagamento que
- * mudou no mesmo instante desfaz tudo, com a mesma resposta. O aviso sai uma vez, depois da gravação.
+ * mudou no mesmo instante desfaz tudo, com a mesma resposta. O pagamento cancelado agenda a
+ * reconsulta no provedor (E3-7 b, seção 11.18), para estornar um pagamento aprovado com outro valor. O aviso sai uma vez, depois da gravação.
  */
 export class CancelarPedidoCliente {
   constructor(
@@ -38,7 +40,10 @@ export class CancelarPedidoCliente {
     private readonly notificador: NotificadorPedidos,
     private readonly pagamentos: PagamentosDoEncerramento,
     private readonly unidade: UnidadeTrabalho,
-    private readonly agendador: Pick<AgendadorPix, 'agendarEstorno'>,
+    private readonly agendador: Pick<
+      AgendadorPix,
+      'agendarEstorno' | 'agendarReconsulta'
+    >,
   ) {}
 
   async executar(
@@ -52,9 +57,20 @@ export class CancelarPedidoCliente {
       tokenAcompanhamento,
     );
     const mudanca = cancelamentoPeloCliente(pedido, this.relogio.agora());
-    const estornar = await this.gravar(tenantId, pedido, mudanca);
+    const { estornar, cancelado: pagamentoCancelado } = await this.gravar(
+      tenantId,
+      pedido,
+      mudanca,
+    );
     if (estornar !== null) {
       await this.agendador.agendarEstorno(tenantId, estornar, pedido.numero);
+    }
+    if (pagamentoCancelado !== null) {
+      await this.agendador.agendarReconsulta(
+        pagamentoCancelado.provedor,
+        pagamentoCancelado.idExterno,
+        pagamentoCancelado.id,
+      );
     }
     const cancelado = comMudanca(pedido, mudanca);
     const { pagamento } = await comPagamento(
@@ -70,7 +86,7 @@ export class CancelarPedidoCliente {
     tenantId: TenantId,
     pedido: Pedido,
     mudanca: MudancaDeStatus,
-  ): Promise<string | null> {
+  ): Promise<ResultadoEncerramento> {
     try {
       return await gravarEncerramento(
         this.unidade,

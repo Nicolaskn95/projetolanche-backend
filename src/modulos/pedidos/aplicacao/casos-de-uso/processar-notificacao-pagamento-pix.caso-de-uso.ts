@@ -11,14 +11,29 @@ import type { AgendadorPix } from '../portas/agendador-pix.porta';
 import type { RepositorioPedidos } from '../portas/repositorio-pedidos.porta';
 import type { ConfirmarPagamentoPix } from './confirmar-pagamento-pix.caso-de-uso';
 
+/** O provedor aprovou um valor diferente do cobrado (seção 11.17; E3-7 b): para o log de erro (RNF13). */
+export interface DivergenciaDeValor {
+  readonly tenantId: TenantId;
+  readonly numeroPedido: number;
+  /** Centavos. */
+  readonly valorCobrado: number;
+  /** Centavos. */
+  readonly valorRecebido: number;
+}
+
 /** O que o job fez, para o consumidor registrar no log (RNF13): nunca o corpo nem dado do cliente. */
 export type ResultadoNotificacao =
   | { readonly tipo: 'confirmado' }
-  | { readonly tipo: 'estorno_agendado' }
+  | {
+      readonly tipo: 'estorno_agendado';
+      /** Presente quando o provedor recebeu um valor diferente do cobrado: o estorno é inteiro. */
+      readonly divergencia?: DivergenciaDeValor;
+    }
   | { readonly tipo: 'sem_efeito' }
   | { readonly tipo: 'cobranca_sem_pedido' }
+  | ({ readonly tipo: 'valor_divergente' } & DivergenciaDeValor)
   | {
-      readonly tipo: 'sem_credenciais' | 'valor_divergente';
+      readonly tipo: 'sem_credenciais';
       readonly tenantId: TenantId;
       readonly numeroPedido: number;
     };
@@ -81,8 +96,13 @@ export class ProcessarNotificacaoPagamentoPix {
       consulta.consultado,
       pagamento.valor,
     );
+    const divergencia = {
+      ...alerta,
+      valorCobrado: pagamento.valor,
+      valorRecebido: consulta.consultado.valor,
+    };
     if (decisao === 'valor_divergente') {
-      return { tipo: 'valor_divergente', ...alerta };
+      return { tipo: 'valor_divergente', ...divergencia };
     }
     if (decisao === 'confirmar') {
       const confirmou = await this.confirmar.executar(
@@ -93,15 +113,22 @@ export class ProcessarNotificacaoPagamentoPix {
       return confirmou ? { tipo: 'confirmado' } : SEM_EFEITO;
     }
     if (decisao === 'estornar_tardio') {
-      return this.estornarTardio(pagamento, pedido);
+      return this.estornarTardio(
+        pagamento,
+        pedido,
+        divergencia.valorRecebido === divergencia.valorCobrado
+          ? undefined
+          : divergencia,
+      );
     }
     return SEM_EFEITO;
   }
 
-  /** Pagamento `expirado` ou `cancelado` que o provedor aprovou: devolve o dinheiro (seção 5.4). */
+  /** Pagamento `expirado` ou `cancelado` que o provedor aprovou: devolve o dinheiro (seção 5.4), inteiro (E3-7 b). */
   private async estornarTardio(
     { tenantId, id, situacao }: PagamentoDaNotificacao,
     pedido: Pedido,
+    divergencia: DivergenciaDeValor | undefined,
   ): Promise<ResultadoNotificacao> {
     const mudou = await this.pagamentos.mudarSituacao(tenantId, id, {
       de: situacao,
@@ -110,6 +137,8 @@ export class ProcessarNotificacaoPagamentoPix {
     });
     if (!mudou) return SEM_EFEITO;
     await this.agendador.agendarEstorno(tenantId, id, pedido.numero);
-    return { tipo: 'estorno_agendado' };
+    return divergencia === undefined
+      ? { tipo: 'estorno_agendado' }
+      : { tipo: 'estorno_agendado', divergencia };
   }
 }

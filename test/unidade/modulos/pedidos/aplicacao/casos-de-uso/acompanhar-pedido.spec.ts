@@ -213,6 +213,52 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       expect(agendador.estornos).toEqual([]);
     });
 
+    it('E3-7 b: cancelar em aguardando_pagamento agenda a reconsulta do pagamento, depois da transação', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(ana);
+      const durante: boolean[] = [];
+      agendador.aoAgendar = () => durante.push(unidade.emAndamento);
+
+      await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(agendador.reconsultas).toEqual([
+        {
+          provedor: pagamentos.pagamentos[0].provedor,
+          idExterno: pagamentos.pagamentos[0].idExterno,
+          pagamentoId: pagamentos.pagamentos[0].id,
+        },
+      ]);
+      expect(durante).toEqual([false]);
+    });
+
+    it('E3-7 b: cancelar um pedido já pago (novo) estorna e não agenda reconsulta', async () => {
+      gravar(ana, { ...PIX_AGUARDANDO, status: 'novo' });
+      await pagamentoPendente(ana);
+      pagamentos.pagamentos[0] = {
+        ...pagamentos.pagamentos[0],
+        situacao: 'aprovado',
+      };
+
+      await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(agendador.reconsultas).toEqual([]);
+    });
+
+    it('E3-7 b: o pagamento foi aprovado no mesmo instante: nada é agendado', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(ana);
+      pagamentos.aoGravar = () => {
+        pagamentos.pagamentos[0] = {
+          ...pagamentos.pagamentos[0],
+          situacao: 'aprovado',
+        };
+      };
+
+      await erroDe(cancelar.executar('lanche-ana', TOKEN));
+
+      expect(agendador.reconsultas).toEqual([]);
+    });
+
     it('RF19: o pagamento foi aprovado no mesmo instante: TRANSICAO_STATUS_INVALIDA, tudo desfeito e nenhum aviso', async () => {
       gravar(ana, PIX_AGUARDANDO);
       await pagamentoPendente(ana);

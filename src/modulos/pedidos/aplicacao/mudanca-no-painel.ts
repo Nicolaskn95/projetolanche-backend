@@ -60,16 +60,17 @@ export class MudancaNoPainel {
     pedidoId: string,
     montar: MontarMudanca,
   ): Promise<PedidoPainel> {
-    return this.aplicar(tenantId, pedidoId, montar, (pedido, mudanca) =>
-      gravarEncerramento(
+    return this.aplicar(tenantId, pedidoId, montar, async (pedido, mudanca) => {
+      const { estornar } = await gravarEncerramento(
         this.unidade,
         this.pedidos,
         this.pagamentos,
         tenantId,
         pedido,
         mudanca,
-      ),
-    );
+      );
+      return estornar;
+    });
   }
 
   private async aplicar(

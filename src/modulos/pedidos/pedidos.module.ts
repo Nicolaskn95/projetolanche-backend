@@ -270,6 +270,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         REPOSITORIO_PEDIDOS,
         ConfirmarPagamentoPix,
         NOTIFICADOR_PEDIDOS,
+        AGENDADOR_PIX,
         RELOGIO,
       ],
       useFactory: (
@@ -278,6 +279,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         pedidos: RepositorioPedidos,
         confirmar: ConfirmarPagamentoPix,
         notificador: NotificadorPedidos,
+        agendador: AgendadorPix,
         relogio: Relogio,
       ) =>
         new ExpirarPagamentoPix(
@@ -286,6 +288,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           pedidos,
           confirmar,
           notificador,
+          agendador,
           relogio,
         ),
     },

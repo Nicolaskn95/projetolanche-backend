@@ -24,8 +24,9 @@ const SE_APROVADO: Record<SituacaoPagamentoPix, SeAprovado> = {
 
 /**
  * Decide, sem tocar em nada, o que a consulta ao provedor pede (seção 11.17). Aprovado com outro
- * valor que o cobrado nunca confirma nem estorna sozinho; a decisão só avisa a divergência quando
- * a situação local ainda esperaria o pagamento.
+ * valor que o cobrado nunca confirma: com o pagamento ainda `pendente` só avisa a divergência; com
+ * o pagamento `expirado` ou `cancelado` estorna como pagamento tardio, com o valor que o provedor
+ * recebeu (E3-7 b, seção 12.7).
  */
 export function decidirPagamentoConsultado(
   situacaoLocal: SituacaoPagamentoPix,
@@ -35,5 +36,8 @@ export function decidirPagamentoConsultado(
   if (consultado.situacao !== 'aprovado') return 'nada';
   const seAprovado = SE_APROVADO[situacaoLocal];
   if (seAprovado === 'nada') return 'nada';
-  return consultado.valor === valorCobrado ? seAprovado : 'valor_divergente';
+  if (consultado.valor === valorCobrado || seAprovado === 'estornar_tardio') {
+    return seAprovado;
+  }
+  return 'valor_divergente';
 }

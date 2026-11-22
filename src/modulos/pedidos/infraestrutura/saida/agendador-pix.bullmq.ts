@@ -6,12 +6,16 @@ import {
   atrasoAte,
   FILA_ESTORNOS_PIX,
   FILA_EXPIRACAO_PIX,
+  FILA_WEBHOOKS_PIX,
   idJobEstorno,
   idJobExpiracao,
+  idJobReconsulta,
   JOBS_ESTORNOS_PIX,
   JOBS_EXPIRACAO_PIX,
+  JOBS_WEBHOOKS_PIX,
   OPCOES_JOB_ESTORNOS_PIX,
   OPCOES_JOB_EXPIRACAO_PIX,
+  OPCOES_PADRAO_JOB,
 } from '../../../../compartilhado/filas/filas';
 import {
   comTempoLimite,
@@ -21,14 +25,15 @@ import {
   RELOGIO,
   type Relogio,
 } from '../../../../compartilhado/tempo/relogio.porta';
+import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { AgendadorPix } from '../../aplicacao/portas/agendador-pix.porta';
 
 const registro = new Logger('AgendadorPix');
 
 /**
- * Produtor das filas `expiracao-pix` e `estornos-pix` (seção 11.20): o job com o `jobId` do
- * pagamento (`expirar-<pagamentoId>` ou `estornar-<pagamentoId>`), que o BullMQ não repete. Não
+ * Produtor das filas `expiracao-pix`, `estornos-pix` e `webhooks-pix` (seção 11.20): o job com o
+ * `jobId` do pagamento (`expirar-`, `estornar-` ou `reconsultar-<pagamentoId>`), que o BullMQ não repete. Não
  * lança e não segura a resposta: Redis fora ou lento vira log de erro com a loja e o número do
  * pedido (RNF02, RNF13).
  */
@@ -37,6 +42,7 @@ export class AgendadorPixBullmq implements AgendadorPix {
   constructor(
     @InjectQueue(FILA_EXPIRACAO_PIX) private readonly filaExpiracao: Queue,
     @InjectQueue(FILA_ESTORNOS_PIX) private readonly filaEstornos: Queue,
+    @InjectQueue(FILA_WEBHOOKS_PIX) private readonly filaWebhooks: Queue,
     @Inject(RELOGIO) private readonly relogio: Relogio,
   ) {}
 
@@ -73,10 +79,24 @@ export class AgendadorPixBullmq implements AgendadorPix {
     );
   }
 
+  agendarReconsulta(
+    provedor: ProvedorPix,
+    idExterno: string,
+    pagamentoId: string,
+  ): Promise<void> {
+    return this.agendar(
+      this.filaWebhooks,
+      JOBS_WEBHOOKS_PIX.notificacaoPagamento,
+      { provedor, idExterno },
+      { ...OPCOES_PADRAO_JOB, jobId: idJobReconsulta(pagamentoId) },
+      `a reconsulta do PIX do pagamento ${pagamentoId}`,
+    );
+  }
+
   private async agendar(
     fila: Queue,
     nome: string,
-    dados: { tenantId: TenantId; pagamentoId: string },
+    dados: object,
     opcoes: JobsOptions,
     descricao: string,
   ): Promise<void> {

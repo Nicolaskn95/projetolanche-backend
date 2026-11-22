@@ -1,3 +1,4 @@
+import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 
 /**
@@ -21,6 +22,16 @@ export interface AgendadorPix {
     tenantId: TenantId,
     pagamentoId: string,
     numeroPedido: number,
+  ): Promise<void>;
+  /**
+   * Reconsulta o pagamento no provedor pelo job `notificacao-pagamento` (seção 11.18, "Reconsulta";
+   * E3-7 b): um pagamento aprovado com outro valor que chegou com o pedido ainda aguardando só
+   * gerou log, e o provedor não notifica de novo. Um job por pagamento.
+   */
+  agendarReconsulta(
+    provedor: ProvedorPix,
+    idExterno: string,
+    pagamentoId: string,
   ): Promise<void>;
 }
 

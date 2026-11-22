@@ -30,11 +30,20 @@ describe('decidirPagamentoConsultado (tabela da seção 11.17)', () => {
     },
   );
 
-  it.each<SituacaoPagamentoPix>(['pendente', 'expirado', 'cancelado'])(
-    '%s com o provedor aprovado em outro valor: não confirma nem estorna sozinho',
+  it('pendente com o provedor aprovado em outro valor: não confirma, só avisa a divergência', () => {
+    expect(decidir('pendente', 'aprovado', COBRADO + 1)).toBe(
+      'valor_divergente',
+    );
+    expect(decidir('pendente', 'aprovado', COBRADO - 1)).toBe(
+      'valor_divergente',
+    );
+  });
+
+  it.each<SituacaoPagamentoPix>(['expirado', 'cancelado'])(
+    '%s com o provedor aprovado em outro valor: estornar o pagamento tardio (E3-7 b)',
     (local) => {
-      expect(decidir(local, 'aprovado', COBRADO + 1)).toBe('valor_divergente');
-      expect(decidir(local, 'aprovado', COBRADO - 1)).toBe('valor_divergente');
+      expect(decidir(local, 'aprovado', COBRADO + 1)).toBe('estornar_tardio');
+      expect(decidir(local, 'aprovado', COBRADO - 1)).toBe('estornar_tardio');
     },
   );
 

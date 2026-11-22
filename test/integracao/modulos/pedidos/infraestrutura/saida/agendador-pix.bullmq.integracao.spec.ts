@@ -6,6 +6,7 @@ import { ConfiguracaoModule } from '../../../../../../src/compartilhado/configur
 import {
   FILA_ESTORNOS_PIX,
   FILA_EXPIRACAO_PIX,
+  FILA_WEBHOOKS_PIX,
 } from '../../../../../../src/compartilhado/filas/filas';
 import { FilasModule } from '../../../../../../src/compartilhado/filas/filas.module';
 import { RELOGIO } from '../../../../../../src/compartilhado/tempo/relogio.porta';
@@ -21,6 +22,7 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
   let agendador: AgendadorPixBullmq;
   let fila: Queue;
   let filaEstornos: Queue;
+  let filaWebhooks: Queue;
 
   beforeAll(async () => {
     modulo = await Test.createTestingModule({
@@ -30,6 +32,7 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
         BullModule.registerQueue(
           { name: FILA_EXPIRACAO_PIX },
           { name: FILA_ESTORNOS_PIX },
+          { name: FILA_WEBHOOKS_PIX },
         ),
       ],
       providers: [
@@ -41,16 +44,19 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
     agendador = modulo.get(AgendadorPixBullmq);
     fila = modulo.get(getQueueToken(FILA_EXPIRACAO_PIX));
     filaEstornos = modulo.get(getQueueToken(FILA_ESTORNOS_PIX));
+    filaWebhooks = modulo.get(getQueueToken(FILA_WEBHOOKS_PIX));
   });
 
   beforeEach(async () => {
     await fila.obliterate({ force: true });
     await filaEstornos.obliterate({ force: true });
+    await filaWebhooks.obliterate({ force: true });
   });
 
   afterAll(async () => {
     await fila.obliterate({ force: true });
     await filaEstornos.obliterate({ force: true });
+    await filaWebhooks.obliterate({ force: true });
     await modulo.close();
   });
 
@@ -84,5 +90,18 @@ describe('AgendadorPixBullmq (Redis de teste)', () => {
     });
     expect(await filaEstornos.count()).toBe(1);
     expect(await fila.count()).toBe(0);
+  });
+
+  it('RNF10: a reconsulta com o jobId do pagamento, e agendar duas vezes gera um job só', async () => {
+    await agendador.agendarReconsulta('mercado_pago', '555', 'pag-1');
+    await agendador.agendarReconsulta('mercado_pago', '555', 'pag-1');
+
+    const job = await filaWebhooks.getJob('reconsultar-pag-1');
+    expect(job).toMatchObject({
+      name: 'notificacao-pagamento',
+      data: { provedor: 'mercado_pago', idExterno: '555' },
+      opts: expect.objectContaining({ attempts: 5 }) as unknown,
+    });
+    expect(await filaWebhooks.count()).toBe(1);
   });
 });
