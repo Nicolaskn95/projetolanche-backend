@@ -35,9 +35,7 @@ export class NotificadorPedidosSocketio implements NotificadorPedidos {
     pedido: Pedido,
     pagamento: PagamentoPixDoPedido | null,
   ): void {
-    this.emitir(eventoPedidoRecebido, salaDaLoja(tenantId), {
-      pedido: pedidoPainelDe(pedido, pagamento),
-    });
+    this.avisarPainel(eventoPedidoRecebido, tenantId, pedido, pagamento);
   }
 
   pedidoAtualizado(
@@ -45,9 +43,12 @@ export class NotificadorPedidosSocketio implements NotificadorPedidos {
     pedido: Pedido,
     pagamento: PagamentoPixDoPedido | null,
   ): void {
-    this.emitir(eventoPedidoAtualizadoPainel, salaDaLoja(tenantId), {
-      pedido: pedidoPainelDe(pedido, pagamento),
-    });
+    this.avisarPainel(
+      eventoPedidoAtualizadoPainel,
+      tenantId,
+      pedido,
+      pagamento,
+    );
     this.avisarAcompanhamento(pedido, pagamento);
   }
 
@@ -58,6 +59,17 @@ export class NotificadorPedidosSocketio implements NotificadorPedidos {
   ): void {
     this.pedidoRecebido(tenantId, pedido, pagamento);
     this.avisarAcompanhamento(pedido, pagamento);
+  }
+
+  private avisarPainel(
+    evento: DefinicaoEventoTempoReal,
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void {
+    this.emitir(evento, salaDaLoja(tenantId), {
+      pedido: pedidoPainelDe(pedido, pagamento),
+    });
   }
 
   private avisarAcompanhamento(

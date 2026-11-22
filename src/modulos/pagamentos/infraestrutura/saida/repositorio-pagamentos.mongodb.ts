@@ -75,10 +75,8 @@ export class RepositorioPagamentosMongodb
     provedor: ProvedorPix,
     idExterno: string,
   ): Promise<PagamentoDaNotificacao | null> {
-    return converterSeExiste(
-      await this.modelo.findOne({ provedor, idExterno }),
-      paraPagamentoDaNotificacao,
-    );
+    const documento = await this.modelo.findOne({ provedor, idExterno });
+    return converterSeExiste(documento, paraPagamentoDaNotificacao);
   }
 
   /** Filtro `{ _id, tenantId, situacao lida }` e `$set` numa só operação (seção 4.11). */
