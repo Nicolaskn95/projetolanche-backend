@@ -112,8 +112,11 @@ services:
 
   # ---------------------------------------------------------------------------
   # Perfil whatsapp: so sobe com --profile whatsapp (etapa 4, RF30 e RNF04).
-  # Esboco inicial: as variaveis da Evolution API devem ser conferidas na documentacao
-  # oficial da versao fixada quando a etapa 4 comecar.
+  # Conferido na fatia B30 contra o codigo-fonte da tag 2.2.3 (EvolutionAPI/evolution-api):
+  # a imagem v2.2.3 so existe em evoapicloud/evolution-api (atendai/evolution-api nao tem
+  # essa tag); o webhook e por instancia (WEBHOOK_GLOBAL_ENABLED=false); a instancia fica no
+  # PostgreSQL (DATABASE_SAVE_DATA_INSTANCE=true, necessario para o numero em fetchInstances);
+  # o QR Code precisa da versao do WhatsApp Web (CONFIG_SESSION_PHONE_VERSION).
   # ---------------------------------------------------------------------------
 
   evolution-postgres:
@@ -133,7 +136,7 @@ services:
       retries: 12
 
   evolution-api:
-    image: atendai/evolution-api:v2.2.3
+    image: evoapicloud/evolution-api:v2.2.3
     profiles: ["whatsapp"]
     restart: unless-stopped
     depends_on:
@@ -148,6 +151,19 @@ services:
       DATABASE_CONNECTION_CLIENT_NAME: projetolanche
       CACHE_REDIS_ENABLED: "false"
       CACHE_LOCAL_ENABLED: "true"
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      DEL_INSTANCE: "false"
+      WEBHOOK_GLOBAL_ENABLED: "false"
+      CONFIG_SESSION_PHONE_CLIENT: Projeto Lanche
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      CONFIG_SESSION_PHONE_VERSION: 2.3000.1015901307
+      QRCODE_LIMIT: "30"
     ports:
       - "127.0.0.1:8085:8080"
     volumes:

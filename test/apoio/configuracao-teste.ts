@@ -36,4 +36,9 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     emailPagador: 'pagador@projetolanche.local',
     nomePagador: null,
   },
+  evolution: {
+    url: 'http://nao-usado-evolution',
+    chaveApi: 'chave-evolution-teste',
+    urlRetorno: 'http://api.teste',
+  },
 };

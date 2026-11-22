@@ -2,6 +2,7 @@
  * Etapa 2 - Pedidos no painel do lojista: Kanban (RF09) e recusa e cancelamento (RF26).
  * Etapa 3 - Estorno automático do PIX na recusa e no cancelamento (RF26, seção 5.4); pedido PIX só aparece
  * depois de pago (RF10).
+ * Etapa 4 - Entregador atribuído no despacho (RF28) e mensagens de WhatsApp a cada mudança de status (RF07).
  *
  * Todas as rotas daqui são do painel: os pedidos são sempre os da loja da sessão.
  * A mudança de status é atômica e condicionada ao status lido (ARQUITETURA.md, seção 11.11), para que só as
@@ -49,13 +50,24 @@ export const STATUS_AVANCO_PEDIDO = [
   'concluido',
 ] as const;
 
-export const avancarStatusPedidoEntradaSchema = z.object({
-  /**
-   * Status de destino, explícito: um toque duplo não avança duas casas, porque o segundo pedido de
-   * transição encontra o pedido já no destino e é recusado (RF09, seção 5.1). É o `acoes.proximoStatus`.
-   */
-  status: z.enum(STATUS_AVANCO_PEDIDO),
-});
+export const avancarStatusPedidoEntradaSchema = z
+  .object({
+    /**
+     * Status de destino, explícito: um toque duplo não avança duas casas, porque o segundo pedido de
+     * transição encontra o pedido já no destino e é recusado (RF09, seção 5.1). É o `acoes.proximoStatus`.
+     */
+    status: z.enum(STATUS_AVANCO_PEDIDO),
+    /**
+     * Etapa 4 (RF28): entregador atribuído ao marcar "Saiu para Entrega". Opcional: ausente ou `null` despacha
+     * sem entregador (aceite do RF28: "ao despachar com um motoboy atribuído"). Só aceito com
+     * `status: 'saiu_para_entrega'`; com outro status e valor diferente de `null`, VALIDACAO.
+     */
+    entregadorId: idSchema.nullable().optional(),
+  })
+  .refine((entrada) => entrada.entregadorId == null || entrada.status === 'saiu_para_entrega', {
+    message: 'O entregador só é escolhido ao marcar "Saiu para Entrega".',
+    path: ['entregadorId'],
+  });
 export type AvancarStatusPedidoEntrada = z.infer<typeof avancarStatusPedidoEntradaSchema>;
 
 /** Motivo enviado ao cliente (RF26). */
@@ -110,7 +122,10 @@ export const rotaAvancarStatusPedido = {
     'em_preparo→saiu_para_entrega (só Delivery) ou pronto_para_retirada (só Retirada), saiu/pronto→concluido. ' +
     'Ao confirmar, grava a previsão (RF17): instante da confirmação + tempo estimado da loja para o tipo. ' +
     'Qualquer outra transição, inclusive para o status em que o pedido já está, responde TRANSICAO_STATUS_INVALIDA ' +
-    'com o status atual na mensagem; a tela relê a lista.',
+    'com o status atual na mensagem; a tela relê a lista. Etapa 4: em `saiu_para_entrega`, `entregadorId` ' +
+    'atribui um entregador ativo da loja (RF28; ENTREGADOR_NAO_ENCONTRADO para inexistente ou de outra loja, ' +
+    'ENTREGADOR_INATIVO para desativado), que recebe a mensagem do despacho por WhatsApp. Cada mudança de status ' +
+    'com mensagem na seção 5.1 agenda a mensagem ao cliente (RF07); falha no envio não muda a resposta (RNF04).',
   entrada: { parametros: parametrosPedidoPainelSchema, corpo: avancarStatusPedidoEntradaSchema },
   saida: { status: 200, corpo: pedidoPainelSchema },
   erros: [
@@ -118,6 +133,8 @@ export const rotaAvancarStatusPedido = {
     'VALIDACAO',
     'PEDIDO_NAO_ENCONTRADO',
     'TRANSICAO_STATUS_INVALIDA',
+    'ENTREGADOR_NAO_ENCONTRADO',
+    'ENTREGADOR_INATIVO',
   ],
 } as const satisfies DefinicaoRota;
 

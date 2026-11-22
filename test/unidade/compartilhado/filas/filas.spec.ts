@@ -10,6 +10,10 @@ import {
   FILA_ESTORNOS_PIX,
   FILA_EXPIRACAO_PIX,
   FILA_WEBHOOKS_PIX,
+  FILA_CONEXOES_WHATSAPP,
+  FILA_ENVIO_WHATSAPP,
+  JOBS_CONEXOES_WHATSAPP,
+  JOBS_ENVIO_WHATSAPP,
 } from '../../../../src/compartilhado/filas/filas';
 
 describe('filas do PIX', () => {
@@ -78,5 +82,23 @@ describe('atrasoAte', () => {
   it('instante já passado ou igual: roda agora', () => {
     expect(atrasoAte(new Date('2026-11-21T21:59:59.000Z'), AGORA)).toBe(0);
     expect(atrasoAte(AGORA, AGORA)).toBe(0);
+  });
+});
+
+describe('filas do WhatsApp (seção 11.26)', () => {
+  it('têm os nomes das filas e dos jobs, sem dois-pontos', () => {
+    expect([FILA_CONEXOES_WHATSAPP, FILA_ENVIO_WHATSAPP]).toEqual([
+      'conexoes-whatsapp',
+      'envio-whatsapp',
+    ]);
+    expect(Object.values(JOBS_CONEXOES_WHATSAPP)).toEqual([
+      'atualizar-conexao',
+      'qr-code',
+      'varrer-conexoes',
+    ]);
+    expect(Object.values(JOBS_ENVIO_WHATSAPP)).toEqual([
+      'mensagem-status',
+      'mensagem-entregador',
+    ]);
   });
 });

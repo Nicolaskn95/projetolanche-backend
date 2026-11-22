@@ -210,6 +210,44 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(notificador.lojasAvisadas).toEqual([ANA]);
     });
 
+    it('RF28 (até B35): entregadorId diferente de null é ENTREGADOR_NAO_ENCONTRADO, sem gravar nem avisar', async () => {
+      gravar({ status: 'em_preparo', tipo: 'delivery' });
+
+      const erro = await erroDe(
+        avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', 'entregador-1'),
+      );
+
+      expect(erro.codigo).toBe('ENTREGADOR_NAO_ENCONTRADO');
+      expect(pedidos.pedidos[0].status).toBe('em_preparo');
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('RF28: as conferências do pedido vêm antes do entregador (transição inválida primeiro)', async () => {
+      gravar({ status: 'em_preparo', tipo: 'retirada' });
+
+      const erro = await erroDe(
+        avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', 'entregador-1'),
+      );
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+    });
+
+    it('RF28: entregadorId null despacha sem entregador, e o pedido sai com entregador null', async () => {
+      gravar({ status: 'em_preparo', tipo: 'delivery' });
+
+      const resposta = await avancar.executar(
+        ANA,
+        'pedido-1',
+        'saiu_para_entrega',
+        null,
+      );
+
+      expect(resposta).toMatchObject({
+        status: 'saiu_para_entrega',
+        entregador: null,
+      });
+    });
+
     it('transição fora da seção 5.1: TRANSICAO_STATUS_INVALIDA com o status atual, sem gravar nem avisar', async () => {
       gravar({ status: 'em_preparo', tipo: 'retirada' });
 

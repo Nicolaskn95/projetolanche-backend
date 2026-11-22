@@ -34,9 +34,24 @@ const ambienteValido = {
   MERCADO_PAGO_URL_API: 'https://api.mercadopago.com',
   MERCADO_PAGO_URL_AUTORIZACAO: 'https://auth.mercadopago.com/authorization',
   MERCADO_PAGO_EMAIL_PAGADOR: 'pagador@projetolanche.local',
+  EVOLUTION_URL: 'http://localhost:8085',
+  EVOLUTION_CHAVE_API: 'chave-local-evolution',
+  EVOLUTION_URL_RETORNO: 'http://host.docker.internal:3001',
 };
 
 describe('lerConfiguracao', () => {
+  it.each(['EVOLUTION_URL', 'EVOLUTION_CHAVE_API', 'EVOLUTION_URL_RETORNO'])(
+    'não sobe sem %s e diz qual falta (RNF04, seção 9.2)',
+    (variavel) => {
+      const { [variavel as keyof typeof ambienteValido]: _, ...sem } =
+        ambienteValido;
+      expect(() => lerConfiguracao(sem)).toThrow(new RegExp(variavel));
+      expect(() =>
+        lerConfiguracao({ ...ambienteValido, [variavel]: '' }),
+      ).toThrow(new RegExp(variavel));
+    },
+  );
+
   it('converte as variáveis de ambiente na configuração da aplicação', () => {
     expect(lerConfiguracao(ambienteValido)).toEqual({
       ambiente: 'development',
@@ -78,6 +93,11 @@ describe('lerConfiguracao', () => {
         emailPagador: 'pagador@projetolanche.local',
         nomePagador: null,
       },
+      evolution: {
+        url: 'http://localhost:8085',
+        chaveApi: 'chave-local-evolution',
+        urlRetorno: 'http://host.docker.internal:3001',
+      },
     });
   });
 
@@ -102,6 +122,8 @@ describe('lerConfiguracao', () => {
     'URL_API_PUBLICA',
     'MERCADO_PAGO_URL_API',
     'MERCADO_PAGO_URL_AUTORIZACAO',
+    'EVOLUTION_URL',
+    'EVOLUTION_URL_RETORNO',
   ])('recusa %s terminada em barra', (variavel) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: 'http://x.teste/' }),

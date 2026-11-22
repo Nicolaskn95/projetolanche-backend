@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-/** Códigos de erro das etapas 0 a 3. Novos códigos são acrescentados aqui a cada etapa. */
+/** Códigos de erro das etapas 0 a 4. Novos códigos são acrescentados aqui a cada etapa. */
 export const CODIGOS_ERRO = [
   // Genéricos
   'VALIDACAO',
@@ -53,6 +53,11 @@ export const CODIGOS_ERRO = [
   'CONEXAO_PIX_RECUSADA',
   'ASSINATURA_WEBHOOK_INVALIDA',
   'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO',
+  // Etapa 4 - WhatsApp e entregadores (RF28, RF30, RNF04, RNF08)
+  'WHATSAPP_INDISPONIVEL',
+  'TOKEN_WEBHOOK_INVALIDO',
+  'ENTREGADOR_NAO_ENCONTRADO',
+  'ENTREGADOR_INATIVO',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -69,6 +74,7 @@ export type CodigoErro = z.infer<typeof codigoErroSchema>;
  * - 409: conflito com o estado atual (unicidade, recurso em uso).
  * - 422: entrada bem formada que viola uma regra de negócio.
  * - 503 (etapa 3): o provedor PIX não respondeu ou falhou; repetir a mesma requisição é seguro.
+ *        Etapa 4: idem para a Evolution API (`WHATSAPP_INDISPONIVEL`).
  */
 export const STATUS_HTTP_POR_CODIGO_ERRO = {
   VALIDACAO: 400,
@@ -107,6 +113,10 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   CONEXAO_PIX_RECUSADA: 422,
   ASSINATURA_WEBHOOK_INVALIDA: 401,
   PEDIDOS_PIX_AGUARDANDO_PAGAMENTO: 409,
+  WHATSAPP_INDISPONIVEL: 503,
+  TOKEN_WEBHOOK_INVALIDO: 401,
+  ENTREGADOR_NAO_ENCONTRADO: 404,
+  ENTREGADOR_INATIVO: 422,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

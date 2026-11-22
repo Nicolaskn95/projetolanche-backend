@@ -303,5 +303,16 @@ export const pedidoPainelSchema = z.object({
   total: centavosSchema,
   pagamento: pagamentoPedidoSchema,
   acoes: acoesPedidoPainelSchema,
+  /**
+   * Etapa 4 (RF28). Entregador atribuído quando o lojista marcou "Saiu para Entrega"; `null` sem entregador
+   * (despacho sem motoboy, Retirada ou pedido ainda não despachado). Cópia do nome gravada no despacho: mudanças
+   * posteriores no cadastro do entregador não alteram o pedido (seção 5.2).
+   */
+  entregador: z
+    .object({
+      id: idSchema,
+      nome: z.string(),
+    })
+    .nullable(),
 });
 export type PedidoPainel = z.infer<typeof pedidoPainelSchema>;

@@ -34,6 +34,7 @@ describe('pedidoPainelDe (RF09)', () => {
         troco: null,
         pix: null,
       },
+      entregador: null,
       acoes: {
         proximoStatus: 'confirmado',
         podeRecusar: true,

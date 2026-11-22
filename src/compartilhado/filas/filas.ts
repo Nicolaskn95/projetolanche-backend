@@ -34,6 +34,21 @@ export const JOBS_EXPIRACAO_PIX = {
 /** A varredura de PIX vencido sem job roda a cada 5 minutos (seção 11.18; suposição da seção 12.1). */
 export const INTERVALO_VARREDURA_PIX_MS = 5 * 60_000;
 
+/** Filas do WhatsApp (etapa 4, seção 11.26 do ARQUITETURA.md). */
+export const FILA_CONEXOES_WHATSAPP = 'conexoes-whatsapp';
+export const FILA_ENVIO_WHATSAPP = 'envio-whatsapp';
+
+export const JOBS_CONEXOES_WHATSAPP = {
+  atualizarConexao: 'atualizar-conexao',
+  qrCode: 'qr-code',
+  varrerConexoes: 'varrer-conexoes',
+} as const;
+
+export const JOBS_ENVIO_WHATSAPP = {
+  mensagemStatus: 'mensagem-status',
+  mensagemEntregador: 'mensagem-entregador',
+} as const;
+
 /** `jobId` do job de expiração: um por pagamento, sem `:` (seção 11.20). */
 export function idJobExpiracao(pagamentoId: string): string {
   return `expirar-${pagamentoId}`;

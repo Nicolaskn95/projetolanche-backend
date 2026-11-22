@@ -8,6 +8,7 @@
  * - Os eventos só avisam. A cada conexão e reconexão o cliente chama a rota HTTP de leitura
  *   (`rotaListarPedidosPainel` ou `rotaObterPedidoAcompanhamento`), que é a fonte da verdade.
  * - Na etapa 2 só o servidor emite eventos.
+ * - Etapa 4: o canal `/painel` ganha `whatsapp:atualizado` (RF30), lido de novo por `rotaObterWhatsapp`.
  */
 import { z } from 'zod';
 
@@ -18,6 +19,7 @@ import {
   pedidoPublicoSchema,
   tokenAcompanhamentoSchema,
 } from '../pedidos/pedidos.contrato';
+import { codigoQrWhatsappSchema, conexaoWhatsappSchema } from '../whatsapp/whatsapp.contrato';
 
 // ---------------------------------------------------------------------------
 // Canais
@@ -99,4 +101,26 @@ export const eventoPedidoAtualizadoAcompanhamento = {
     '`eventoPedidoAtualizadoPainel`, para a mesma mudança. Etapa 3: também quando o PIX é confirmado ' +
     '(`aguardando_pagamento` → `novo`) ou expira (→ `cancelado`, seção 5.4).',
   carga: cargaPedidoPublicoSchema,
+} as const satisfies DefinicaoEventoTempoReal;
+
+// ---------------------------------------------------------------------------
+// Etapa 4 - WhatsApp da loja (RF30)
+// ---------------------------------------------------------------------------
+
+export const cargaWhatsappAtualizadoSchema = z.object({
+  conexao: conexaoWhatsappSchema,
+  /** QR Code novo para ler; `null` quando o evento é só de mudança de situação. */
+  codigoQr: codigoQrWhatsappSchema.nullable(),
+});
+export type CargaWhatsappAtualizado = z.infer<typeof cargaWhatsappAtualizadoSchema>;
+
+export const eventoWhatsappAtualizado = {
+  nome: 'whatsapp:atualizado',
+  canal: '/painel',
+  descricao:
+    'Etapa 4 (RF30). A conexão do WhatsApp da loja mudou (conectou, caiu, o QR Code venceu) ou a Evolution API ' +
+    'trocou o QR Code em `conectando`. Emitido só para a sala da loja. A tela de WhatsApp troca a situação pela ' +
+    'da carga e, com `codigoQr`, mostra o QR Code novo; `caiuEm` preenchido é o alerta de queda. A cada ' +
+    '(re)conexão do canal, quem mostra a situação relê `rotaObterWhatsapp`.',
+  carga: cargaWhatsappAtualizadoSchema,
 } as const satisfies DefinicaoEventoTempoReal;

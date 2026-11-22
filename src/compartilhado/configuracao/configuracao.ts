@@ -85,6 +85,10 @@ const ambienteSchema = z
     MERCADO_PAGO_EMAIL_PAGADOR: z.email('Use um endereço de e-mail.'),
     // Só para teste local: "APRO" aprova a order de teste. Vazio = não enviar.
     MERCADO_PAGO_NOME_PAGADOR: textoOpcionalSchema,
+    // Etapa 4 (seção 9.2): Evolution API do WhatsApp.
+    EVOLUTION_URL: urlBaseSchema,
+    EVOLUTION_CHAVE_API: textoObrigatorioSchema,
+    EVOLUTION_URL_RETORNO: urlBaseSchema,
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const credenciais = credenciaisSmtp(SMTP_USUARIO, SMTP_SENHA);
@@ -143,6 +147,16 @@ export interface ConfiguracaoMercadoPago {
   readonly nomePagador: string | null;
 }
 
+/** Evolution API do WhatsApp (RF30, RNF04); o resto do sistema não lê isto. */
+export interface ConfiguracaoEvolution {
+  /** Base da API, sem barra no fim. */
+  readonly url: string;
+  /** Chave global, enviada no cabeçalho `apikey`. Nunca em log (RNF08). */
+  readonly chaveApi: string;
+  /** Base da API como a Evolution a alcança, sem barra no fim: URL do webhook de cada instância. */
+  readonly urlRetorno: string;
+}
+
 export interface Configuracao {
   readonly ambiente: 'development' | 'test' | 'production';
   readonly porta: number;
@@ -169,6 +183,7 @@ export interface Configuracao {
   /** Chave AES-256-GCM das credenciais OAuth dos lojistas: 32 bytes em base64 (RNF08). */
   readonly criptografiaChaveCredenciais: string;
   readonly mercadoPago: ConfiguracaoMercadoPago;
+  readonly evolution: ConfiguracaoEvolution;
 }
 
 /** Token de injeção da configuração já validada. */
@@ -226,6 +241,11 @@ export function lerConfiguracao(
       urlAutorizacao: variaveis.MERCADO_PAGO_URL_AUTORIZACAO,
       emailPagador: variaveis.MERCADO_PAGO_EMAIL_PAGADOR,
       nomePagador: variaveis.MERCADO_PAGO_NOME_PAGADOR,
+    },
+    evolution: {
+      url: variaveis.EVOLUTION_URL,
+      chaveApi: variaveis.EVOLUTION_CHAVE_API,
+      urlRetorno: variaveis.EVOLUTION_URL_RETORNO,
     },
   };
 }

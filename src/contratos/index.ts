@@ -12,6 +12,8 @@
  *   pedidos (RF03 a RF06, RF09, RF17, RF19, RF26, RNF10), tempo-real (RF09, RF17)
  * - Etapa 3: pagamentos (RF29, RF10, RF26, seção 5.4, RNF05); PIX acrescentado a pedidos (RF06) e à loja
  *   pública (RF06, RF29)
+ * - Etapa 4: whatsapp (RF30, RNF04), entregadores (RF28); entregador acrescentado a pedidos (RF28) e
+ *   `whatsapp:atualizado` ao tempo real (RF30)
  */
 
 // Base comum
@@ -41,3 +43,7 @@ export * from './tempo-real/tempo-real.contrato';
 
 // Etapa 3
 export * from './pagamentos/pagamentos.contrato';
+
+// Etapa 4
+export * from './whatsapp/whatsapp.contrato';
+export * from './entregadores/entregadores.contrato';

@@ -15,6 +15,7 @@ import { LojasModule } from './modulos/lojas/lojas.module';
 import { PagamentosModule } from './modulos/pagamentos/pagamentos.module';
 import { PedidosModule } from './modulos/pedidos/pedidos.module';
 import { SaudeModule } from './modulos/saude/saude.module';
+import { WhatsappModule } from './modulos/whatsapp/whatsapp.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { SaudeModule } from './modulos/saude/saude.module';
     EntregasModule,
     PagamentosModule,
     PedidosModule,
+    WhatsappModule,
   ],
 })
 export class AppModule {}

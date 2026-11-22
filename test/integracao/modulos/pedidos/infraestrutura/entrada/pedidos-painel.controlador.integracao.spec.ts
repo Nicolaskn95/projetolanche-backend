@@ -306,6 +306,62 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
       });
     });
 
+    it('RF28 (até B35): entregadorId em saiu_para_entrega responde 404 ENTREGADOR_NAO_ENCONTRADO e não muda o pedido', async () => {
+      const pedido = await gravado({
+        tipo: 'delivery',
+        endereco: ENDERECO,
+        status: 'em_preparo',
+      });
+
+      const resposta = await painel.chamar(
+        'post',
+        `/${pedido.id}/status`,
+        tokenAna,
+        {
+          status: 'saiu_para_entrega',
+          entregadorId: 'eeeeeeeeeeeeeeeeeeeeeeee',
+        },
+      );
+
+      erroDa(resposta, 404, 'ENTREGADOR_NAO_ENCONTRADO');
+      expect(await documento(pedido.id)).toMatchObject({
+        status: 'em_preparo',
+      });
+      expect(aviso).not.toHaveBeenCalled();
+    });
+
+    it('RF28: entregadorId com outro status responde 400 VALIDACAO no campo entregadorId', async () => {
+      const pedido = await gravado({ tipo: 'delivery', endereco: ENDERECO });
+
+      const resposta = await painel.chamar(
+        'post',
+        `/${pedido.id}/status`,
+        tokenAna,
+        { status: 'confirmado', entregadorId: 'eeeeeeeeeeeeeeeeeeeeeeee' },
+      );
+
+      const erro = erroDa(resposta, 400, 'VALIDACAO');
+      expect(erro.detalhes.map((d) => d.campo)).toEqual(['entregadorId']);
+    });
+
+    it('RF28: entregadorId null despacha sem entregador; todo pedido do painel traz entregador null', async () => {
+      const pedido = await gravado({
+        tipo: 'delivery',
+        endereco: ENDERECO,
+        status: 'em_preparo',
+      });
+
+      const resposta = await painel.chamar(
+        'post',
+        `/${pedido.id}/status`,
+        tokenAna,
+        { status: 'saiu_para_entrega', entregadorId: null },
+      );
+
+      expect(respondido(resposta)).toMatchObject({ entregador: null });
+      expect((await listar()).map((p) => p.entregador)).toEqual([null]);
+    });
+
     it('status fora da lista do avanço (ex: cancelado) responde 400 VALIDACAO', async () => {
       const pedido = await gravado();
 

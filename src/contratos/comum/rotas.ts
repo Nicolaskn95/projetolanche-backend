@@ -17,8 +17,9 @@ export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  * - `lojista`: token de acesso de um usuário com papel lojista; o `tenantId` vem do token.
  * - `super_admin`: token de acesso de um usuário com papel Super Admin.
  * - `cookie_renovacao`: apenas o cookie de renovação da sessão, sem token de acesso.
- * - `webhook` (etapa 3): chamada por um serviço externo (o provedor PIX), sem sessão. A assinatura da
- *   notificação é conferida antes de qualquer processamento (RNF08). O front-end nunca chama estas rotas.
+ * - `webhook` (etapa 3): chamada por um serviço externo (o provedor PIX; na etapa 4, a Evolution API), sem
+ *   sessão. A assinatura (PIX) ou o token da URL (Evolution API) é conferido antes de qualquer outro
+ *   processamento (RNF08). O front-end nunca chama estas rotas.
  */
 export type Acesso = 'publico' | 'lojista' | 'super_admin' | 'cookie_renovacao' | 'webhook';
 

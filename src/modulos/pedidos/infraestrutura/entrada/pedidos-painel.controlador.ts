@@ -55,9 +55,14 @@ export class PedidosPainelControlador {
     @Entrada(rotaAvancarStatusPedido, 'parametros')
     { pedidoId }: ParametrosPedidoPainel,
     @Entrada(rotaAvancarStatusPedido, 'corpo')
-    { status }: AvancarStatusPedidoEntrada,
+    { status, entregadorId }: AvancarStatusPedidoEntrada,
   ): Promise<PedidoPainel> {
-    return this.avancarStatus.executar(tenantId, pedidoId, status);
+    return this.avancarStatus.executar(
+      tenantId,
+      pedidoId,
+      status,
+      entregadorId ?? null,
+    );
   }
 
   @Rota(rotaRecusarPedido)
