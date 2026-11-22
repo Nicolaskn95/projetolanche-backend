@@ -280,27 +280,31 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     tokenAcesso,
     chaveIdempotencia,
   }: Chamada): Promise<Resposta> {
-    const cabecalhos: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    if (tokenAcesso !== undefined) {
-      cabecalhos['Authorization'] = `Bearer ${tokenAcesso}`;
-    }
-    if (chaveIdempotencia !== undefined) {
-      cabecalhos['X-Idempotency-Key'] = chaveIdempotencia;
-    }
     const resposta = await fetch(this.configuracao.urlApi + caminho, {
       method: metodo,
-      headers: cabecalhos,
+      headers: cabecalhosDe(tokenAcesso, chaveIdempotencia),
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
-    const texto = await resposta.text();
-    let json: unknown = null;
-    try {
-      json = JSON.parse(texto);
-    } catch {
-      // Corpo que não é JSON: fica null e cai na regra de resposta inesperada.
-    }
-    return { status: resposta.status, corpo: json };
+    return { status: resposta.status, corpo: lerJson(await resposta.text()) };
+  }
+}
+
+function cabecalhosDe(
+  tokenAcesso: string | undefined,
+  chaveIdempotencia: string | undefined,
+): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    ...(tokenAcesso && { Authorization: `Bearer ${tokenAcesso}` }),
+    ...(chaveIdempotencia && { 'X-Idempotency-Key': chaveIdempotencia }),
+  };
+}
+
+/** Corpo que não é JSON vira `null` e cai na regra de resposta inesperada. */
+function lerJson(texto: string): unknown {
+  try {
+    return JSON.parse(texto);
+  } catch {
+    return null;
   }
 }

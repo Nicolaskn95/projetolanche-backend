@@ -62,6 +62,20 @@ describe('CifradorAesGcm (RNF08)', () => {
     },
   );
 
+  it.each([
+    ['versão desconhecida', (p: string[]) => [`v2`, ...p.slice(1)]],
+    ['parte a mais', (p: string[]) => [...p, 'x']],
+    ['IV truncado', (p: string[]) => [p[0], p[1].slice(0, -2), p[2], p[3]]],
+    ['tag truncada', (p: string[]) => [p[0], p[1], p[2].slice(0, -2), p[3]]],
+  ])('recusa com o aviso de formato: %s', (_caso, alterar) => {
+    const cifrador = new CifradorAesGcm(chave());
+    const partes = cifrador.cifrar('valor').split('.');
+
+    expect(() => cifrador.decifrar(alterar(partes).join('.'))).toThrow(
+      'Texto cifrado inválido.',
+    );
+  });
+
   it('recusa chave que não tem 32 bytes', () => {
     expect(
       () => new CifradorAesGcm(randomBytes(16).toString('base64')),

@@ -8,6 +8,8 @@ const TAMANHO_CHAVE = 32;
 const TAMANHO_IV = 12;
 const TAMANHO_TAG = 16;
 
+const textoInvalido = () => new Error('Texto cifrado inválido.');
+
 /**
  * AES-256-GCM do `crypto` do Node (RNF08). Texto gravado: `v1.<iv>.<tag>.<cifrado>`, cada parte em
  * base64url; o IV é novo a cada cifra, então o mesmo texto nunca gera o mesmo resultado.
@@ -34,20 +36,18 @@ export class CifradorAesGcm implements Cifrador {
   }
 
   decifrar(cifrado: string): string {
-    const [versao, iv, tag, conteudo, ...sobra] = cifrado.split('.');
-    if (versao !== VERSAO || conteudo === undefined || sobra.length > 0) {
-      throw new Error('Texto cifrado inválido.');
+    const partes = cifrado.split('.');
+    if (partes.length !== 4 || partes[0] !== VERSAO) throw textoInvalido();
+    const [iv, tag, conteudo] = partes
+      .slice(1)
+      .map((parte) => Buffer.from(parte, 'base64url'));
+    if (iv.length !== TAMANHO_IV || tag.length !== TAMANHO_TAG) {
+      throw textoInvalido();
     }
-    const ivBytes = Buffer.from(iv, 'base64url');
-    const tagBytes = Buffer.from(tag, 'base64url');
-    if (ivBytes.length !== TAMANHO_IV || tagBytes.length !== TAMANHO_TAG) {
-      throw new Error('Texto cifrado inválido.');
-    }
-    const decifra = createDecipheriv(ALGORITMO, this.chave, ivBytes);
-    decifra.setAuthTag(tagBytes);
-    return Buffer.concat([
-      decifra.update(Buffer.from(conteudo, 'base64url')),
-      decifra.final(),
-    ]).toString('utf8');
+    const decifra = createDecipheriv(ALGORITMO, this.chave, iv);
+    decifra.setAuthTag(tag);
+    return Buffer.concat([decifra.update(conteudo), decifra.final()]).toString(
+      'utf8',
+    );
   }
 }

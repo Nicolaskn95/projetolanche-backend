@@ -50,37 +50,39 @@ export type NotificacaoValidada =
   | { readonly tipo: 'ignorar' }
   | { readonly tipo: 'invalida' };
 
-/** O provedor não respondeu a tempo, falhou na rede ou respondeu 5xx. Repetir é seguro. */
-export class ProvedorIndisponivel extends Error {
-  constructor() {
-    super('O provedor PIX não está disponível.');
-    this.name = 'ProvedorIndisponivel';
-  }
+/** Erro tipado do provedor: o nome é o da classe, para o log e para `instanceof`. */
+function erroDoProvedor(nome: string, mensagem: string) {
+  return class extends Error {
+    constructor() {
+      super(mensagem);
+      this.name = nome;
+    }
+  };
 }
+
+/** O provedor não respondeu a tempo, falhou na rede ou respondeu 5xx. Repetir é seguro. */
+export class ProvedorIndisponivel extends erroDoProvedor(
+  'ProvedorIndisponivel',
+  'O provedor PIX não está disponível.',
+) {}
 
 /** O provedor recusou o token da loja (401 ou 403): revogado ou renovação sem efeito. */
-export class CredenciaisRecusadas extends Error {
-  constructor() {
-    super('O provedor PIX recusou as credenciais da loja.');
-    this.name = 'CredenciaisRecusadas';
-  }
-}
+export class CredenciaisRecusadas extends erroDoProvedor(
+  'CredenciaisRecusadas',
+  'O provedor PIX recusou as credenciais da loja.',
+) {}
 
 /** O provedor recusou o código de autorização do OAuth. */
-export class CodigoRecusado extends Error {
-  constructor() {
-    super('O provedor PIX recusou o código de autorização.');
-    this.name = 'CodigoRecusado';
-  }
-}
+export class CodigoRecusado extends erroDoProvedor(
+  'CodigoRecusado',
+  'O provedor PIX recusou o código de autorização.',
+) {}
 
 /** O provedor recusou o estorno. */
-export class EstornoRecusado extends Error {
-  constructor() {
-    super('O provedor PIX recusou o estorno.');
-    this.name = 'EstornoRecusado';
-  }
-}
+export class EstornoRecusado extends erroDoProvedor(
+  'EstornoRecusado',
+  'O provedor PIX recusou o estorno.',
+) {}
 
 /**
  * Porta do provedor PIX (ARQUITETURA.md, seção 11.14; requisito novo do dono, seção 12.5). Só o
