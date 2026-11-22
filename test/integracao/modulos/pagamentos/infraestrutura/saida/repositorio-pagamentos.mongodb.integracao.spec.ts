@@ -126,6 +126,72 @@ describe('RepositorioPagamentosMongodb (MongoDB de teste)', () => {
     });
   });
 
+  describe('buscarPorId (job de expiração)', () => {
+    it('acha o pagamento da loja e não o de outra (RNF14)', async () => {
+      await repositorio.inserir(ANA, NOVO);
+      const id = (await repositorio.buscarPorPedido(ANA, PEDIDO))!.id;
+
+      expect(await repositorio.buscarPorId(ANA, id)).toMatchObject({
+        id,
+        pedidoId: PEDIDO,
+        situacao: 'pendente',
+      });
+      expect(await repositorio.buscarPorId(BETO, id)).toBeNull();
+    });
+  });
+
+  describe('listarParaVarredura (seção 4.11, sem tenantId de propósito)', () => {
+    const LIMITE = new Date('2026-11-21T22:20:00.000Z');
+    const OUTRO_PEDIDO = 'dddddddddddddddddddddddd';
+
+    it('traz o pendente vencido antes do limite e o estorno_pendente, de todas as lojas, e deixa o resto', async () => {
+      await repositorio.inserir(ANA, NOVO);
+      await repositorio.inserir(BETO, {
+        ...NOVO,
+        pedidoId: OUTRO_PEDIDO,
+        idExterno: '2',
+        expiraEm: new Date('2026-11-21T22:30:00.000Z'),
+      });
+      await repositorio.inserir(BETO, {
+        ...NOVO,
+        pedidoId: 'eeeeeeeeeeeeeeeeeeeeeeee',
+        idExterno: '3',
+        expiraEm: new Date('2026-11-21T22:30:00.000Z'),
+      });
+      const estornando = await repositorio.buscarPorPedido(BETO, OUTRO_PEDIDO);
+      await repositorio.mudarSituacao(BETO, estornando!.id, {
+        de: 'pendente',
+        para: 'estorno_pendente',
+        em: LIMITE,
+      });
+      await repositorio.inserir(ANA, {
+        ...NOVO,
+        pedidoId: 'ffffffffffffffffffffffff',
+        idExterno: '4',
+      });
+      const pago = await repositorio.buscarPorPedido(
+        ANA,
+        'ffffffffffffffffffffffff',
+      );
+      await repositorio.mudarSituacao(ANA, pago!.id, {
+        de: 'pendente',
+        para: 'aprovado',
+        em: LIMITE,
+      });
+
+      const lista = await repositorio.listarParaVarredura(LIMITE);
+
+      expect(
+        lista.map((p) => [p.tenantId, p.pedidoId, p.situacao]).sort(),
+      ).toEqual(
+        [
+          [ANA, PEDIDO, 'pendente'],
+          [BETO, OUTRO_PEDIDO, 'estorno_pendente'],
+        ].sort(),
+      );
+    });
+  });
+
   describe('mudarSituacao (atualização condicional, seção 4.11)', () => {
     const EM = new Date('2026-11-21T22:05:00.000Z');
 

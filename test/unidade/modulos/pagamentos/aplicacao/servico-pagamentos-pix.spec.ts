@@ -264,6 +264,61 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
     });
   });
 
+  describe('buscarPorId e listarParaVarredura (seção 11.18)', () => {
+    const NOVO: PagamentoPixNovo = {
+      pedidoId: 'pedido-1',
+      provedor: 'mercado_pago',
+      idConta: 'conta-1',
+      idExterno: '555',
+      copiaECola: 'copia',
+      expiraEm: new Date('2026-11-21T21:58:00.000Z'),
+      valor: 3500,
+    };
+
+    it('RNF14: o pagamento só é achado pela loja dona', async () => {
+      conectar();
+      await servico.registrar(ANA, NOVO);
+      const { id } = (await servico.buscarPorPedido(ANA, 'pedido-1'))!;
+
+      expect((await servico.buscarPorId(ANA, id))?.pedidoId).toBe('pedido-1');
+      expect(await servico.buscarPorId(BETO, id)).toBeNull();
+    });
+
+    it('lista o pendente vencido há mais de 1 minuto e o estorno_pendente, de qualquer loja, com a loja dona', async () => {
+      conectar();
+      conectar(BETO);
+      await servico.registrar(ANA, NOVO);
+      await servico.registrar(BETO, {
+        ...NOVO,
+        pedidoId: 'pedido-2',
+        idExterno: '556',
+      });
+      const { id } = (await servico.buscarPorPedido(BETO, 'pedido-2'))!;
+      await servico.mudarSituacao(BETO, id, {
+        de: 'pendente',
+        para: 'estorno_pendente',
+        em: AGORA,
+      });
+
+      const lista = await servico.listarParaVarredura(AGORA);
+
+      expect(lista.map((p) => [p.tenantId, p.pedidoId, p.situacao])).toEqual([
+        [ANA, 'pedido-1', 'pendente'],
+        [BETO, 'pedido-2', 'estorno_pendente'],
+      ]);
+    });
+
+    it('o pendente vencido há menos de 1 minuto fica para o job agendado', async () => {
+      conectar();
+      await servico.registrar(ANA, {
+        ...NOVO,
+        expiraEm: new Date('2026-11-21T21:59:30.000Z'),
+      });
+
+      expect(await servico.listarParaVarredura(AGORA)).toEqual([]);
+    });
+  });
+
   describe('buscarPorIdExternoDaNotificacao e mudarSituacao', () => {
     const NOVO: PagamentoPixNovo = {
       pedidoId: 'pedido-1',

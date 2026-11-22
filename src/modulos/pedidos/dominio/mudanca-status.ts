@@ -10,6 +10,10 @@ import { previsaoDoPedido, type TemposEstimados } from './tempo-pedido';
 /** Motivo gravado no cancelamento pelo cliente: o status Cancelado leva motivo (seção 5.1). */
 export const MOTIVO_CANCELAMENTO_CLIENTE = 'Cancelado pelo cliente.';
 
+/** Motivo gravado quando o PIX expira sem pagamento (seção 5.1: Cancelado por "PIX expirado"). */
+export const MOTIVO_PIX_EXPIRADO =
+  'O pagamento PIX não foi confirmado em 15 minutos.';
+
 /** Campos gravados junto com o status, quando for o caso (ARQUITETURA.md, seção 11.11, passo 3). */
 export type CamposDaMudanca = Partial<
   Pick<PedidoNovo, 'motivoCancelamento' | 'previsaoEm' | 'concluidoEm'>
@@ -50,6 +54,18 @@ export function confirmacaoDoPagamento(em: Date): MudancaDeStatus {
     de: 'aguardando_pagamento',
     registro: { status: 'novo', em },
     campos: {},
+  };
+}
+
+/**
+ * O PIX expirou sem pagamento (seção 5.4): o pedido sai de `aguardando_pagamento` para `cancelado`
+ * com o motivo fixo. Como a confirmação, não é um ator: a saída é do tempo.
+ */
+export function expiracaoDoPagamento(em: Date): MudancaDeStatus {
+  return {
+    de: 'aguardando_pagamento',
+    registro: { status: 'cancelado', em },
+    campos: { motivoCancelamento: MOTIVO_PIX_EXPIRADO },
   };
 }
 

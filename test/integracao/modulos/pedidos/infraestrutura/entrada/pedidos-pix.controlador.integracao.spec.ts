@@ -25,6 +25,9 @@ import {
   type Cifrador,
 } from '../../../../../../src/compartilhado/criptografia/cifrador.porta';
 import { FILA_EXPIRACAO_PIX } from '../../../../../../src/compartilhado/filas/filas';
+import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import { ExpirarPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
+import { VarrerPagamentosPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
 import { MODELO_CATEGORIAS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/categorias.esquema';
 import { MODELO_PRODUTOS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/produtos.esquema';
 import { MODELO_CLIENTES } from '../../../../../../src/modulos/clientes/infraestrutura/saida/clientes.esquema';
@@ -563,5 +566,84 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
     await request(app.getHttpServer())
       .get(`/api/publico/lojas/lanche-pix-beto/pedidos/${tokenAcompanhamento}`)
       .expect(404);
+  });
+  describe('seção 11.18 e RF19: expiração, varredura e cancelamento antes do pagamento', () => {
+    const NO_PROVEDOR = '/v1/payments/1234567890';
+    const caminhoPedido = (token: string) =>
+      `/api/publico/lojas/lanche-pix-ana/pedidos/${token}`;
+    const pedidoGravado = () =>
+      modelo<object>(MODELO_PEDIDOS).findOne({}).lean();
+    const statusGravado = async () =>
+      (await modelo<{ status: string }>(MODELO_PEDIDOS).findOne({}).lean())
+        ?.status;
+
+    it('RF19: o cliente cancela e o pedido e o pagamento ficam cancelados, sem Copia e Cola', async () => {
+      const { tokenAcompanhamento } = await criado(entrada());
+
+      const resposta = await request(app.getHttpServer())
+        .post(`${caminhoPedido(tokenAcompanhamento)}/cancelamento`)
+        .expect(200);
+
+      expect(pedidoPublicoSchema.parse(resposta.body)).toMatchObject({
+        status: 'cancelado',
+        pix: null,
+      });
+      expect(await statusGravado()).toBe('cancelado');
+      expect((await pagamentos.findOne({}).lean())?.situacao).toBe('cancelado');
+    });
+
+    it('RF19: pagamento aprovado no mesmo instante: TRANSICAO_STATUS_INVALIDA e a transação desfaz o cancelamento do pedido', async () => {
+      const { tokenAcompanhamento } = await criado(entrada());
+      await pagamentos.updateOne({}, { $set: { situacao: 'aprovado' } });
+
+      const resposta = await request(app.getHttpServer())
+        .post(`${caminhoPedido(tokenAcompanhamento)}/cancelamento`)
+        .expect(422);
+
+      expect((resposta.body as { codigo: string }).codigo).toBe(
+        'TRANSICAO_STATUS_INVALIDA',
+      );
+      expect(await statusGravado()).toBe('aguardando_pagamento');
+      expect((await pagamentos.findOne({}).lean())?.situacao).toBe('aprovado');
+    });
+
+    it('seção 5.4: o job expira o pagamento e cancela o pedido com o motivo, na mesma transação', async () => {
+      await criado(entrada());
+      const pagamento = (await pagamentos.findOne({}).lean())!;
+      simulado.responder('GET', NO_PROVEDOR, {
+        status: 200,
+        corpo: { status: 'pending', transaction_amount: 40 },
+      });
+
+      const resultado = await app
+        .get(ExpirarPagamentoPix, { strict: false })
+        .executar(
+          tenantIdDe(pagamento.tenantId.toHexString()),
+          pagamento._id.toHexString(),
+        );
+
+      expect(resultado.tipo).toBe('expirado');
+      expect((await pagamentos.findOne({}).lean())?.situacao).toBe('expirado');
+      expect(await pedidoGravado()).toMatchObject({
+        status: 'cancelado',
+        motivoCancelamento: 'O pagamento PIX não foi confirmado em 15 minutos.',
+      });
+    });
+
+    it('seção 11.18: a varredura cria um job de expiração para o vencido sem job, e rodar duas vezes não repete', async () => {
+      await criado(entrada());
+      await fila.obliterate({ force: true });
+      await pagamentos.updateOne(
+        {},
+        { $set: { expiraEm: new Date('2026-11-14T22:00:00.000Z') } },
+      );
+      const varrer = app.get(VarrerPagamentosPix, { strict: false });
+
+      await varrer.executar();
+      await varrer.executar();
+
+      const jobs = await fila.getJobs(['delayed', 'waiting', 'active']);
+      expect(jobs.map((job) => job.name)).toEqual(['expirar-pagamento']);
+    });
   });
 });

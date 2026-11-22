@@ -28,7 +28,11 @@ export const JOBS_ESTORNOS_PIX = {
 
 export const JOBS_EXPIRACAO_PIX = {
   expirarPagamento: 'expirar-pagamento',
+  varrerPagamentos: 'varrer-pagamentos',
 } as const;
+
+/** A varredura de PIX vencido sem job roda a cada 5 minutos (seção 11.18; suposição da seção 12.1). */
+export const INTERVALO_VARREDURA_PIX_MS = 5 * 60_000;
 
 /** `jobId` do job de expiração: um por pagamento, sem `:` (seção 11.20). */
 export function idJobExpiracao(pagamentoId: string): string {

@@ -10,7 +10,9 @@ import {
   comMudanca,
   confirmacaoDoPagamento,
   encerramentoPeloLojista,
+  expiracaoDoPagamento,
   MOTIVO_CANCELAMENTO_CLIENTE,
+  MOTIVO_PIX_EXPIRADO,
 } from '../../../../../src/modulos/pedidos/dominio/mudanca-status';
 import { pedidoDeTeste } from '../../../../apoio/pedido-de-teste';
 
@@ -223,5 +225,27 @@ describe('confirmacaoDoPagamento (seção 5.4, RF10)', () => {
 
   it('a transição existe nos contratos: aguardando_pagamento para novo', () => {
     expect(TRANSICOES_STATUS_PEDIDO.aguardando_pagamento).toContain('novo');
+  });
+});
+
+describe('expiracaoDoPagamento (seção 5.4, seção 11.18)', () => {
+  it('tira o pedido de aguardando_pagamento para cancelado, com o motivo do PIX expirado e data e hora', () => {
+    const mudanca = expiracaoDoPagamento(AGORA);
+    expect(mudanca).toEqual({
+      de: 'aguardando_pagamento',
+      registro: { status: 'cancelado', em: AGORA },
+      campos: {
+        motivoCancelamento: 'O pagamento PIX não foi confirmado em 15 minutos.',
+      },
+    });
+    expect(MOTIVO_PIX_EXPIRADO).toBe(
+      'O pagamento PIX não foi confirmado em 15 minutos.',
+    );
+  });
+
+  it('a transição existe nos contratos: aguardando_pagamento para cancelado', () => {
+    expect(TRANSICOES_STATUS_PEDIDO.aguardando_pagamento).toContain(
+      'cancelado',
+    );
   });
 });

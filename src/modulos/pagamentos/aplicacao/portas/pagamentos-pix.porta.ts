@@ -55,6 +55,16 @@ export interface PagamentosPix {
     tenantId: TenantId,
     pedidoId: string,
   ): Promise<PagamentoPix | null>;
+  /** O pagamento da loja pelo id (job de expiração); `null` se não existe nessa loja (RNF14). */
+  buscarPorId(
+    tenantId: TenantId,
+    pagamentoId: string,
+  ): Promise<PagamentoPix | null>;
+  /**
+   * Da varredura (seção 11.18), sem `tenantId`: os `pendente` vencidos há mais de 1 minuto em
+   * `instante` e os `estorno_pendente`, cada um com a loja dona.
+   */
+  listarParaVarredura(instante: Date): Promise<PagamentoDaNotificacao[]>;
   /** Do webhook: o pagamento e a loja dele, sem `tenantId` de entrada (seção 11.17, passo 1). */
   buscarPorIdExternoDaNotificacao(
     provedor: ProvedorPix,

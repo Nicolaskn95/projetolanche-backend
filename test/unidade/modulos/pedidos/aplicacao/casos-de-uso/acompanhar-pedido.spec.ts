@@ -10,6 +10,7 @@ import {
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
+import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
 import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
 
 const CRIADO_EM = new Date('2026-11-20T22:00:00.000Z');
@@ -31,6 +32,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
   let ana: TenantId;
   let beto: TenantId;
   let pagamentos: RepositorioPagamentosMemoria;
+  let unidade: UnidadeTrabalhoFalsa;
 
   /** O pagamento PIX pendente do pedido-1, gravado na loja `tenantId`. */
   async function pagamentoPendente(tenantId: TenantId): Promise<void> {
@@ -68,6 +70,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
     pagamentos = new RepositorioPagamentosMemoria();
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
+    unidade = new UnidadeTrabalhoFalsa();
     obter = new ObterPedidoAcompanhamento(resolucao, pedidos, pagamentos);
     cancelar = new CancelarPedidoCliente(
       resolucao,
@@ -75,6 +78,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       new RelogioFixo(AGORA),
       notificador,
       pagamentos,
+      unidade,
     );
   });
 
@@ -151,16 +155,80 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       expect(notificador.recebidos).toEqual([]);
     });
 
-    it('seção 11.16: no PIX, o aviso leva o pagamento do pedido e a resposta já não traz o Copia e Cola', async () => {
+    it('RF19, seção 11.18: aguardando o PIX, o pedido e o pagamento são cancelados na mesma transação e o aviso leva o pagamento cancelado', async () => {
       gravar(ana, PIX_AGUARDANDO);
       await pagamentoPendente(ana);
+      const durante: boolean[] = [];
+      pedidos.aoGravar = () => durante.push(unidade.emAndamento);
+      pagamentos.aoGravar = () => durante.push(unidade.emAndamento);
+      notificador.aoAvisar = () => durante.push(unidade.emAndamento);
 
       const resposta = await cancelar.executar('lanche-ana', TOKEN);
 
       expect(resposta).toMatchObject({ status: 'cancelado', pix: null });
+      expect(durante).toEqual([true, true, false]);
+      expect(pagamentos.pagamentos[0].situacao).toBe('cancelado');
       expect(notificador.pagamentosAvisados).toEqual([
-        expect.objectContaining({ pedidoId: 'pedido-1', situacao: 'pendente' }),
+        expect.objectContaining({
+          pedidoId: 'pedido-1',
+          situacao: 'cancelado',
+        }),
       ]);
+    });
+
+    it('RF19: PIX já pago (novo): o pedido é cancelado e o pagamento aprovado não é tocado (o estorno é da B26)', async () => {
+      gravar(ana, { ...PIX_AGUARDANDO, status: 'novo' });
+      await pagamentoPendente(ana);
+      pagamentos.pagamentos[0] = {
+        ...pagamentos.pagamentos[0],
+        situacao: 'aprovado',
+      };
+
+      const resposta = await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(resposta.status).toBe('cancelado');
+      expect(pagamentos.pagamentos[0].situacao).toBe('aprovado');
+    });
+
+    it('RF19: o pagamento foi aprovado no mesmo instante: TRANSICAO_STATUS_INVALIDA, tudo desfeito e nenhum aviso', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(ana);
+      pagamentos.aoGravar = () => {
+        pagamentos.pagamentos[0] = {
+          ...pagamentos.pagamentos[0],
+          situacao: 'aprovado',
+        };
+      };
+
+      const erro = await erroDe(cancelar.executar('lanche-ana', TOKEN));
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(unidade.desfeitas).toBe(1);
+      expect(pagamentos.pagamentos[0].situacao).toBe('aprovado');
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('RNF14: o pagamento de outra loja não é cancelado, e o pedido da loja também não', async () => {
+      gravar(ana, PIX_AGUARDANDO);
+      await pagamentoPendente(beto);
+
+      const erro = await erroDe(cancelar.executar('lanche-ana', TOKEN));
+
+      expect(erro.codigo).toBe('TRANSICAO_STATUS_INVALIDA');
+      expect(unidade.desfeitas).toBe(1);
+      expect(pagamentos.pagamentos[0].situacao).toBe('pendente');
+      expect(notificador.atualizados).toEqual([]);
+    });
+
+    it('um erro que não é de cancelamento recusado chega a quem chamou', async () => {
+      gravar(ana);
+      pedidos.aoGravar = () => {
+        throw new Error('banco fora');
+      };
+
+      await expect(cancelar.executar('lanche-ana', TOKEN)).rejects.toThrow(
+        'banco fora',
+      );
     });
 
     it('RF19: em confirmado responde TRANSICAO_STATUS_INVALIDA, sem gravar nem avisar', async () => {

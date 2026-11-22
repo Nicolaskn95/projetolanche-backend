@@ -11,6 +11,7 @@ import {
   pixIndisponivel,
 } from '../dominio/erros-pagamentos';
 import type { MudancaDeSituacao } from '../dominio/mudanca-situacao';
+import { vencidoParaVarredura } from '../dominio/varredura';
 import type {
   CobrancaGerada,
   PagamentoPix,
@@ -86,6 +87,17 @@ export class ServicoPagamentosPix implements PagamentosPix {
     pedidoId: string,
   ): Promise<PagamentoPix | null> {
     return this.repositorio.buscarPorPedido(tenantId, pedidoId);
+  }
+
+  buscarPorId(
+    tenantId: TenantId,
+    pagamentoId: string,
+  ): Promise<PagamentoPix | null> {
+    return this.repositorio.buscarPorId(tenantId, pagamentoId);
+  }
+
+  listarParaVarredura(instante: Date): Promise<PagamentoDaNotificacao[]> {
+    return this.repositorio.listarParaVarredura(vencidoParaVarredura(instante));
   }
 
   buscarPorIdExternoDaNotificacao(

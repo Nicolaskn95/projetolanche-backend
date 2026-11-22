@@ -42,6 +42,28 @@ export class RepositorioPagamentosMemoria implements RepositorioPagamentos {
     return Promise.resolve(pagamento);
   }
 
+  buscarPorId(
+    tenantId: TenantId,
+    pagamentoId: string,
+  ): Promise<PagamentoPix | null> {
+    const achado = this.pagamentos.find(
+      (p) => p.tenantId === tenantId && p.id === pagamentoId,
+    );
+    if (achado === undefined) return Promise.resolve(null);
+    const { tenantId: _tenantId, ...pagamento } = achado;
+    return Promise.resolve(pagamento);
+  }
+
+  listarParaVarredura(vencidoAte: Date): Promise<PagamentoDaNotificacao[]> {
+    return Promise.resolve(
+      this.pagamentos.filter(
+        (p) =>
+          (p.situacao === 'pendente' && p.expiraEm < vencidoAte) ||
+          p.situacao === 'estorno_pendente',
+      ),
+    );
+  }
+
   buscarPorIdExternoDaNotificacao(
     provedor: ProvedorPix,
     idExterno: string,

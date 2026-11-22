@@ -60,14 +60,11 @@ export class RepositorioPagamentosMongodb
   }
 
   /** Pelo índice único `{ tenantId, pedidoId }` (seção 4.11). */
-  async buscarPorPedido(
+  buscarPorPedido(
     tenantId: TenantId,
     pedidoId: string,
   ): Promise<PagamentoPix | null> {
-    return converterSeExiste(
-      await this.modelo.findOne({ tenantId, pedidoId }),
-      paraPagamento,
-    );
+    return this.buscarUm({ tenantId, pedidoId });
   }
 
   /** Pelo índice único `{ provedor, idExterno }`; o `tenantId` vem do próprio documento (seção 4.11). */
@@ -77,6 +74,34 @@ export class RepositorioPagamentosMongodb
   ): Promise<PagamentoDaNotificacao | null> {
     const documento = await this.modelo.findOne({ provedor, idExterno });
     return converterSeExiste(documento, paraPagamentoDaNotificacao);
+  }
+
+  buscarPorId(
+    tenantId: TenantId,
+    pagamentoId: string,
+  ): Promise<PagamentoPix | null> {
+    return this.buscarUm({ tenantId, _id: pagamentoId });
+  }
+
+  /** Sempre com o `tenantId` no filtro (RNF14). */
+  private async buscarUm(filtro: {
+    readonly tenantId: TenantId;
+    readonly [campo: string]: unknown;
+  }): Promise<PagamentoPix | null> {
+    return converterSeExiste(await this.modelo.findOne(filtro), paraPagamento);
+  }
+
+  /** Pelo índice `{ situacao, expiraEm }`; sem `tenantId` de propósito (seção 4.11 do banco). */
+  async listarParaVarredura(
+    vencidoAte: Date,
+  ): Promise<PagamentoDaNotificacao[]> {
+    const documentos = await this.modelo.find({
+      $or: [
+        { situacao: 'pendente', expiraEm: { $lt: vencidoAte } },
+        { situacao: 'estorno_pendente' },
+      ],
+    });
+    return documentos.map(paraPagamentoDaNotificacao);
   }
 
   /** Filtro `{ _id, tenantId, situacao lida }` e `$set` numa só operação (seção 4.11). */

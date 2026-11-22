@@ -56,6 +56,8 @@ import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-
 import { ConfirmarPagamentoPix } from './aplicacao/casos-de-uso/confirmar-pagamento-pix.caso-de-uso';
 import { ProcessarNotificacaoPagamentoPix } from './aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
 import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
+import { ExpirarPagamentoPix } from './aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
+import { VarrerPagamentosPix } from './aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
@@ -79,6 +81,7 @@ import {
   type RepositorioPedidos,
 } from './aplicacao/portas/repositorio-pedidos.porta';
 import { CanalAcompanhamentoSocketio } from './infraestrutura/entrada/canal-acompanhamento.socketio';
+import { ConsumidorExpiracaoPix } from './infraestrutura/entrada/consumidor-expiracao-pix';
 import { ConsumidorWebhooksPix } from './infraestrutura/entrada/consumidor-webhooks-pix';
 import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
 import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
@@ -100,7 +103,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * cancelamento pelo cliente (fatia B18, RF17, RF19), Kanban, recusa e cancelamento pelo lojista
  * (fatia B19, RF09, RF26) e o tempo real: canal `/acompanhamento` e avisos pelo Socket.io
  * (fatia B20, RF09, RF17); o pedido com PIX e o agendamento da expiração (fatia B23, RF06, RNF02), a confirmação do pagamento pela fila `webhooks-pix` e o agendamento do
- * estorno (fatia B24, RF10, seção 5.4).
+ * estorno (fatia B24, RF10, seção 5.4), a expiração do PIX, a varredura e o cancelamento antes do
+ * pagamento (fatia B25, RF19, seção 5.4).
  */
 @Module({
   imports: [
@@ -254,7 +258,45 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           relogio,
         ),
     },
+    {
+      provide: ExpirarPagamentoPix,
+      inject: [
+        UNIDADE_TRABALHO,
+        PAGAMENTOS_PIX,
+        REPOSITORIO_PEDIDOS,
+        ConfirmarPagamentoPix,
+        NOTIFICADOR_PEDIDOS,
+        RELOGIO,
+      ],
+      useFactory: (
+        unidade: UnidadeTrabalho,
+        pagamentos: PagamentosPix,
+        pedidos: RepositorioPedidos,
+        confirmar: ConfirmarPagamentoPix,
+        notificador: NotificadorPedidos,
+        relogio: Relogio,
+      ) =>
+        new ExpirarPagamentoPix(
+          unidade,
+          pagamentos,
+          pedidos,
+          confirmar,
+          notificador,
+          relogio,
+        ),
+    },
+    {
+      provide: VarrerPagamentosPix,
+      inject: [PAGAMENTOS_PIX, REPOSITORIO_PEDIDOS, AGENDADOR_PIX, RELOGIO],
+      useFactory: (
+        pagamentos: PagamentosPix,
+        pedidos: RepositorioPedidos,
+        agendador: AgendadorPix,
+        relogio: Relogio,
+      ) => new VarrerPagamentosPix(pagamentos, pedidos, agendador, relogio),
+    },
     ConsumidorWebhooksPix,
+    ConsumidorExpiracaoPix,
     {
       provide: ObterPedidoAcompanhamento,
       inject: [RESOLUCAO_TENANT, REPOSITORIO_PEDIDOS, PAGAMENTOS_PIX],
@@ -272,6 +314,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         RELOGIO,
         NOTIFICADOR_PEDIDOS,
         PAGAMENTOS_PIX,
+        UNIDADE_TRABALHO,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -279,6 +322,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
         notificador: NotificadorPedidos,
         pagamentos: PagamentosPix,
+        unidade: UnidadeTrabalho,
       ) =>
         new CancelarPedidoCliente(
           resolucao,
@@ -286,6 +330,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           relogio,
           notificador,
           pagamentos,
+          unidade,
         ),
     },
     {

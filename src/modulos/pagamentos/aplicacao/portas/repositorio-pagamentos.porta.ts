@@ -28,6 +28,16 @@ export interface RepositorioPagamentos {
     provedor: ProvedorPix,
     idExterno: string,
   ): Promise<PagamentoDaNotificacao | null>;
+  /** `null` se o pagamento não existe nessa loja (job de expiração, seção 11.18). */
+  buscarPorId(
+    tenantId: TenantId,
+    pagamentoId: string,
+  ): Promise<PagamentoPix | null>;
+  /**
+   * Única consulta sem `tenantId` da varredura (seção 4.11 do banco): os `pendente` com
+   * `expiraEm` antes de `vencidoAte` e todos os `estorno_pendente`; cada um traz a loja dona.
+   */
+  listarParaVarredura(vencidoAte: Date): Promise<PagamentoDaNotificacao[]>;
   /**
    * Atualização condicional `{ _id, tenantId, situacao: de }` (seção 4.11 do banco). `false`:
    * alguém mudou o pagamento depois da leitura (ou ele é de outra loja, RNF14).
