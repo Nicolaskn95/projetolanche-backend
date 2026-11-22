@@ -214,6 +214,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
 
       expect(await expirar.executar(ANA, id)).toMatchObject({
         tipo: 'expirado',
+        semConsulta: false,
         valorDivergente: { valorCobrado: 3500, valorRecebido: 1 },
       });
 
