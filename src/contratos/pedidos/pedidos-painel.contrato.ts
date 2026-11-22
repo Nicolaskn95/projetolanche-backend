@@ -25,6 +25,21 @@ export const listaPedidosPainelSchema = z.object({
 });
 export type ListaPedidosPainel = z.infer<typeof listaPedidosPainelSchema>;
 
+/**
+ * Etapa 3, resposta do dono à dúvida E3-5: (b) (ARQUITETURA.md, seções 11.19 e 12.7). Estornos de PIX do dia,
+ * para o lojista ver o resultado do estorno (RF26: "mostra o resultado") mesmo com o painel fechado na hora.
+ */
+export const listaEstornosPixSchema = z.object({
+  /**
+   * Pedidos `recusado` ou `cancelado` com forma `pix` cujo pagamento está em `estorno_pendente`, `estornado` ou
+   * `estorno_falhou` (inclusive o pagamento que chegou depois do cancelamento, seção 5.4), com o estorno pedido
+   * desde 00:00 de hoje no fuso `FUSO_HORARIO_PADRAO` (`estornoSolicitadoEm`). A situação de cada estorno é
+   * `pagamento.pix.situacao`. Ordem: estorno pedido mais recente primeiro.
+   */
+  pedidos: z.array(pedidoPainelSchema),
+});
+export type ListaEstornosPix = z.infer<typeof listaEstornosPixSchema>;
+
 /** Destinos do avanço pelo lojista. Recusa e cancelamento têm rotas próprias, por exigirem motivo (RF26). */
 export const STATUS_AVANCO_PEDIDO = [
   'confirmado',
@@ -70,6 +85,19 @@ export const rotaListarPedidosPainel = {
     'concluídos desde 00:00 de hoje no fuso de São Paulo.',
   entrada: {},
   saida: { status: 200, corpo: listaPedidosPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA],
+} as const satisfies DefinicaoRota;
+
+export const rotaListarEstornosPix = {
+  metodo: 'GET',
+  caminho: '/api/painel/pedidos/estornos-pix',
+  acesso: 'lojista',
+  descricao:
+    'Etapa 3 (RF26, resposta E3-5 (b)): lista os pedidos recusados e cancelados de hoje pagos por PIX, com a ' +
+    'situação de cada estorno (`listaEstornosPixSchema`). Chamada ao abrir o Kanban e a cada (re)conexão do ' +
+    'tempo real, junto com `rotaListarPedidosPainel`.',
+  entrada: {},
+  saida: { status: 200, corpo: listaEstornosPixSchema },
   erros: [...ERROS_ROTA_AUTENTICADA],
 } as const satisfies DefinicaoRota;
 

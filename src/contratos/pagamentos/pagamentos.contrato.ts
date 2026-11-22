@@ -176,21 +176,20 @@ export const rotaConcluirConexaoProvedorPix = {
   ],
 } as const satisfies DefinicaoRota;
 
-/**
- * PENDENTE DA DÚVIDA E3-6 (ARQUITETURA.md, seção 12.7): o que acontece com os pedidos PIX em andamento
- * quando o lojista desconecta. Método, caminho e saída estão definidos; o comportamento e a lista de erros
- * serão completados pelo arquiteto depois da resposta. Não implementar antes disso.
- */
+/** Resposta do dono à dúvida E3-6: (b) (ARQUITETURA.md, seções 11.15 e 12.7). */
 export const rotaDesconectarProvedorPix = {
   metodo: 'DELETE',
   caminho: '/api/painel/provedor-pix/conexao',
   acesso: 'lojista',
   descricao:
-    'Desconecta a loja do provedor PIX (RF29: "pode desconectar"); o PIX sai do checkout na hora. Comportamento ' +
-    'com pedidos PIX em andamento pendente da dúvida E3-6.',
+    'Desconecta a loja do provedor PIX (RF29: "pode desconectar"). Recusada com PEDIDOS_PIX_AGUARDANDO_PAGAMENTO ' +
+    'enquanto a loja tiver pedido em `aguardando_pagamento` (espera de no máximo 15 minutos, seção 5.4). Sem esses ' +
+    'pedidos, apaga as credenciais na hora: o PIX sai do checkout e a situação passa a `desconectado`. Estornos ' +
+    'pedidos depois disso ficam `estorno_falhou` (o lojista devolve pela conta dele no provedor). Loja já ' +
+    'desconectada também responde 204.',
   entrada: {},
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA],
+  erros: [...ERROS_ROTA_AUTENTICADA, 'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO'],
 } as const satisfies DefinicaoRota;
 
 // ---------------------------------------------------------------------------

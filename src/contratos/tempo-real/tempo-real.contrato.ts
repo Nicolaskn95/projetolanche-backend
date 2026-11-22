@@ -85,7 +85,9 @@ export const eventoPedidoAtualizadoPainel = {
     'O status de um pedido mudou, pelo lojista ou pelo cliente cancelando (RF19). O painel troca o pedido pelo ' +
     'da carga, que já traz `acoes` recalculadas; pedido recusado ou cancelado sai das colunas (seção 5.1). ' +
     'Etapa 3: também quando o estorno de um PIX termina (`pagamento.pix.situacao` = `estornado` ou ' +
-    '`estorno_falhou`, RF26) e quando um pedido PIX nunca pago é cancelado; pedido que não está na tela é ignorado.',
+    '`estorno_falhou`, RF26) e quando um pedido PIX nunca pago é cancelado. Pedido que não está nas colunas não ' +
+    'volta ao Kanban; com estorno, o painel atualiza a lista de estornos do dia (`rotaListarEstornosPix`) e, com ' +
+    '`estornado` ou `estorno_falhou`, mostra o aviso do resultado (resposta E3-5 (b)).',
   carga: cargaPedidoPainelSchema,
 } as const satisfies DefinicaoEventoTempoReal;
 
