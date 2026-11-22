@@ -370,6 +370,21 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       },
     );
 
+    it('300 e 500 são fora do sucesso: EstornoRecusado e ProvedorIndisponivel', async () => {
+      simulado.responder('POST', '/v1/payments/55/refunds', {
+        status: 300,
+        corpo: {},
+      });
+      await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
+        EstornoRecusado,
+      );
+
+      simulado.responder('POST', '/v1/payments/55/refunds', { status: 500 });
+      await expect(provedor.estornar('t', '55', 'e')).rejects.toBeInstanceOf(
+        ProvedorIndisponivel,
+      );
+    });
+
     it('5xx: ProvedorIndisponivel', async () => {
       simulado.responder('POST', '/v1/payments/55/refunds', { status: 502 });
 
