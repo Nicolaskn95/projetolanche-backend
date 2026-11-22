@@ -102,7 +102,8 @@ export class RepositorioLojasMongodb
   async obter(tenantId: TenantId): Promise<ConexaoPix | null> {
     return converterSeExiste(
       await this.modelo.findById(tenantId),
-      (documento) => paraLoja(documento).provedorPix,
+      (documento: HydratedDocument<DocumentoLoja>) =>
+        paraLoja(documento).provedorPix,
     );
   }
 
