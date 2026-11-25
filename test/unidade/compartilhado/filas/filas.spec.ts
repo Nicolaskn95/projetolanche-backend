@@ -1,4 +1,5 @@
 import {
+  agendarVarredura,
   atrasoAte,
   ehUltimaTentativa,
   idJobEstorno,
@@ -12,8 +13,11 @@ import {
   FILA_WEBHOOKS_PIX,
   FILA_CONEXOES_WHATSAPP,
   FILA_ENVIO_WHATSAPP,
+  INTERVALO_VARREDURA_WHATSAPP_MS,
   JOBS_CONEXOES_WHATSAPP,
   JOBS_ENVIO_WHATSAPP,
+  OPCOES_JOB_QR_CODE_WHATSAPP,
+  OPCOES_PADRAO_JOB,
 } from '../../../../src/compartilhado/filas/filas';
 
 describe('filas do PIX', () => {
@@ -99,6 +103,57 @@ describe('filas do WhatsApp (seção 11.26)', () => {
     expect(Object.values(JOBS_ENVIO_WHATSAPP)).toEqual([
       'mensagem-status',
       'mensagem-entregador',
+    ]);
+  });
+
+  it('qr-code: 3 tentativas a partir de 1 s e remove ao concluir ou falhar; varredura a cada 5 minutos', () => {
+    expect(OPCOES_JOB_QR_CODE_WHATSAPP).toEqual({
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 1_000 },
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
+    expect(INTERVALO_VARREDURA_WHATSAPP_MS).toBe(300_000);
+  });
+
+  it('agendarVarredura: agenda o job repetido e registra erro assíncrono sem lançar', async () => {
+    const chamadas: unknown[] = [];
+    const erros: string[] = [];
+    const erro = new Error('Redis fora');
+    const agenda = {
+      id: 'agenda-1',
+      intervaloMs: 60_000,
+      nomeJob: 'varrer',
+      opcoes: OPCOES_PADRAO_JOB,
+      registro: { error: (msg: string) => erros.push(msg) },
+      assunto: 'de teste',
+    };
+
+    agendarVarredura(
+      {
+        upsertJobScheduler: (id, repeticao, modelo) => {
+          chamadas.push({ id, repeticao, modelo });
+          return Promise.resolve({});
+        },
+      },
+      agenda,
+    );
+    expect(chamadas).toEqual([
+      {
+        id: 'agenda-1',
+        repeticao: { every: 60_000 },
+        modelo: { name: 'varrer', opts: OPCOES_PADRAO_JOB },
+      },
+    ]);
+    expect(erros).toEqual([]);
+
+    agendarVarredura(
+      { upsertJobScheduler: () => Promise.reject(erro) },
+      agenda,
+    );
+    await new Promise((resolver) => setImmediate(resolver));
+    expect(erros).toEqual([
+      'Falha ao agendar a varredura de teste: Redis fora',
     ]);
   });
 });

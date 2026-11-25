@@ -1,15 +1,8 @@
-import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
-import {
-  Logger,
-  type BeforeApplicationShutdown,
-  type OnApplicationBootstrap,
-} from '@nestjs/common';
+import { InjectQueue, Processor } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
 
-import {
-  fecharWorker,
-  type WorkerFechavel,
-} from '../../../../compartilhado/filas/fechar-worker';
+import { ConsumidorComVarredura } from '../../../../compartilhado/filas/fechar-worker';
 import {
   FILA_EXPIRACAO_PIX,
   INTERVALO_VARREDURA_PIX_MS,
@@ -23,13 +16,17 @@ import {
 } from '../../aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from '../../aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
 
-/** Espera pela conexão com o Redis no desligamento. */
-const LIMITE_CONEXAO_MS = 1000;
+const registro = new Logger('ConsumidorExpiracaoPix');
 
 /** Identifica o job repetido: registrar de novo não cria um segundo. */
-const ID_AGENDA_VARREDURA = 'varredura-pagamentos-pix';
-
-const registro = new Logger('ConsumidorExpiracaoPix');
+const AGENDA_VARREDURA = {
+  id: 'varredura-pagamentos-pix',
+  intervaloMs: INTERVALO_VARREDURA_PIX_MS,
+  nomeJob: JOBS_EXPIRACAO_PIX.varrerPagamentos,
+  opcoes: OPCOES_JOB_EXPIRACAO_PIX,
+  registro,
+  assunto: 'dos PIX vencidos',
+};
 
 /** Dados do job `expirar-pagamento` (seção 11.20). */
 export interface DadosExpiracao {
@@ -58,19 +55,13 @@ function registrarExpiracao(resultado: ResultadoExpiracao): void {
  * lança, e o BullMQ repete o job (RNF02).
  */
 @Processor(FILA_EXPIRACAO_PIX)
-export class ConsumidorExpiracaoPix
-  extends WorkerHost
-  implements OnApplicationBootstrap, BeforeApplicationShutdown
-{
-  /** O worker só existe depois que o BullModule o registra, no início da aplicação. */
-  private workerIniciado: WorkerFechavel | undefined;
-
+export class ConsumidorExpiracaoPix extends ConsumidorComVarredura {
   constructor(
     private readonly expirar: ExpirarPagamentoPix,
     private readonly varrer: VarrerPagamentosPix,
-    @InjectQueue(FILA_EXPIRACAO_PIX) private readonly fila: Queue,
+    @InjectQueue(FILA_EXPIRACAO_PIX) fila: Queue,
   ) {
-    super();
+    super(fila, AGENDA_VARREDURA);
   }
 
   async process(job: Job<DadosExpiracao | undefined>): Promise<void> {
@@ -80,32 +71,5 @@ export class ConsumidorExpiracaoPix
       const { tenantId, pagamentoId } = job.data as DadosExpiracao;
       registrarExpiracao(await this.expirar.executar(tenantId, pagamentoId));
     }
-  }
-
-  /**
-   * Registra a varredura sem esperar: com o Redis fora do ar o comando fica na fila da conexão e
-   * vale quando ele volta, sem travar a subida da aplicação.
-   */
-  onApplicationBootstrap(): void {
-    this.workerIniciado = this.worker;
-    this.fila
-      .upsertJobScheduler(
-        ID_AGENDA_VARREDURA,
-        { every: INTERVALO_VARREDURA_PIX_MS },
-        {
-          name: JOBS_EXPIRACAO_PIX.varrerPagamentos,
-          opts: OPCOES_JOB_EXPIRACAO_PIX,
-        },
-      )
-      .catch((erro: Error) => {
-        registro.error(
-          `Falha ao agendar a varredura dos PIX vencidos: ${erro.message}`,
-        );
-      });
-  }
-
-  /** Antes do fechamento sem força que o BullModule faz, que trava com o Redis fora do ar. */
-  beforeApplicationShutdown(): Promise<void> {
-    return fecharWorker(this.workerIniciado, LIMITE_CONEXAO_MS);
   }
 }

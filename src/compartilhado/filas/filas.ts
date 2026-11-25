@@ -38,6 +38,9 @@ export const INTERVALO_VARREDURA_PIX_MS = 5 * 60_000;
 export const FILA_CONEXOES_WHATSAPP = 'conexoes-whatsapp';
 export const FILA_ENVIO_WHATSAPP = 'envio-whatsapp';
 
+/** A varredura das conexões do WhatsApp roda a cada 5 minutos (seção 11.23; suposição da seção 12.1). */
+export const INTERVALO_VARREDURA_WHATSAPP_MS = 5 * 60_000;
+
 export const JOBS_CONEXOES_WHATSAPP = {
   atualizarConexao: 'atualizar-conexao',
   qrCode: 'qr-code',
@@ -103,3 +106,46 @@ export const OPCOES_JOB_ESTORNOS_PIX: DefaultJobOptions = {
   attempts: 6,
   backoff: { type: 'exponential', delay: 60_000 },
 };
+
+/** QR Code do WhatsApp: 3 tentativas, a partir de 1 s, sem permanecer no Redis (seção 11.26). */
+export const OPCOES_JOB_QR_CODE_WHATSAPP: DefaultJobOptions = {
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 1_000 },
+  removeOnComplete: true,
+  removeOnFail: true,
+};
+
+export interface VarreduraRepetida {
+  readonly id: string;
+  readonly intervaloMs: number;
+  readonly nomeJob: string;
+  readonly opcoes: DefaultJobOptions;
+  readonly registro: { error(mensagem: string): void };
+  readonly assunto: string;
+}
+
+export type FilaVarredura = {
+  upsertJobScheduler(
+    id: string,
+    repeticao: { every: number },
+    modelo: { name: string; opts: DefaultJobOptions },
+  ): Promise<unknown>;
+};
+
+/** Registra um job repetido sem travar a subida quando o Redis estiver fora do ar. */
+export function agendarVarredura(
+  fila: FilaVarredura,
+  { id, intervaloMs, nomeJob, opcoes, registro, assunto }: VarreduraRepetida,
+): void {
+  fila
+    .upsertJobScheduler(
+      id,
+      { every: intervaloMs },
+      { name: nomeJob, opts: opcoes },
+    )
+    .catch((erro: Error) => {
+      registro.error(
+        `Falha ao agendar a varredura ${assunto}: ${erro.message}`,
+      );
+    });
+}
