@@ -9,6 +9,7 @@ import { TrocarLogo } from './aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import { RESOLUCAO_TENANT } from '../../compartilhado/tenant/resolucao-tenant.porta';
 import { CONEXAO_PIX_LOJA } from './aplicacao/portas/conexao-pix-loja.porta';
+import { CONEXAO_WHATSAPP_LOJA } from './aplicacao/portas/conexao-whatsapp-loja.porta';
 import { LOJAS_PARA_PEDIDO } from './aplicacao/portas/lojas-para-pedido.porta';
 import { LOJAS_PUBLICAS } from './aplicacao/portas/lojas-publicas.porta';
 import { LOJAS } from './aplicacao/portas/lojas.porta';
@@ -19,6 +20,7 @@ import {
 import { ServicoLojas } from './aplicacao/servico-lojas';
 import { ServicoLojasParaPedido } from './aplicacao/servico-lojas-para-pedido';
 import { ServicoLojasPublicas } from './aplicacao/servico-lojas-publicas';
+import { ConexaoWhatsappLojaMongodb } from './infraestrutura/saida/conexao-whatsapp-loja.mongodb';
 import { LojaControlador } from './infraestrutura/entrada/loja.controlador';
 import {
   lojasEsquema,
@@ -32,6 +34,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
  * a resolução do tenant pelo slug (RESOLUCAO_TENANT) e os dados públicos da loja (LOJAS_PUBLICAS).
  * Para a criação do pedido (fatia B17), a disponibilidade e as regras de pedido (LOJAS_PARA_PEDIDO).
  * Para o módulo pagamentos, a conexão com o provedor PIX (CONEXAO_PIX_LOJA, fatia B22).
+ * Para o módulo whatsapp, a conexão do WhatsApp da loja (CONEXAO_WHATSAPP_LOJA, fatia B31).
  */
 @Module({
   imports: [
@@ -46,6 +49,11 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       RepositorioLojasMongodb,
     ),
     { provide: CONEXAO_PIX_LOJA, useExisting: REPOSITORIO_LOJAS },
+    provedorRepositorio(
+      CONEXAO_WHATSAPP_LOJA,
+      MODELO_LOJAS,
+      ConexaoWhatsappLojaMongodb,
+    ),
     {
       provide: LOJAS,
       inject: [REPOSITORIO_LOJAS],
@@ -82,6 +90,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
     LOJAS_PUBLICAS,
     LOJAS_PARA_PEDIDO,
     CONEXAO_PIX_LOJA,
+    CONEXAO_WHATSAPP_LOJA,
   ],
 })
 export class LojasModule {}

@@ -31,7 +31,10 @@ export interface DocumentoLoja {
     instancia: string | null;
     situacao: 'desconectado' | 'conectando' | 'conectado';
     numero: string | null;
-    atualizadoEm: Date;
+    conectadoEm: Date | null;
+    caiuEm: Date | null;
+    tokenWebhookHash: string | null;
+    atualizadoEm: Date | null;
   };
   situacao: SituacaoLoja;
   motivoBloqueio: string | null;
@@ -108,7 +111,7 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
     tempoEstimadoEntregaMinutos: inteiroOpcional,
     tempoEstimadoRetiradaMinutos: inteiroOpcional,
     provedorPix: { type: provedorPixEsquema, default: null },
-    // Provisório, etapa 4.
+    // Etapa 4 (RF30): os campos que lojas antigas não têm são lidos como `null`, sem migração.
     whatsapp: {
       instancia: textoOpcional,
       situacao: {
@@ -117,6 +120,9 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
         default: 'desconectado',
       },
       numero: textoOpcional,
+      conectadoEm: { type: Date, default: null },
+      caiuEm: { type: Date, default: null },
+      tokenWebhookHash: textoOpcional,
       atualizadoEm: { type: Date, default: Date.now },
     },
     situacao: {
@@ -136,3 +142,14 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
 
 lojasEsquema.index({ slug: 1 }, { unique: true });
 lojasEsquema.index({ situacao: 1 });
+// Único só quando é texto: lojas sem token (ou com `null`) não colidem (seção 4.2).
+lojasEsquema.index(
+  { 'whatsapp.tokenWebhookHash': 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      'whatsapp.tokenWebhookHash': { $type: 'string' },
+    },
+  },
+);
+lojasEsquema.index({ 'whatsapp.situacao': 1 });
