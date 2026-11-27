@@ -55,6 +55,7 @@ describe('ServicoLojasParaPedido (porta LojasParaPedido; ARQUITETURA-BACKEND.md,
 
     expect(await servico.obter(id)).toEqual({
       nome: 'Lanche Ana',
+      slug: 'ana',
       indisponibilidade: null,
       pixDisponivel: false,
       pedidoMinimo: 3000,

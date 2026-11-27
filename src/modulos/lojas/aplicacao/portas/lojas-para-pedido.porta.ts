@@ -3,11 +3,13 @@ import type { Loja } from '../../dominio/loja';
 
 /**
  * O que a criação e a confirmação do pedido precisam da loja, no instante do relógio. O nome vai na
- * descrição da cobrança PIX (seção 11.16, passo 8b).
+ * descrição da cobrança PIX (seção 11.16, passo 8b); o nome e o slug, no texto e no link das
+ * mensagens de status (seção 11.24).
  */
 export interface LojaParaPedido extends Pick<
   Loja,
   | 'nome'
+  | 'slug'
   | 'pedidoMinimo'
   | 'tempoEstimadoEntregaMinutos'
   | 'tempoEstimadoRetiradaMinutos'

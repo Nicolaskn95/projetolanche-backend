@@ -63,6 +63,7 @@ const LANCHE: ProdutoParaPedido = {
 };
 const RECEBENDO: LojaParaPedido = {
   nome: 'Lanche Ana',
+  slug: 'ana',
   indisponibilidade: null,
   pixDisponivel: false,
   pedidoMinimo: 0,

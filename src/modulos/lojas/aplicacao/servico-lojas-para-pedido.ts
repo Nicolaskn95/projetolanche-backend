@@ -25,6 +25,7 @@ export class ServicoLojasParaPedido implements LojasParaPedido {
     const loja = existente(await this.repositorio.buscarPorId(tenantId));
     return {
       nome: loja.nome,
+      slug: loja.slug,
       indisponibilidade: mensagemIndisponibilidade(
         disponibilidadeParaPedidos(loja, this.relogio.agora()),
       ),

@@ -83,6 +83,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
     unidade = new UnidadeTrabalhoFalsa();
     loja = {
       nome: 'Lanche Ana',
+      slug: 'ana',
       indisponibilidade: null,
       pixDisponivel: false,
       pedidoMinimo: 0,

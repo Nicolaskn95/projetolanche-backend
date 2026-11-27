@@ -31,6 +31,8 @@ import {
   FILA_CONEXOES_WHATSAPP_PORTA,
   type FilaConexoesWhatsapp,
 } from './aplicacao/portas/fila-conexoes-whatsapp.porta';
+import { ServicoEnvioWhatsapp } from './aplicacao/servico-envio-whatsapp';
+import { ENVIO_WHATSAPP } from './aplicacao/portas/envio-whatsapp.porta';
 import {
   NOTIFICADOR_WHATSAPP,
   type NotificadorWhatsapp,
@@ -48,8 +50,8 @@ import { ProvedorWhatsappEvolution } from './infraestrutura/saida/provedor-whats
 
 /**
  * WhatsApp da loja (RF30, RNF04): adaptador da Evolution API (B30), rotas de situação e QR Code
- * no painel (B31) e webhook, fila `conexoes-whatsapp`, tempo real e varredura (B32). O envio
- * chega em B33.
+ * no painel (B31) e webhook, fila `conexoes-whatsapp`, tempo real e varredura (B32). O envio de
+ * texto (`EnvioWhatsapp`) chega em B33.
  */
 @Module({
   imports: [
@@ -155,8 +157,16 @@ import { ProvedorWhatsappEvolution } from './infraestrutura/saida/provedor-whats
         fila: FilaConexoesWhatsapp,
       ) => new VarrerConexoesWhatsapp(conexaoLoja, fila),
     },
+    {
+      provide: ENVIO_WHATSAPP,
+      inject: [CONEXAO_WHATSAPP_LOJA, PROVEDOR_WHATSAPP],
+      useFactory: (
+        conexaoLoja: ConexaoWhatsappLoja,
+        provedor: ProvedorWhatsapp,
+      ) => new ServicoEnvioWhatsapp(conexaoLoja, provedor),
+    },
     ConsumidorConexoesWhatsapp,
   ],
-  exports: [PROVEDOR_WHATSAPP],
+  exports: [PROVEDOR_WHATSAPP, ENVIO_WHATSAPP],
 })
 export class WhatsappModule {}
