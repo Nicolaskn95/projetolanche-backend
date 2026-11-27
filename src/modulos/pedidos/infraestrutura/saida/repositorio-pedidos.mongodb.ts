@@ -16,14 +16,17 @@ import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
 import type { DocumentoPedido } from './pedidos.esquema';
 
+/** `entregadorId` solto na raiz é legado anterior à etapa 4: o entregador mora em `entregador` (seção 4.10). */
 function paraPedido(documento: HydratedDocument<DocumentoPedido>): Pedido {
   const {
     cupom: _cupom,
-    entregadorId: _entregadorId,
     atualizadoEm: _atualizadoEm,
     ...pedido
   } = entidadeDaLoja(documento.toObject({ flattenObjectIds: true }));
-  return pedido;
+  const { entregadorId: _legado, ...semLegado } = pedido as typeof pedido & {
+    entregadorId?: unknown;
+  };
+  return semLegado;
 }
 
 /** Toda consulta filtra por tenantId: pedido de outra loja é como se não existisse (RNF14). */

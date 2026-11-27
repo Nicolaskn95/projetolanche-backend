@@ -41,6 +41,11 @@ import {
   CLIENTES,
   type Clientes,
 } from '../clientes/aplicacao/portas/clientes.porta';
+import {
+  ENTREGADORES_PARA_PEDIDO,
+  type EntregadoresParaPedido,
+} from '../entregadores/aplicacao/portas/entregadores-para-pedido.porta';
+import { EntregadoresModule } from '../entregadores/entregadores.module';
 import { EntregasModule } from '../entregas/entregas.module';
 import {
   ZONAS_ENTREGA,
@@ -69,6 +74,7 @@ import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loj
 import { EstornarPagamentoPix } from './aplicacao/casos-de-uso/estornar-pagamento-pix.caso-de-uso';
 import { ExpirarPagamentoPix } from './aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from './aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
+import { EnviarMensagemEntregador } from './aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import { EnviarMensagemStatus } from './aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
@@ -125,7 +131,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * (fatia B20, RF09, RF17); o pedido com PIX e o agendamento da expiração (fatia B23, RF06, RNF02), a confirmação do pagamento pela fila `webhooks-pix` e o agendamento do
  * estorno (fatia B24, RF10, seção 5.4), a expiração do PIX, a varredura e o cancelamento antes do
  * pagamento (fatia B25, RF19, seção 5.4) e o estorno do PIX pago, pela fila `estornos-pix` (fatia B26,
- * RF26, seção 5.4) e as mensagens de status ao cliente pela fila `envio-whatsapp` (fatia B33, RF07).
+ * RF26, seção 5.4) as mensagens de status ao cliente pela fila `envio-whatsapp` (fatia B33, RF07) e o despacho
+ * com entregador e a mensagem ao motoboy (fatia B35, RF28).
  */
 @Module({
   imports: [
@@ -136,6 +143,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     LojasModule,
     CardapioModule,
     EntregasModule,
+    EntregadoresModule,
     ClientesModule,
     TempoRealModule,
     PagamentosModule,
@@ -367,6 +375,15 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           configuracao.urlFrontend,
         ),
     },
+    {
+      provide: EnviarMensagemEntregador,
+      inject: [REPOSITORIO_PEDIDOS, LOJAS_PARA_PEDIDO, ENVIO_WHATSAPP],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        lojas: LojasParaPedido,
+        envio: EnvioWhatsapp,
+      ) => new EnviarMensagemEntregador(pedidos, lojas, envio),
+    },
     ConsumidorEnvioWhatsapp,
     ConsumidorWebhooksPix,
     ConsumidorExpiracaoPix,
@@ -463,9 +480,12 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     },
     {
       provide: AvancarStatusPedido,
-      inject: [LOJAS_PARA_PEDIDO, MudancaNoPainel],
-      useFactory: (lojas: LojasParaPedido, mudanca: MudancaNoPainel) =>
-        new AvancarStatusPedido(lojas, mudanca),
+      inject: [LOJAS_PARA_PEDIDO, MudancaNoPainel, ENTREGADORES_PARA_PEDIDO],
+      useFactory: (
+        lojas: LojasParaPedido,
+        mudanca: MudancaNoPainel,
+        entregadores: EntregadoresParaPedido,
+      ) => new AvancarStatusPedido(lojas, mudanca, entregadores),
     },
     {
       provide: RecusarPedido,

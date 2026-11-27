@@ -17,6 +17,7 @@ import {
 } from '../../../../compartilhado/filas/filas';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { StatusPedido } from '../../../../contratos';
+import { EnviarMensagemEntregador } from '../../aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import {
   EnviarMensagemStatus,
   type ResultadoMensagemStatus,
@@ -32,6 +33,12 @@ export interface DadosMensagemStatus {
   readonly tenantId: TenantId;
   readonly pedidoId: string;
   readonly status: StatusPedido;
+}
+
+/** Dados do job `mensagem-entregador` (seção 11.25): só identificadores. */
+export interface DadosMensagemEntregador {
+  readonly tenantId: TenantId;
+  readonly pedidoId: string;
 }
 
 /** A Evolution API não respondeu: o job falha e o BullMQ o repete (RNF02, RNF04). */
@@ -61,7 +68,7 @@ function registrarResultado(
 
 /**
  * Consumidor da fila `envio-whatsapp` (seção 11.26): o job `mensagem-status` envia o texto do
- * status ao cliente. Evolution API fora lança, e o BullMQ repete o job (5 tentativas, RNF02); na
+ * status ao cliente e `mensagem-entregador` o despacho ao motoboy. Evolution API fora lança, e o BullMQ repete o job (5 tentativas, RNF02); na
  * última falha, o evento `failed` grava o log de erro.
  */
 @Processor(FILA_ENVIO_WHATSAPP)
@@ -72,24 +79,40 @@ export class ConsumidorEnvioWhatsapp
   /** O worker só existe depois que o BullModule o registra, no início da aplicação. */
   private workerIniciado: WorkerFechavel | undefined;
 
-  constructor(private readonly enviarStatus: EnviarMensagemStatus) {
+  constructor(
+    private readonly enviarStatus: EnviarMensagemStatus,
+    private readonly enviarEntregador: EnviarMensagemEntregador,
+  ) {
     super();
   }
 
-  async process(job: Job<DadosMensagemStatus>): Promise<void> {
-    if (job.name !== JOBS_ENVIO_WHATSAPP.mensagemStatus) return;
-    const { tenantId, pedidoId, status } = job.data;
-    const resultado = await this.enviarStatus.executar(
-      tenantId,
-      pedidoId,
-      status,
-    );
-    if (resultado !== null) registrarResultado(tenantId, resultado);
+  async process(
+    job: Job<DadosMensagemStatus | DadosMensagemEntregador>,
+  ): Promise<void> {
+    const resultado = await this.enviar(job);
+    if (resultado !== null) registrarResultado(job.data.tenantId, resultado);
+  }
+
+  private enviar(
+    job: Job<DadosMensagemStatus | DadosMensagemEntregador>,
+  ): Promise<ResultadoMensagemStatus | null> {
+    const { tenantId, pedidoId } = job.data;
+    if (job.name === JOBS_ENVIO_WHATSAPP.mensagemEntregador) {
+      return this.enviarEntregador.executar(tenantId, pedidoId);
+    }
+    if (job.name === JOBS_ENVIO_WHATSAPP.mensagemStatus) {
+      const { status } = job.data as DadosMensagemStatus;
+      return this.enviarStatus.executar(tenantId, pedidoId, status);
+    }
+    return Promise.resolve(null);
   }
 
   /** Nunca lança: uma exceção num ouvinte de evento derrubaria o worker. */
   @OnWorkerEvent('failed')
-  aoFalhar(job: Job<DadosMensagemStatus> | undefined, erro: Error): void {
+  aoFalhar(
+    job: Job<DadosMensagemStatus | DadosMensagemEntregador> | undefined,
+    erro: Error,
+  ): void {
     if (job === undefined) return;
     if (!ehUltimaTentativa(job.attemptsMade, job.opts.attempts ?? 1)) return;
     const { tenantId, pedidoId } = job.data;

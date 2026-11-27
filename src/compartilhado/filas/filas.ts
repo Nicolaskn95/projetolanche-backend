@@ -155,6 +155,11 @@ export function idJobMensagemStatus(pedidoId: string, status: string): string {
   return `status-${pedidoId}-${status}`;
 }
 
+/** `jobId` da mensagem ao entregador: um por pedido, sem `:` (seção 11.26). */
+export function idJobMensagemEntregador(pedidoId: string): string {
+  return `entregador-${pedidoId}`;
+}
+
 const VINTE_E_QUATRO_HORAS_S = 24 * 60 * 60;
 
 /**

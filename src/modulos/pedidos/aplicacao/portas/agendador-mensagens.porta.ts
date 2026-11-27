@@ -14,6 +14,12 @@ export interface AgendadorMensagens {
     status: StatusPedido,
     numeroPedido: number,
   ): Promise<void>;
+  /** Um job por pedido (`jobId` `entregador-<pedidoId>`), no despacho com entregador (RF28, seção 11.25). */
+  agendarMensagemEntregador(
+    tenantId: TenantId,
+    pedidoId: string,
+    numeroPedido: number,
+  ): Promise<void>;
 }
 
 export const AGENDADOR_MENSAGENS = Symbol('AGENDADOR_MENSAGENS');

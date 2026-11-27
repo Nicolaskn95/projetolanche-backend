@@ -94,6 +94,13 @@ export interface MudancaStatus {
   readonly em: Date;
 }
 
+/** Cópia do entregador gravada no despacho (seção 4.10, RF28): mudar o cadastro depois não altera o pedido. */
+export interface EntregadorDoPedido {
+  readonly entregadorId: string;
+  readonly nome: string;
+  readonly whatsapp: string;
+}
+
 /** Pedido a gravar (ARQUITETURA-BANCO.md, seção 4.10). */
 export interface PedidoNovo {
   readonly numero: number;
@@ -114,6 +121,8 @@ export interface PedidoNovo {
   readonly historicoStatus: readonly MudancaStatus[];
   readonly concluidoEm: Date | null;
   readonly motivoCancelamento: string | null;
+  /** Gravado no despacho com entregador (RF28); `null` sem entregador. */
+  readonly entregador: EntregadorDoPedido | null;
   /** Gravada na confirmação (RF17, E2-2). */
   readonly previsaoEm: Date | null;
   readonly tokenAcompanhamento: string;
@@ -161,6 +170,7 @@ export function novoPedido({
     historicoStatus: [{ status, em: instante }],
     concluidoEm: null,
     motivoCancelamento: null,
+    entregador: null,
     previsaoEm: null,
   };
 }

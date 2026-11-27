@@ -280,6 +280,7 @@ describe('novoPedido (ARQUITETURA.md, seção 11.10, "Pedido gravado")', () => {
       historicoStatus: [{ status: 'novo', em: instante }],
       concluidoEm: null,
       motivoCancelamento: null,
+      entregador: null,
       previsaoEm: null,
       tokenAcompanhamento: 'token',
       chaveIdempotencia: 'chave',

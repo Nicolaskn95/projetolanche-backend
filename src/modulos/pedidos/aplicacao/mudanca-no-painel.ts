@@ -13,7 +13,10 @@ import {
   gravarEncerramento,
   type PagamentosDoEncerramento,
 } from './gravacao-do-encerramento';
-import { agendarMensagemDaMudanca } from './mensagem-ao-cliente';
+import {
+  agendarMensagemDaMudanca,
+  agendarMensagemDoEntregador,
+} from './mensagem-ao-cliente';
 import { comPagamento } from './pagamento-do-pedido';
 import { pedidoPainelDe } from './pedido-painel';
 import type { AgendadorMensagens } from './portas/agendador-mensagens.porta';
@@ -22,7 +25,10 @@ import type { NotificadorPedidos } from './portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from './portas/repositorio-pedidos.porta';
 
 /** Monta a mudança a partir do pedido lido e do instante, pela máquina de estados do domínio. */
-export type MontarMudanca = (pedido: Pedido, em: Date) => MudancaDeStatus;
+export type MontarMudanca = (
+  pedido: Pedido,
+  em: Date,
+) => MudancaDeStatus | Promise<MudancaDeStatus>;
 
 /**
  * Mudança de status pelo lojista (ARQUITETURA.md, seção 11.11): lê o pedido da loja, confere a
@@ -86,7 +92,7 @@ export class MudancaNoPainel {
     ) => Promise<string | null>,
   ): Promise<PedidoPainel> {
     const pedido = await this.daLoja(tenantId, pedidoId);
-    const mudanca = montar(pedido, this.relogio.agora());
+    const mudanca = await montar(pedido, this.relogio.agora());
     const estornar = await this.gravarOuRecusar(tenantId, pedido, () =>
       gravar(pedido, mudanca),
     );
@@ -101,6 +107,12 @@ export class MudancaNoPainel {
       tenantId,
       pedido,
       mudanca.registro.status,
+    );
+    await agendarMensagemDoEntregador(
+      this.mensagens,
+      tenantId,
+      pedido,
+      mudanca,
     );
     return pedidoPainelDe(mudado, pagamento);
   }

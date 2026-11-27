@@ -84,6 +84,7 @@ const pedido = (campos: Partial<PedidoNovo> = {}): PedidoNovo => ({
   historicoStatus: [{ status: 'novo', em: INSTANTE }],
   concluidoEm: null,
   motivoCancelamento: null,
+  entregador: null,
   previsaoEm: null,
   tokenAcompanhamento: 'A'.repeat(43),
   chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
@@ -135,7 +136,7 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       const [documento] = await modelo.find({}).lean();
       expect(documento).toMatchObject({
         cupom: null,
-        entregadorId: null,
+        entregador: null,
         desconto: 0,
       });
       expect(documento.tenantId.toHexString()).toBe(ANA);
@@ -228,6 +229,46 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       expect(
         await pedidos.buscarPorChave(ANA, { tokenAcompanhamento: TOKEN }),
       ).toEqual(comMudanca(gravado, cancelamento));
+    });
+
+    it('RF28: o despacho grava a cópia do entregador junto com o status e a devolve como estava', async () => {
+      const gravado = await pedidos.inserir(
+        ANA,
+        pedido({ status: 'em_preparo' }),
+      );
+      const copia = {
+        entregadorId: 'aabbccddeeff001122334455',
+        nome: 'Zé Moto',
+        whatsapp: '11955554444',
+      };
+
+      await pedidos.mudarStatus(ANA, gravado.id, {
+        de: 'em_preparo',
+        registro: { status: 'saiu_para_entrega', em: MAIS_TARDE },
+        campos: { entregador: copia },
+      });
+
+      expect(await pedidos.buscar(ANA, gravado.id)).toMatchObject({
+        status: 'saiu_para_entrega',
+        entregador: copia,
+      });
+      const [documento] = await modelo.find({}).lean();
+      expect(documento.entregador?.entregadorId.toHexString()).toBe(
+        copia.entregadorId,
+      );
+    });
+
+    it('RF28: pedido anterior à etapa 4 (entregadorId: null, sem entregador) lê como entregador null', async () => {
+      const gravado = await pedidos.inserir(ANA, pedido());
+      await modelo.collection.updateOne(
+        { _id: new Types.ObjectId(gravado.id) },
+        { $unset: { entregador: '' }, $set: { entregadorId: null } },
+      );
+
+      const lido = await pedidos.buscar(ANA, gravado.id);
+
+      expect(lido).toEqual(gravado);
+      expect(lido).not.toHaveProperty('entregadorId');
     });
 
     it('grava os campos da confirmação (previsaoEm) e da conclusão (concluidoEm)', async () => {

@@ -34,8 +34,13 @@ export function pedidoPainelDe(
         situacao,
       })),
     },
-    // Até B35 nenhum pedido tem entregador (seção 11.26): o despacho com entregador chega com B34 e B35.
-    entregador: null,
+    entregador: converterSeExiste(
+      pedido.entregador,
+      ({ entregadorId, nome }) => ({
+        id: entregadorId,
+        nome,
+      }),
+    ),
     acoes: acoesDoLojista(status, tipo),
   };
 }

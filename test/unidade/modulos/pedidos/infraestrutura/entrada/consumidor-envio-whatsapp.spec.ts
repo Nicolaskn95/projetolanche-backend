@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import type { EnviarMensagemEntregador } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import type {
   EnviarMensagemStatus,
   ResultadoMensagemStatus,
@@ -23,6 +24,7 @@ const DADOS: DadosMensagemStatus = {
 describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
   let registro: RegistroFalso;
   let chamadas: unknown[][];
+  let chamadasEntregador: unknown[][];
   let resultado: () => Promise<ResultadoMensagemStatus | null>;
   let consumidor: ConsumidorEnvioWhatsapp;
 
@@ -30,14 +32,23 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
     registro = new RegistroFalso();
     Logger.overrideLogger(registro);
     chamadas = [];
+    chamadasEntregador = [];
     resultado = () =>
       Promise.resolve({ decisao: 'concluir', numeroPedido: 12 });
-    consumidor = new ConsumidorEnvioWhatsapp({
-      executar: (...argumentos: unknown[]) => {
-        chamadas.push(argumentos);
-        return resultado();
-      },
-    } as unknown as EnviarMensagemStatus);
+    consumidor = new ConsumidorEnvioWhatsapp(
+      {
+        executar: (...argumentos: unknown[]) => {
+          chamadas.push(argumentos);
+          return resultado();
+        },
+      } as unknown as EnviarMensagemStatus,
+      {
+        executar: (...argumentos: unknown[]) => {
+          chamadasEntregador.push(argumentos);
+          return resultado();
+        },
+      } as unknown as EnviarMensagemEntregador,
+    );
   });
 
   afterEach(() => {
@@ -57,10 +68,26 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
     expect(registro.infos).toEqual([]);
   });
 
-  it('job de outro nome não é tratado aqui', async () => {
+  it('RF28: o job mensagem-entregador chama o caso de uso do entregador, só com a loja e o pedido', async () => {
     await consumidor.process(job('mensagem-entregador'));
 
+    expect(chamadasEntregador).toEqual([[ANA, 'ped-1']]);
     expect(chamadas).toEqual([]);
+  });
+
+  it('RNF04: a decisão de repetir vale também para o job do entregador', async () => {
+    resultado = () => Promise.resolve({ decisao: 'repetir', numeroPedido: 12 });
+
+    await expect(
+      consumidor.process(job('mensagem-entregador')),
+    ).rejects.toBeInstanceOf(EnvioIndisponivel);
+  });
+
+  it('job de outro nome não é tratado', async () => {
+    await consumidor.process(job('outro-job'));
+
+    expect(chamadas).toEqual([]);
+    expect(chamadasEntregador).toEqual([]);
   });
 
   it('nada a enviar (pedido ausente ou anonimizado): termina sem log', async () => {

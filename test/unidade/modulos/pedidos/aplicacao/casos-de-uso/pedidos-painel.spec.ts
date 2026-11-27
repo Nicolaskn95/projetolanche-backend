@@ -8,6 +8,7 @@ import type {
   LojasParaPedido,
 } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
 import { AvancarStatusPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
+import { GerirEntregadores } from '../../../../../../src/modulos/entregadores/aplicacao/casos-de-uso/gerir-entregadores.caso-de-uso';
 import { CancelarPedidoLoja } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
 import { ListarPedidosPainel } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { RecusarPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
@@ -19,6 +20,7 @@ import {
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { RepositorioEntregadoresMemoria } from '../../../../../apoio/repositorio-entregadores.memoria';
 import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
@@ -42,6 +44,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
   let lojasConsultadas: TenantId[];
   let listar: ListarPedidosPainel;
   let avancar: AvancarStatusPedido;
+  let entregadores: RepositorioEntregadoresMemoria;
   let recusar: RecusarPedido;
   let cancelar: CancelarPedidoLoja;
 
@@ -111,7 +114,12 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       mensagens,
     );
     listar = new ListarPedidosPainel(pedidos, relogio, pagamentos);
-    avancar = new AvancarStatusPedido(lojas, mudanca);
+    entregadores = new RepositorioEntregadoresMemoria();
+    avancar = new AvancarStatusPedido(
+      lojas,
+      mudanca,
+      new GerirEntregadores(entregadores),
+    );
     recusar = new RecusarPedido(mudanca);
     cancelar = new CancelarPedidoLoja(mudanca);
   });
@@ -263,16 +271,119 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(mensagens.mensagens).toEqual([]);
     });
 
-    it('RF28 (até B35): entregadorId diferente de null é ENTREGADOR_NAO_ENCONTRADO, sem gravar nem avisar', async () => {
-      gravar({ status: 'em_preparo', tipo: 'delivery' });
+    describe('despacho com entregador (RF28, seção 11.25)', () => {
+      const BETO_LOJA = BETO;
 
-      const erro = await erroDe(
-        avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', 'entregador-1'),
-      );
+      async function cadastrar(tenantId = ANA, ativo = true) {
+        const entregador = await entregadores.inserir(tenantId, {
+          nome: 'Zé Moto',
+          whatsapp: '11955554444',
+        });
+        if (!ativo)
+          await entregadores.alterarAtivo(tenantId, entregador.id, ativo);
+        return entregador;
+      }
 
-      expect(erro.codigo).toBe('ENTREGADOR_NAO_ENCONTRADO');
-      expect(pedidos.pedidos[0].status).toBe('em_preparo');
-      expect(notificador.atualizados).toEqual([]);
+      it('grava a cópia no pedido, devolve { id, nome } e agenda a mensagem ao entregador depois da do cliente', async () => {
+        gravar({ status: 'em_preparo', tipo: 'delivery' });
+        const zeh = await cadastrar();
+
+        const resposta = await avancar.executar(
+          ANA,
+          'pedido-1',
+          'saiu_para_entrega',
+          zeh.id,
+        );
+
+        expect(resposta.entregador).toEqual({ id: zeh.id, nome: 'Zé Moto' });
+        expect(pedidos.pedidos[0].entregador).toEqual({
+          entregadorId: zeh.id,
+          nome: 'Zé Moto',
+          whatsapp: '11955554444',
+        });
+        expect(notificador.atualizados[0].entregador).toEqual(
+          pedidos.pedidos[0].entregador,
+        );
+        expect(mensagens.mensagensEntregador).toEqual([
+          { tenantId: ANA, pedidoId: 'pedido-1', numeroPedido: 12 },
+        ]);
+        expect(mensagens.mensagens.map((m) => m.status)).toEqual([
+          'saiu_para_entrega',
+        ]);
+      });
+
+      it('desativar o entregador depois não muda o pedido nem a cópia', async () => {
+        gravar({ status: 'em_preparo', tipo: 'delivery' });
+        const zeh = await cadastrar();
+        await avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', zeh.id);
+        const antes = pedidos.pedidos[0];
+
+        await entregadores.alterarAtivo(ANA, zeh.id, false);
+
+        expect(pedidos.pedidos[0]).toBe(antes);
+        expect((await listar.executar(ANA)).pedidos[0].entregador).toEqual({
+          id: zeh.id,
+          nome: 'Zé Moto',
+        });
+      });
+
+      it('entregador inexistente: ENTREGADOR_NAO_ENCONTRADO, sem gravar, avisar nem agendar', async () => {
+        gravar({ status: 'em_preparo', tipo: 'delivery' });
+
+        const erro = await erroDe(
+          avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', 'nenhum'),
+        );
+
+        expect(erro.codigo).toBe('ENTREGADOR_NAO_ENCONTRADO');
+        expect(pedidos.pedidos[0].status).toBe('em_preparo');
+        expect(notificador.atualizados).toEqual([]);
+        expect(mensagens.mensagens).toEqual([]);
+        expect(mensagens.mensagensEntregador).toEqual([]);
+      });
+
+      it('RNF14: entregador de outra loja é ENTREGADOR_NAO_ENCONTRADO', async () => {
+        gravar({ status: 'em_preparo', tipo: 'delivery' });
+        const deBeto = await cadastrar(BETO_LOJA);
+
+        const erro = await erroDe(
+          avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', deBeto.id),
+        );
+
+        expect(erro.codigo).toBe('ENTREGADOR_NAO_ENCONTRADO');
+        expect(pedidos.pedidos[0].status).toBe('em_preparo');
+      });
+
+      it('entregador desativado: ENTREGADOR_INATIVO com a mensagem do contrato, sem mudar o pedido nem agendar', async () => {
+        gravar({ status: 'em_preparo', tipo: 'delivery' });
+        const inativo = await cadastrar(ANA, false);
+
+        const erro = await erroDe(
+          avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', inativo.id),
+        );
+
+        expect(erro.codigo).toBe('ENTREGADOR_INATIVO');
+        expect(erro.message).toBe(
+          'Este entregador está desativado. Escolha outro.',
+        );
+        expect(pedidos.pedidos[0].status).toBe('em_preparo');
+        expect(mensagens.mensagens).toEqual([]);
+        expect(mensagens.mensagensEntregador).toEqual([]);
+      });
+
+      it('sem entregadorId, o despacho só agenda a mensagem ao cliente', async () => {
+        gravar({ status: 'em_preparo', tipo: 'delivery' });
+
+        const resposta = await avancar.executar(
+          ANA,
+          'pedido-1',
+          'saiu_para_entrega',
+        );
+
+        expect(resposta.entregador).toBeNull();
+        expect(pedidos.pedidos[0].entregador).toBeNull();
+        expect(mensagens.mensagens).toHaveLength(1);
+        expect(mensagens.mensagensEntregador).toEqual([]);
+      });
     });
 
     it('RF28: as conferências do pedido vêm antes do entregador (transição inválida primeiro)', async () => {

@@ -31,6 +31,7 @@ export const pedidoDeTeste = (campos: Partial<Pedido> = {}): Pedido => ({
   historicoStatus: [],
   concluidoEm: null,
   motivoCancelamento: null,
+  entregador: null,
   previsaoEm: null,
   tokenAcompanhamento: 'token',
   chaveIdempotencia: 'chave',

@@ -82,3 +82,15 @@ export function transicaoInvalida(atual: StatusPedido): ErroAplicacao {
     `Esta mudança não é permitida: o pedido está em ${ROTULOS_STATUS_PEDIDO[atual]}.`,
   );
 }
+
+/** Despacho com entregador inexistente ou de outra loja (RF28, seção 11.25; RNF14). */
+export const entregadorNaoEncontrado = fabricaErro(
+  'ENTREGADOR_NAO_ENCONTRADO',
+  'Entregador não encontrado.',
+);
+
+/** Despacho com entregador desativado (RF28, seção 11.25). */
+export const entregadorInativo = fabricaErro(
+  'ENTREGADOR_INATIVO',
+  'Este entregador está desativado. Escolha outro.',
+);

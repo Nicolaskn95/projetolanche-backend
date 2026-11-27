@@ -8,6 +8,7 @@ import { FilasModule } from '../../../../../../src/compartilhado/filas/filas.mod
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import type { StatusPedido } from '../../../../../../src/contratos';
 import type { LojasParaPedido } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { EnviarMensagemEntregador } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import { EnviarMensagemStatus } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import {
   MOTIVO_CANCELAMENTO_CLIENTE,
@@ -71,6 +72,10 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
             envio,
             'https://app.teste',
           ),
+        },
+        {
+          provide: EnviarMensagemEntregador,
+          useValue: new EnviarMensagemEntregador(pedidos, lojas, envio),
         },
         ConsumidorEnvioWhatsapp,
         AgendadorMensagensBullmq,
@@ -205,5 +210,120 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
     expect(evolution.recebidas).toHaveLength(1);
     const job = await fila.getJob('status-p-erro-novo');
     expect(await job?.getState()).toBe('delayed');
+  });
+
+  describe('mensagem ao entregador (RF28, seção 11.25)', () => {
+    const ENDERECO = {
+      cep: '01234567',
+      logradouro: 'Rua das Flores',
+      numero: '123',
+      complemento: 'Apto 4',
+      pontoReferencia: 'perto da padaria',
+      bairro: 'Centro',
+      cidade: 'São Paulo',
+      uf: 'SP',
+    } as const;
+    const ENTREGADOR = {
+      entregadorId: 'e-1',
+      nome: 'Zé Moto',
+      whatsapp: '11955554444',
+    };
+    const CABECALHO =
+      'Lanche Ana: entrega do pedido #12\nCliente: Carla, (13) 99999-0000\n';
+    const ENDERECO_COMPLETO =
+      'Endereço: Rua das Flores, 123, Apto 4 - Centro, São Paulo/SP - CEP 01234-567\nReferência: perto da padaria\n';
+    const ENDERECO_MINIMO =
+      'Endereço: Rua das Flores, 123 - Centro, São Paulo - CEP 01234-567\n';
+
+    const despachado = (campos: Parameters<typeof pedidoDeTeste>[0]) => ({
+      tipo: 'delivery' as const,
+      status: 'saiu_para_entrega' as const,
+      total: 4500,
+      endereco: ENDERECO,
+      entregador: ENTREGADOR,
+      ...campos,
+    });
+
+    it.each([
+      [
+        'dinheiro com troco, endereço completo',
+        { formaPagamento: 'dinheiro', trocoPara: 5000 },
+        ENDERECO_COMPLETO,
+        'Cobrar: R$ 45,00 em dinheiro. Levar troco de R$ 5,00 (troco para R$ 50,00).',
+      ],
+      [
+        'dinheiro sem troco, sem complemento, referência nem UF',
+        {
+          formaPagamento: 'dinheiro',
+          trocoPara: null,
+          endereco: {
+            ...ENDERECO,
+            complemento: null,
+            pontoReferencia: null,
+            uf: null,
+          },
+        },
+        ENDERECO_MINIMO,
+        'Cobrar: R$ 45,00 em dinheiro, sem troco.',
+      ],
+      [
+        'cartão na entrega',
+        { formaPagamento: 'cartao_entrega', trocoPara: null },
+        ENDERECO_COMPLETO,
+        'Cobrar: R$ 45,00 no cartão.',
+      ],
+      [
+        'PIX pago',
+        { formaPagamento: 'pix', trocoPara: null },
+        ENDERECO_COMPLETO,
+        'Pago por PIX. Não cobrar.',
+      ],
+    ] as const)(
+      'RF28: %s envia ao 55 + WhatsApp do entregador o texto exato',
+      async (_nome, campos, endereco, cobranca) => {
+        gravar('p-ent', despachado(campos));
+
+        await agendador.agendarMensagemEntregador(ANA, 'p-ent', 12);
+        await esperar(() => evolution.recebidas.length > 0);
+
+        expect(evolution.recebidas).toHaveLength(1);
+        expect(evolution.recebidas[0].corpo).toEqual({
+          number: '5511955554444',
+          text: CABECALHO + endereco + cobranca,
+        });
+      },
+    );
+
+    it('seção 11.26: o mesmo pedido agendado de novo não gera segundo envio (jobId entregador-<pedidoId>)', async () => {
+      gravar('p-ent', despachado({ formaPagamento: 'pix', trocoPara: null }));
+
+      await agendador.agendarMensagemEntregador(ANA, 'p-ent', 12);
+      await agendador.agendarMensagemEntregador(ANA, 'p-ent', 12);
+      await esperar(() => evolution.recebidas.length > 0);
+      await new Promise((resolver) => setTimeout(resolver, 300));
+
+      expect(evolution.recebidas).toHaveLength(1);
+    });
+
+    it('RNF14: job da loja Ana com pedido da loja Beto não envia nada', async () => {
+      gravar('p-beto', despachado({}), BETO);
+
+      await agendador.agendarMensagemEntregador(ANA, 'p-beto', 12);
+      await new Promise((resolver) => setTimeout(resolver, 500));
+
+      expect(evolution.recebidas).toEqual([]);
+    });
+
+    it('RNF04: Evolution API fora do ar deixa o job do entregador para nova tentativa', async () => {
+      evolution.responder('POST', ENVIO, { status: 500 });
+      gravar('p-ent', despachado({}));
+
+      await agendador.agendarMensagemEntregador(ANA, 'p-ent', 12);
+      await esperar(() => evolution.recebidas.length > 0);
+      await new Promise((resolver) => setTimeout(resolver, 300));
+
+      const job = await fila.getJob('entregador-p-ent');
+      expect(await job?.getState()).toBe('delayed');
+    });
   });
 });

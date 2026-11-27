@@ -49,6 +49,37 @@ describe('AgendadorMensagensBullmq (fila envio-whatsapp, seção 11.24)', () => 
     expect(registro.erros).toEqual([]);
   });
 
+  it('RF28: o job mensagem-entregador leva só a loja e o pedido, com o jobId entregador-<pedidoId>', async () => {
+    await agendador.agendarMensagemEntregador(ANA, 'ped-1', 12);
+
+    expect(adicionados).toEqual([
+      {
+        nome: 'mensagem-entregador',
+        dados: { tenantId: ANA, pedidoId: 'ped-1' },
+        opcoes: {
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 30_000 },
+          removeOnComplete: { age: 86_400 },
+          removeOnFail: 1000,
+          jobId: 'entregador-ped-1',
+        },
+      },
+    ]);
+  });
+
+  it('RNF04: a fila fora ao agendar a mensagem do entregador não lança; o log leva a loja e o número', async () => {
+    adicionar = () => Promise.reject(new Error('Redis fora'));
+
+    await expect(
+      agendador.agendarMensagemEntregador(ANA, 'ped-1', 12),
+    ).resolves.toBeUndefined();
+    expect(registro.erros).toEqual([
+      expect.stringContaining(
+        'Falha ao agendar a mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa: Redis fora',
+      ),
+    ]);
+  });
+
   it('RNF04: a fila fora não lança; o log leva a loja e o número do pedido', async () => {
     adicionar = () => Promise.reject(new Error('Redis fora'));
 

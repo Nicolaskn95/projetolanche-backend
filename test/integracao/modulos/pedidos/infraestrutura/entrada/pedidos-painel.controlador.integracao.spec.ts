@@ -5,6 +5,7 @@ import type request from 'supertest';
 import type { App } from 'supertest/types';
 
 import {
+  entregadorSchema,
   listaEstornosPixSchema,
   listaPedidosPainelSchema,
   pedidoPainelSchema,
@@ -306,28 +307,132 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
       });
     });
 
-    it('RF28 (até B35): entregadorId em saiu_para_entrega responde 404 ENTREGADOR_NAO_ENCONTRADO e não muda o pedido', async () => {
-      const pedido = await gravado({
-        tipo: 'delivery',
-        endereco: ENDERECO,
-        status: 'em_preparo',
-      });
+    describe('despacho com entregador (RF28, seção 11.25)', () => {
+      let entregadores: ReturnType<typeof clientePainel>;
 
-      const resposta = await painel.chamar(
-        'post',
-        `/${pedido.id}/status`,
-        tokenAna,
-        {
+      async function cadastrar(token = tokenAna, nome = 'Zé Moto') {
+        const resposta = await entregadores.chamar('post', '', token, {
+          nome,
+          whatsapp: '11955554444',
+        });
+        expect(resposta.status).toBe(201);
+        return entregadorSchema.parse(resposta.body);
+      }
+
+      const despachar = (id: string, entregadorId: unknown, token = tokenAna) =>
+        painel.chamar('post', `/${id}/status`, token, {
           status: 'saiu_para_entrega',
-          entregadorId: 'eeeeeeeeeeeeeeeeeeeeeeee',
-        },
-      );
+          entregadorId,
+        });
 
-      erroDa(resposta, 404, 'ENTREGADOR_NAO_ENCONTRADO');
-      expect(await documento(pedido.id)).toMatchObject({
-        status: 'em_preparo',
+      const emPreparo = () =>
+        gravado({ tipo: 'delivery', endereco: ENDERECO, status: 'em_preparo' });
+
+      beforeAll(() => {
+        entregadores = clientePainel(app, '/api/painel/entregadores');
       });
-      expect(aviso).not.toHaveBeenCalled();
+
+      it('grava a cópia, responde entregador { id, nome } e o Kanban e o pedido gravado mostram o mesmo', async () => {
+        const pedido = await emPreparo();
+        const zeh = await cadastrar();
+
+        const resposta = respondido(await despachar(pedido.id, zeh.id));
+
+        expect(resposta.entregador).toEqual({ id: zeh.id, nome: 'Zé Moto' });
+        expect((await listar()).map((p) => p.entregador)).toEqual([
+          { id: zeh.id, nome: 'Zé Moto' },
+        ]);
+        const doc = await documento(pedido.id);
+        expect(doc.entregador?.entregadorId.toHexString()).toBe(zeh.id);
+        expect(doc.entregador).toMatchObject({
+          nome: 'Zé Moto',
+          whatsapp: '11955554444',
+        });
+      });
+
+      it('desativar o entregador depois do despacho não muda o pedido nem a cópia', async () => {
+        const pedido = await emPreparo();
+        const zeh = await cadastrar();
+        await despachar(pedido.id, zeh.id);
+
+        const desativado = await entregadores.chamar(
+          'patch',
+          `/${zeh.id}/ativo`,
+          tokenAna,
+          { ativo: false },
+        );
+
+        expect(desativado.status).toBe(200);
+        expect((await listar()).map((p) => p.entregador)).toEqual([
+          { id: zeh.id, nome: 'Zé Moto' },
+        ]);
+      });
+
+      it('entregador inexistente: 404 ENTREGADOR_NAO_ENCONTRADO e o pedido não muda', async () => {
+        const pedido = await emPreparo();
+
+        erroDa(
+          await despachar(pedido.id, 'eeeeeeeeeeeeeeeeeeeeeeee'),
+          404,
+          'ENTREGADOR_NAO_ENCONTRADO',
+        );
+
+        expect(await documento(pedido.id)).toMatchObject({
+          status: 'em_preparo',
+          entregador: null,
+        });
+        expect(aviso).not.toHaveBeenCalled();
+      });
+
+      it('RNF14: entregador da loja Beto no pedido da loja Ana é ENTREGADOR_NAO_ENCONTRADO', async () => {
+        const pedido = await emPreparo();
+        const deBeto = await cadastrar(tokenBeto, 'Beto Moto');
+
+        erroDa(
+          await despachar(pedido.id, deBeto.id),
+          404,
+          'ENTREGADOR_NAO_ENCONTRADO',
+        );
+
+        expect(await documento(pedido.id)).toMatchObject({
+          status: 'em_preparo',
+        });
+      });
+
+      it('entregador desativado: 422 ENTREGADOR_INATIVO e o pedido não muda', async () => {
+        const pedido = await emPreparo();
+        const zeh = await cadastrar();
+        await entregadores.chamar('patch', `/${zeh.id}/ativo`, tokenAna, {
+          ativo: false,
+        });
+
+        const erro = erroDa(
+          await despachar(pedido.id, zeh.id),
+          422,
+          'ENTREGADOR_INATIVO',
+        );
+
+        expect(erro.mensagem).toBe(
+          'Este entregador está desativado. Escolha outro.',
+        );
+        expect(await documento(pedido.id)).toMatchObject({
+          status: 'em_preparo',
+          entregador: null,
+        });
+      });
+
+      it('transição inválida responde TRANSICAO_STATUS_INVALIDA antes de olhar o entregador', async () => {
+        const pedido = await gravado({
+          tipo: 'retirada',
+          status: 'em_preparo',
+        });
+
+        erroDa(
+          await despachar(pedido.id, 'eeeeeeeeeeeeeeeeeeeeeeee'),
+          422,
+          'TRANSICAO_STATUS_INVALIDA',
+        );
+      });
     });
 
     it('RF28: entregadorId com outro status responde 400 VALIDACAO no campo entregadorId', async () => {
@@ -344,7 +449,7 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
       expect(erro.detalhes.map((d) => d.campo)).toEqual(['entregadorId']);
     });
 
-    it('RF28: entregadorId null despacha sem entregador; todo pedido do painel traz entregador null', async () => {
+    it('RF28: entregadorId null despacha sem entregador, e o pedido do painel traz entregador null', async () => {
       const pedido = await gravado({
         tipo: 'delivery',
         endereco: ENDERECO,
@@ -360,6 +465,7 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
 
       expect(respondido(resposta)).toMatchObject({ entregador: null });
       expect((await listar()).map((p) => p.entregador)).toEqual([null]);
+      expect((await documento(pedido.id)).entregador).toBeNull();
     });
 
     it('status fora da lista do avanço (ex: cancelado) responde 400 VALIDACAO', async () => {

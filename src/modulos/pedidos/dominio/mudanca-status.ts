@@ -16,7 +16,10 @@ export const MOTIVO_PIX_EXPIRADO =
 
 /** Campos gravados junto com o status, quando for o caso (ARQUITETURA.md, seção 11.11, passo 3). */
 export type CamposDaMudanca = Partial<
-  Pick<PedidoNovo, 'motivoCancelamento' | 'previsaoEm' | 'concluidoEm'>
+  Pick<
+    PedidoNovo,
+    'motivoCancelamento' | 'previsaoEm' | 'concluidoEm' | 'entregador'
+  >
 >;
 
 /**

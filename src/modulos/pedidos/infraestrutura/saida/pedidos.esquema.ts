@@ -32,6 +32,13 @@ export interface DocumentoItemPedido {
   total: number;
 }
 
+/** Cópia do entregador gravada no despacho (seção 4.10). */
+export interface DocumentoEntregador {
+  entregadorId: Types.ObjectId;
+  nome: string;
+  whatsapp: string;
+}
+
 export interface DocumentoPedido {
   tenantId: Types.ObjectId;
   numero: number;
@@ -50,7 +57,7 @@ export interface DocumentoPedido {
   status: StatusPedido;
   historicoStatus: { status: StatusPedido; em: Date }[];
   concluidoEm: Date | null;
-  entregadorId: Types.ObjectId | null;
+  entregador: DocumentoEntregador | null;
   motivoCancelamento: string | null;
   previsaoEm: Date | null;
   tokenAcompanhamento: string;
@@ -87,6 +94,11 @@ const itemPedidoEsquema = new Schema<DocumentoItemPedido>(
     opcoes: { type: [opcaoItemEsquema], default: [] },
     total: inteiro,
   },
+  SEM_ID,
+);
+
+const entregadorEsquema = new Schema<DocumentoEntregador>(
+  { entregadorId: id, nome: texto, whatsapp: texto },
   SEM_ID,
 );
 
@@ -130,7 +142,7 @@ export const pedidosEsquema = new Schema<DocumentoPedido>(
     historicoStatus: { type: [historicoEsquema], required: true },
     concluidoEm: { type: Date, default: null },
     // Etapa 4.
-    entregadorId: { type: Schema.Types.ObjectId, default: null },
+    entregador: { type: entregadorEsquema, default: null },
     motivoCancelamento: textoOpcional,
     previsaoEm: { type: Date, default: null },
     tokenAcompanhamento: texto,
