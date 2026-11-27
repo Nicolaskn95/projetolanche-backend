@@ -267,6 +267,9 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
     await pedidos().deleteMany({});
     await pagamentos().deleteMany({});
     await filaEstornos.obliterate({ force: true });
+    // O consumidor desta mesma aplicação leva o job de estorno assim que ele entra (e, sem
+    // removeOnFail, o remove ao concluir): com a fila pausada o job fica à espera e o count é fixo.
+    await filaEstornos.pause();
     await conectar(ana, 'APP_USR-ana');
     await conectar(beto, 'APP_USR-beto');
     simulado.limpar();
