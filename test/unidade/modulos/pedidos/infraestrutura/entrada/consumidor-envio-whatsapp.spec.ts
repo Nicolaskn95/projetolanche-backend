@@ -152,6 +152,28 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
       expect(registro.erros).toHaveLength(1);
     });
 
+    it('sem número de tentativas nas opções, antes de qualquer tentativa contada, sem log', () => {
+      consumidor.aoFalhar(
+        { data: DADOS, attemptsMade: 0, opts: {} } as Job<DadosMensagemStatus>,
+        new EnvioIndisponivel(ANA, 12),
+      );
+
+      expect(registro.erros).toEqual([]);
+    });
+
+    it('com 0 tentativas permitidas, a falha já é a última', () => {
+      consumidor.aoFalhar(
+        {
+          data: DADOS,
+          attemptsMade: 0,
+          opts: { attempts: 0 },
+        } as Job<DadosMensagemStatus>,
+        new EnvioIndisponivel(ANA, 12),
+      );
+
+      expect(registro.erros).toHaveLength(1);
+    });
+
     it('job ausente: nada acontece', () => {
       consumidor.aoFalhar(undefined, new Error('x'));
 

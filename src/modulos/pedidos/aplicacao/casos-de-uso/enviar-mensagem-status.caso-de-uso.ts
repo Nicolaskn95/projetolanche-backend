@@ -35,7 +35,8 @@ export class EnviarMensagemStatus {
     status: StatusPedido,
   ): Promise<ResultadoMensagemStatus | null> {
     const pedido = await this.pedidos.buscar(tenantId, pedidoId);
-    const whatsapp: string | null = pedido?.cliente.whatsapp ?? null;
+    const whatsapp: string | null =
+      pedido === null ? null : pedido.cliente.whatsapp;
     if (pedido === null || whatsapp === null) return null;
     const loja = await this.lojas.obter(tenantId);
     const texto = textoDaMensagemStatus(status, {
