@@ -415,6 +415,83 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
     });
   });
 
+  describe('RepositorioPedidosMongodb: contagem de entregas (RF28, E4-4 a, E4-5 a)', () => {
+    const E1 = 'e1e1e1e1e1e1e1e1e1e1e1e1';
+    const E2 = 'e2e2e2e2e2e2e2e2e2e2e2e2';
+    const INICIO = new Date('2026-11-20T03:00:00.000Z');
+    const FIM = new Date('2026-11-21T03:00:00.000Z');
+    let numero = 0;
+
+    function gravar(
+      tenantId: typeof ANA,
+      entregadorId: string | null,
+      campos: Partial<PedidoNovo>,
+    ) {
+      numero += 1;
+      return pedidos.inserir(
+        tenantId,
+        pedido({
+          numero,
+          chaveIdempotencia: `7c9e6679-7425-40de-944b-e07fc1f9${String(numero).padStart(4, '0')}`,
+          tokenAcompanhamento: String(numero).padStart(43, 'T'),
+          entregador:
+            entregadorId === null
+              ? null
+              : { entregadorId, nome: 'Zé', whatsapp: '11955554444' },
+          ...campos,
+        }),
+      );
+    }
+    const concluido = (em: string): Partial<PedidoNovo> => ({
+      status: 'concluido',
+      concluidoEm: new Date(em),
+    });
+
+    it('conta por entregador só concluídos da loja em [inicio, fim), nos limites de 00:00 de São Paulo', async () => {
+      await gravar(ANA, E1, concluido('2026-11-20T03:00:00.000Z'));
+      await gravar(ANA, E1, concluido('2026-11-21T02:59:59.999Z'));
+      await gravar(ANA, E2, concluido('2026-11-20T15:00:00.000Z'));
+      await gravar(ANA, E1, concluido('2026-11-20T02:59:59.999Z'));
+      await gravar(ANA, E1, concluido('2026-11-21T03:00:00.000Z'));
+      await gravar(ANA, E1, { status: 'saiu_para_entrega' });
+      await gravar(ANA, E1, { status: 'cancelado' });
+      await gravar(ANA, null, concluido('2026-11-20T15:00:00.000Z'));
+      await gravar(BETO, E1, concluido('2026-11-20T15:00:00.000Z'));
+
+      const totais = await pedidos.contarConcluidosPorEntregador(
+        ANA,
+        INICIO,
+        FIM,
+      );
+
+      expect(totais).toHaveLength(2);
+      expect(totais).toEqual(
+        expect.arrayContaining([
+          { entregadorId: E1, entregasConcluidas: 2 },
+          { entregadorId: E2, entregasConcluidas: 1 },
+        ]),
+      );
+    });
+
+    it('RNF14: loja sem entrega no período recebe lista vazia, mesmo havendo de outra loja', async () => {
+      await gravar(BETO, E1, concluido('2026-11-20T15:00:00.000Z'));
+
+      expect(
+        await pedidos.contarConcluidosPorEntregador(ANA, INICIO, FIM),
+      ).toEqual([]);
+    });
+
+    it('declara o índice { tenantId, entregador.entregadorId, concluidoEm } (seção 4.10)', async () => {
+      const indices = await modelo.collection.indexes();
+
+      expect(indices.map((i) => i.key)).toContainEqual({
+        tenantId: 1,
+        'entregador.entregadorId': 1,
+        concluidoEm: -1,
+      });
+    });
+  });
+
   describe('RepositorioContadoresMongodb', () => {
     it('numera a partir de 1, por loja', async () => {
       expect(await contadores.proximoNumeroPedido(ANA)).toBe(1);

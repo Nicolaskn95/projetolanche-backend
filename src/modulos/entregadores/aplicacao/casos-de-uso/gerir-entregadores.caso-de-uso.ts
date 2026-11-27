@@ -45,6 +45,13 @@ export class GerirEntregadores implements EntregadoresParaPedido {
     return alterado;
   }
 
+  async listarDaLoja(
+    tenantId: TenantId,
+  ): Promise<Pick<Entregador, 'id' | 'nome' | 'ativo'>[]> {
+    const entregadores = await this.repositorio.listar(tenantId);
+    return entregadores.map(({ id, nome, ativo }) => ({ id, nome, ativo }));
+  }
+
   async obter(
     tenantId: TenantId,
     entregadorId: string,

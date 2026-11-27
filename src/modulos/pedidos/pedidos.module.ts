@@ -77,6 +77,7 @@ import { VarrerPagamentosPix } from './aplicacao/casos-de-uso/varrer-pagamentos-
 import { EnviarMensagemEntregador } from './aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import { EnviarMensagemStatus } from './aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
+import { ContarEntregasPorEntregador } from './aplicacao/casos-de-uso/contar-entregas-por-entregador.caso-de-uso';
 import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
@@ -486,6 +487,14 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         mudanca: MudancaNoPainel,
         entregadores: EntregadoresParaPedido,
       ) => new AvancarStatusPedido(lojas, mudanca, entregadores),
+    },
+    {
+      provide: ContarEntregasPorEntregador,
+      inject: [REPOSITORIO_PEDIDOS, ENTREGADORES_PARA_PEDIDO],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        entregadores: EntregadoresParaPedido,
+      ) => new ContarEntregasPorEntregador(pedidos, entregadores),
     },
     {
       provide: RecusarPedido,

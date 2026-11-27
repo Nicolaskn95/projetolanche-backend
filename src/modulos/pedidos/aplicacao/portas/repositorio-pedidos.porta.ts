@@ -1,5 +1,6 @@
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { FiltroKanban } from '../../dominio/kanban';
+import type { TotalDeEntregas } from '../../dominio/contagem-entregas';
 import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
 
@@ -45,6 +46,15 @@ export interface RepositorioPedidos {
     pedidoId: string,
     mudanca: MudancaDeStatus,
   ): Promise<boolean>;
+  /**
+   * Por entregador, os pedidos da loja com entregador atribuído que chegaram a `concluido` com
+   * `concluidoEm` em `[inicioUtc, fimExclusivoUtc)` (RF28, E4-5 a). Só quem tem entrega aparece.
+   */
+  contarConcluidosPorEntregador(
+    tenantId: TenantId,
+    inicioUtc: Date,
+    fimExclusivoUtc: Date,
+  ): Promise<TotalDeEntregas[]>;
 }
 
 export const REPOSITORIO_PEDIDOS = Symbol('REPOSITORIO_PEDIDOS');

@@ -68,6 +68,20 @@ describe('GerirEntregadores (entregadores do painel, RF28)', () => {
     expect(await gerir.listar(ANA)).toEqual({ entregadores: [deAna] });
   });
 
+  describe('listarDaLoja (porta EntregadoresParaPedido, B37)', () => {
+    it('só id, nome e ativo, de todos os entregadores da loja na ordem de cadastro (RNF14)', async () => {
+      const a = await gerir.criar(ANA, JOAO);
+      const b = await gerir.criar(ANA, { ...JOAO, nome: 'Zé' });
+      await gerir.criar(BETO, { ...JOAO, nome: 'Outro' });
+      await gerir.alterarAtivo(ANA, b.id, false);
+
+      expect(await gerir.listarDaLoja(ANA)).toStrictEqual([
+        { id: a.id, nome: 'João', ativo: true },
+        { id: b.id, nome: 'Zé', ativo: false },
+      ]);
+    });
+  });
+
   describe('obter (porta EntregadoresParaPedido)', () => {
     it('ativo: id, nome e whatsapp', async () => {
       const { id } = await gerir.criar(ANA, JOAO);

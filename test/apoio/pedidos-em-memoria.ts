@@ -12,6 +12,7 @@ import {
   comMudanca,
   type MudancaDeStatus,
 } from '../../src/modulos/pedidos/dominio/mudanca-status';
+import type { TotalDeEntregas } from '../../src/modulos/pedidos/dominio/contagem-entregas';
 import type { FiltroKanban } from '../../src/modulos/pedidos/dominio/kanban';
 import type {
   Pedido,
@@ -86,6 +87,35 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
     };
     this.pedidos.push({ ...gravado, tenantId });
     return gravado;
+  }
+
+  /** Como a agregação do MongoDB: concluídos com entregador e `concluidoEm` em `[inicio, fim)`. */
+  contarConcluidosPorEntregador(
+    tenantId: TenantId,
+    inicioUtc: Date,
+    fimExclusivoUtc: Date,
+  ): Promise<TotalDeEntregas[]> {
+    const totais = new Map<string, number>();
+    for (const p of this.pedidos) {
+      const quando = p.concluidoEm;
+      if (
+        p.tenantId === tenantId &&
+        p.status === 'concluido' &&
+        p.entregador !== null &&
+        quando !== null &&
+        quando >= inicioUtc &&
+        quando < fimExclusivoUtc
+      ) {
+        const id = p.entregador.entregadorId;
+        totais.set(id, (totais.get(id) ?? 0) + 1);
+      }
+    }
+    return Promise.resolve(
+      [...totais].map(([entregadorId, entregasConcluidas]) => ({
+        entregadorId,
+        entregasConcluidas,
+      })),
+    );
   }
 
   /** Atualização condicional, como o filtro `{ _id, tenantId, status }` do MongoDB. */

@@ -3,10 +3,13 @@ import { Controller } from '@nestjs/common';
 import {
   rotaAvancarStatusPedido,
   rotaCancelarPedidoLoja,
+  rotaContarEntregasPorEntregador,
   rotaListarEstornosPix,
   rotaListarPedidosPainel,
   rotaRecusarPedido,
   type AvancarStatusPedidoEntrada,
+  type ContagemEntregasPeriodo,
+  type ContarEntregasPorEntregadorEntrada,
   type ListaEstornosPix,
   type ListaPedidosPainel,
   type MotivoPedidoEntrada,
@@ -19,12 +22,13 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
 import { AvancarStatusPedido } from '../../aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
 import { CancelarPedidoLoja } from '../../aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
+import { ContarEntregasPorEntregador } from '../../aplicacao/casos-de-uso/contar-entregas-por-entregador.caso-de-uso';
 import { ListarEstornosPix } from '../../aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from '../../aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { RecusarPedido } from '../../aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
 
 /**
- * Kanban do painel (RF09) e recusa e cancelamento (RF26). A loja é sempre a do token de acesso;
+ * Kanban do painel (RF09), recusa e cancelamento (RF26) e contagem de entregas (RF28). A loja é sempre a do token de acesso;
  * pedido de outra loja responde PEDIDO_NAO_ENCONTRADO (RNF14).
  */
 @Controller()
@@ -35,6 +39,7 @@ export class PedidosPainelControlador {
     private readonly avancarStatus: AvancarStatusPedido,
     private readonly recusarPedido: RecusarPedido,
     private readonly cancelarPedido: CancelarPedidoLoja,
+    private readonly contarEntregas: ContarEntregasPorEntregador,
   ) {}
 
   @Rota(rotaListarPedidosPainel)
@@ -63,6 +68,16 @@ export class PedidosPainelControlador {
       status,
       entregadorId ?? null,
     );
+  }
+
+  /** Atendida aqui, e não em `entregadores`, para o módulo não importar `pedidos` (seção 2.8). */
+  @Rota(rotaContarEntregasPorEntregador)
+  contarEntregasPorEntregador(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaContarEntregasPorEntregador, 'consulta')
+    periodo: ContarEntregasPorEntregadorEntrada,
+  ): Promise<ContagemEntregasPeriodo> {
+    return this.contarEntregas.executar(tenantId, periodo);
   }
 
   @Rota(rotaRecusarPedido)

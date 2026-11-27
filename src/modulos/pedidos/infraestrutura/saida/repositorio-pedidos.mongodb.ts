@@ -1,4 +1,4 @@
-import type { HydratedDocument } from 'mongoose';
+import { Types, type HydratedDocument } from 'mongoose';
 
 import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
@@ -11,6 +11,7 @@ import {
   type ChavePedido,
   type RepositorioPedidos,
 } from '../../aplicacao/portas/repositorio-pedidos.porta';
+import type { TotalDeEntregas } from '../../dominio/contagem-entregas';
 import type { FiltroKanban } from '../../dominio/kanban';
 import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
@@ -111,5 +112,34 @@ export class RepositorioPedidosMongodb
         },
       ),
     );
+  }
+
+  /**
+   * Agregação pelo índice `{ tenantId, entregador.entregadorId, concluidoEm }` (seção 4.10). A
+   * agregação não converte tipos: `tenantId` e `entregadorId` voltam a ObjectId aqui.
+   */
+  async contarConcluidosPorEntregador(
+    tenantId: TenantId,
+    inicioUtc: Date,
+    fimExclusivoUtc: Date,
+  ): Promise<TotalDeEntregas[]> {
+    const grupos = await this.modelo.aggregate<{
+      _id: Types.ObjectId;
+      total: number;
+    }>([
+      {
+        $match: {
+          tenantId: new Types.ObjectId(tenantId),
+          'entregador.entregadorId': { $ne: null },
+          status: 'concluido',
+          concluidoEm: { $gte: inicioUtc, $lt: fimExclusivoUtc },
+        },
+      },
+      { $group: { _id: '$entregador.entregadorId', total: { $sum: 1 } } },
+    ]);
+    return grupos.map(({ _id, total }) => ({
+      entregadorId: _id.toString(),
+      entregasConcluidas: total,
+    }));
   }
 }

@@ -161,3 +161,8 @@ pedidosEsquema.index({ tenantId: 1, chaveIdempotencia: 1 }, { unique: true });
 pedidosEsquema.index({ tenantId: 1, tokenAcompanhamento: 1 }, { unique: true });
 pedidosEsquema.index({ tenantId: 1, status: 1, criadoEm: -1 });
 pedidosEsquema.index({ tenantId: 1, concluidoEm: -1 });
+pedidosEsquema.index({
+  tenantId: 1,
+  'entregador.entregadorId': 1,
+  concluidoEm: -1,
+});
