@@ -8,6 +8,11 @@ import {
   type UnidadeTrabalho,
 } from '../../compartilhado/banco/unidade-trabalho.porta';
 import {
+  CONFIGURACAO,
+  type Configuracao,
+} from '../../compartilhado/configuracao/configuracao';
+import {
+  FILA_ENVIO_WHATSAPP,
   FILA_ESTORNOS_PIX,
   FILA_EXPIRACAO_PIX,
   FILA_WEBHOOKS_PIX,
@@ -51,6 +56,11 @@ import {
   type PagamentosPix,
 } from '../pagamentos/aplicacao/portas/pagamentos-pix.porta';
 import { PagamentosModule } from '../pagamentos/pagamentos.module';
+import {
+  ENVIO_WHATSAPP,
+  type EnvioWhatsapp,
+} from '../whatsapp/aplicacao/portas/envio-whatsapp.porta';
+import { WhatsappModule } from '../whatsapp/whatsapp.module';
 import { AvancarStatusPedido } from './aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
 import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
 import { ConfirmarPagamentoPix } from './aplicacao/casos-de-uso/confirmar-pagamento-pix.caso-de-uso';
@@ -59,6 +69,7 @@ import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loj
 import { EstornarPagamentoPix } from './aplicacao/casos-de-uso/estornar-pagamento-pix.caso-de-uso';
 import { ExpirarPagamentoPix } from './aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from './aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
+import { EnviarMensagemStatus } from './aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
@@ -66,6 +77,10 @@ import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido
 import { RecusarPedido } from './aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
 import { GravacaoPedido } from './aplicacao/gravacao-pedido';
 import { MudancaNoPainel } from './aplicacao/mudanca-no-painel';
+import {
+  AGENDADOR_MENSAGENS,
+  type AgendadorMensagens,
+} from './aplicacao/portas/agendador-mensagens.porta';
 import {
   AGENDADOR_PIX,
   type AgendadorPix,
@@ -83,11 +98,13 @@ import {
   type RepositorioPedidos,
 } from './aplicacao/portas/repositorio-pedidos.porta';
 import { CanalAcompanhamentoSocketio } from './infraestrutura/entrada/canal-acompanhamento.socketio';
+import { ConsumidorEnvioWhatsapp } from './infraestrutura/entrada/consumidor-envio-whatsapp';
 import { ConsumidorEstornosPix } from './infraestrutura/entrada/consumidor-estornos-pix';
 import { ConsumidorExpiracaoPix } from './infraestrutura/entrada/consumidor-expiracao-pix';
 import { ConsumidorWebhooksPix } from './infraestrutura/entrada/consumidor-webhooks-pix';
 import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
 import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
+import { AgendadorMensagensBullmq } from './infraestrutura/saida/agendador-mensagens.bullmq';
 import { AgendadorPixBullmq } from './infraestrutura/saida/agendador-pix.bullmq';
 import {
   contadoresEsquema,
@@ -108,7 +125,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * (fatia B20, RF09, RF17); o pedido com PIX e o agendamento da expiração (fatia B23, RF06, RNF02), a confirmação do pagamento pela fila `webhooks-pix` e o agendamento do
  * estorno (fatia B24, RF10, seção 5.4), a expiração do PIX, a varredura e o cancelamento antes do
  * pagamento (fatia B25, RF19, seção 5.4) e o estorno do PIX pago, pela fila `estornos-pix` (fatia B26,
- * RF26, seção 5.4).
+ * RF26, seção 5.4) e as mensagens de status ao cliente pela fila `envio-whatsapp` (fatia B33, RF07).
  */
 @Module({
   imports: [
@@ -122,7 +139,9 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     ClientesModule,
     TempoRealModule,
     PagamentosModule,
+    WhatsappModule,
     BullModule.registerQueue(
+      { name: FILA_ENVIO_WHATSAPP },
       { name: FILA_EXPIRACAO_PIX },
       { name: FILA_ESTORNOS_PIX },
       { name: FILA_WEBHOOKS_PIX },
@@ -142,6 +161,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     ),
     CanalAcompanhamentoSocketio,
     { provide: AGENDADOR_PIX, useClass: AgendadorPixBullmq },
+    { provide: AGENDADOR_MENSAGENS, useClass: AgendadorMensagensBullmq },
     {
       provide: NOTIFICADOR_PEDIDOS,
       inject: [EMISSOR_TEMPO_REAL],
@@ -190,6 +210,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         NOTIFICADOR_PEDIDOS,
         PAGAMENTOS_PIX,
         AGENDADOR_PIX,
+        AGENDADOR_MENSAGENS,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -201,6 +222,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         notificador: NotificadorPedidos,
         pagamentos: PagamentosPix,
         agendador: AgendadorPix,
+        mensagens: AgendadorMensagens,
       ) =>
         new CriarPedido(
           resolucao,
@@ -212,6 +234,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           notificador,
           pagamentos,
           agendador,
+          mensagens,
         ),
     },
     {
@@ -222,6 +245,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         PAGAMENTOS_PIX,
         NOTIFICADOR_PEDIDOS,
         RELOGIO,
+        AGENDADOR_MENSAGENS,
       ],
       useFactory: (
         unidade: UnidadeTrabalho,
@@ -229,6 +253,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         pagamentos: PagamentosPix,
         notificador: NotificadorPedidos,
         relogio: Relogio,
+        mensagens: AgendadorMensagens,
       ) =>
         new ConfirmarPagamentoPix(
           unidade,
@@ -236,6 +261,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           pagamentos,
           notificador,
           relogio,
+          mensagens,
         ),
     },
     {
@@ -272,6 +298,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         NOTIFICADOR_PEDIDOS,
         AGENDADOR_PIX,
         RELOGIO,
+        AGENDADOR_MENSAGENS,
       ],
       useFactory: (
         unidade: UnidadeTrabalho,
@@ -281,6 +308,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         notificador: NotificadorPedidos,
         agendador: AgendadorPix,
         relogio: Relogio,
+        mensagens: AgendadorMensagens,
       ) =>
         new ExpirarPagamentoPix(
           unidade,
@@ -290,6 +318,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           notificador,
           agendador,
           relogio,
+          mensagens,
         ),
     },
     {
@@ -317,6 +346,28 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
       ) => new EstornarPagamentoPix(pagamentos, pedidos, notificador, relogio),
     },
+    {
+      provide: EnviarMensagemStatus,
+      inject: [
+        REPOSITORIO_PEDIDOS,
+        LOJAS_PARA_PEDIDO,
+        ENVIO_WHATSAPP,
+        CONFIGURACAO,
+      ],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        lojas: LojasParaPedido,
+        envio: EnvioWhatsapp,
+        configuracao: Configuracao,
+      ) =>
+        new EnviarMensagemStatus(
+          pedidos,
+          lojas,
+          envio,
+          configuracao.urlFrontend,
+        ),
+    },
+    ConsumidorEnvioWhatsapp,
     ConsumidorWebhooksPix,
     ConsumidorExpiracaoPix,
     ConsumidorEstornosPix,
@@ -339,6 +390,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         PAGAMENTOS_PIX,
         UNIDADE_TRABALHO,
         AGENDADOR_PIX,
+        AGENDADOR_MENSAGENS,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -348,6 +400,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         pagamentos: PagamentosPix,
         unidade: UnidadeTrabalho,
         agendador: AgendadorPix,
+        mensagens: AgendadorMensagens,
       ) =>
         new CancelarPedidoCliente(
           resolucao,
@@ -357,6 +410,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           pagamentos,
           unidade,
           agendador,
+          mensagens,
         ),
     },
     {
@@ -386,6 +440,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         PAGAMENTOS_PIX,
         UNIDADE_TRABALHO,
         AGENDADOR_PIX,
+        AGENDADOR_MENSAGENS,
       ],
       useFactory: (
         pedidos: RepositorioPedidos,
@@ -394,6 +449,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         pagamentos: PagamentosPix,
         unidade: UnidadeTrabalho,
         agendador: AgendadorPix,
+        mensagens: AgendadorMensagens,
       ) =>
         new MudancaNoPainel(
           pedidos,
@@ -402,6 +458,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           pagamentos,
           unidade,
           agendador,
+          mensagens,
         ),
     },
     {

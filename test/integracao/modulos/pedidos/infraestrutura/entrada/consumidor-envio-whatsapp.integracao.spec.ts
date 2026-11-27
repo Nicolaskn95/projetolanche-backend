@@ -1,0 +1,209 @@
+import { BullModule, getQueueToken } from '@nestjs/bullmq';
+import { Test, type TestingModule } from '@nestjs/testing';
+import type { Queue } from 'bullmq';
+
+import { ConfiguracaoModule } from '../../../../../../src/compartilhado/configuracao/configuracao.module';
+import { FILA_ENVIO_WHATSAPP } from '../../../../../../src/compartilhado/filas/filas';
+import { FilasModule } from '../../../../../../src/compartilhado/filas/filas.module';
+import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import type { StatusPedido } from '../../../../../../src/contratos';
+import type { LojasParaPedido } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { EnviarMensagemStatus } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
+import {
+  MOTIVO_CANCELAMENTO_CLIENTE,
+  MOTIVO_PIX_EXPIRADO,
+} from '../../../../../../src/modulos/pedidos/dominio/mudanca-status';
+import { ConsumidorEnvioWhatsapp } from '../../../../../../src/modulos/pedidos/infraestrutura/entrada/consumidor-envio-whatsapp';
+import { AgendadorMensagensBullmq } from '../../../../../../src/modulos/pedidos/infraestrutura/saida/agendador-mensagens.bullmq';
+import { ServicoEnvioWhatsapp } from '../../../../../../src/modulos/whatsapp/aplicacao/servico-envio-whatsapp';
+import { ProvedorWhatsappEvolution } from '../../../../../../src/modulos/whatsapp/infraestrutura/saida/provedor-whatsapp.evolution';
+import { ConexaoWhatsappLojaMemoria } from '../../../../../apoio/conexao-whatsapp-loja.memoria';
+import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
+import { subirMercadoPagoSimulado as subirEvolutionSimulada } from '../../../../../apoio/mercado-pago-simulado';
+import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
+import { RepositorioPedidosMemoria } from '../../../../../apoio/pedidos-em-memoria';
+
+const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
+const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
+const ENVIO = '/message/sendText/loja-ana';
+const LINK = '\nAcompanhe: https://app.teste/ana/pedidos/TOK';
+
+const esperar = async (condicao: () => boolean) => {
+  for (let i = 0; i < 100 && !condicao(); i += 1) {
+    await new Promise((resolver) => setTimeout(resolver, 50));
+  }
+};
+
+describe('mensagens de status pela fila envio-whatsapp contra a Evolution API simulada (RF07, RF30, RNF04)', () => {
+  let modulo: TestingModule;
+  let fila: Queue;
+  let evolution: Awaited<ReturnType<typeof subirEvolutionSimulada>>;
+  let pedidos: RepositorioPedidosMemoria;
+  let conexoes: ConexaoWhatsappLojaMemoria;
+  let agendador: AgendadorMensagensBullmq;
+
+  beforeAll(async () => {
+    evolution = await subirEvolutionSimulada();
+    pedidos = new RepositorioPedidosMemoria();
+    conexoes = new ConexaoWhatsappLojaMemoria();
+    const lojas = {
+      obter: () => Promise.resolve({ nome: 'Lanche Ana', slug: 'ana' }),
+    } as unknown as LojasParaPedido;
+    const envio = new ServicoEnvioWhatsapp(
+      conexoes,
+      new ProvedorWhatsappEvolution({
+        ...CONFIGURACAO_TESTE.evolution,
+        url: evolution.url,
+      }),
+    );
+    modulo = await Test.createTestingModule({
+      imports: [
+        ConfiguracaoModule,
+        FilasModule,
+        BullModule.registerQueue({ name: FILA_ENVIO_WHATSAPP }),
+      ],
+      providers: [
+        {
+          provide: EnviarMensagemStatus,
+          useValue: new EnviarMensagemStatus(
+            pedidos,
+            lojas,
+            envio,
+            'https://app.teste',
+          ),
+        },
+        ConsumidorEnvioWhatsapp,
+        AgendadorMensagensBullmq,
+      ],
+    }).compile();
+    fila = modulo.get(getQueueToken(FILA_ENVIO_WHATSAPP));
+    await fila.obliterate({ force: true });
+    await modulo.init();
+    agendador = modulo.get(AgendadorMensagensBullmq);
+  });
+
+  afterAll(async () => {
+    await fila.obliterate({ force: true });
+    await modulo.close();
+    await evolution.fechar();
+  });
+
+  beforeEach(async () => {
+    evolution.limpar();
+    evolution.responder('POST', ENVIO, { status: 201, corpo: {} });
+    conexoes.registrar(ANA, { situacao: 'conectado', instancia: 'loja-ana' });
+    pedidos.pedidos = [];
+    await fila.obliterate({ force: true });
+  });
+
+  function gravar(
+    id: string,
+    campos: Parameters<typeof pedidoDeTeste>[0] = {},
+    tenantId = ANA,
+  ) {
+    pedidos.pedidos.push({
+      ...pedidoDeTeste({ id, tokenAcompanhamento: 'TOK', ...campos }),
+      tenantId,
+    });
+  }
+
+  async function enviar(id: string, status: StatusPedido) {
+    await agendador.agendarMensagemStatus(ANA, id, status, 12);
+  }
+
+  it.each([
+    ['novo', {}, 'Lanche Ana: recebemos seu pedido #12.'],
+    [
+      'confirmado',
+      { previsaoEm: new Date('2026-11-20T23:45:00.000Z') },
+      'Lanche Ana: pedido #12 confirmado. Previsão: 20:45.',
+    ],
+    ['confirmado', {}, 'Lanche Ana: pedido #12 confirmado.'],
+    ['em_preparo', {}, 'Lanche Ana: seu pedido #12 está em preparo.'],
+    ['saiu_para_entrega', {}, 'Lanche Ana: seu pedido #12 saiu para entrega.'],
+    [
+      'pronto_para_retirada',
+      {},
+      'Lanche Ana: seu pedido #12 está pronto para retirada.',
+    ],
+    [
+      'recusado',
+      { motivoCancelamento: 'Acabou o pão.' },
+      'Lanche Ana: pedido #12 recusado.\nMotivo: Acabou o pão.',
+    ],
+    [
+      'cancelado',
+      { motivoCancelamento: MOTIVO_CANCELAMENTO_CLIENTE },
+      `Lanche Ana: pedido #12 cancelado.\nMotivo: ${MOTIVO_CANCELAMENTO_CLIENTE}`,
+    ],
+    [
+      'cancelado',
+      { motivoCancelamento: 'Sem gás.' },
+      'Lanche Ana: pedido #12 cancelado.\nMotivo: Sem gás.',
+    ],
+    [
+      'cancelado',
+      { motivoCancelamento: MOTIVO_PIX_EXPIRADO },
+      `Lanche Ana: pedido #12 cancelado.\nMotivo: ${MOTIVO_PIX_EXPIRADO}`,
+    ],
+  ] as const)(
+    'RF07: %s envia ao 55 + WhatsApp do cliente o texto exato com o link',
+    async (status, campos, frase) => {
+      gravar(`p-${status}`, campos);
+
+      await enviar(`p-${status}`, status);
+      await esperar(() => evolution.recebidas.length > 0);
+
+      expect(evolution.recebidas).toHaveLength(1);
+      expect(evolution.recebidas[0].corpo).toEqual({
+        number: '5513999990000',
+        text: frase + LINK,
+      });
+    },
+  );
+
+  it('seção 11.24: o mesmo pedido e status agendado de novo não gera segundo envio (jobId)', async () => {
+    gravar('p-dup');
+
+    await enviar('p-dup', 'novo');
+    await enviar('p-dup', 'novo');
+    await esperar(() => evolution.recebidas.length > 0);
+    await new Promise((resolver) => setTimeout(resolver, 300));
+
+    expect(evolution.recebidas).toHaveLength(1);
+  });
+
+  it('RF30: loja fora de conectado não chama a Evolution API e o job termina sem nova tentativa', async () => {
+    conexoes.registrar(ANA, { situacao: 'desconectado' });
+    gravar('p-fora');
+
+    await enviar('p-fora', 'novo');
+    await new Promise((resolver) => setTimeout(resolver, 500));
+
+    expect(evolution.recebidas).toEqual([]);
+    const job = await fila.getJob('status-p-fora-novo');
+    expect(await job?.getState()).toBe('completed');
+  });
+
+  it('RNF14: job com o tenantId de uma loja e o pedido de outra não envia nada', async () => {
+    gravar('p-beto', {}, BETO);
+
+    await enviar('p-beto', 'novo');
+    await new Promise((resolver) => setTimeout(resolver, 500));
+
+    expect(evolution.recebidas).toEqual([]);
+  });
+
+  it('RNF04: Evolution API fora do ar não lança no agendamento e o job fica para nova tentativa', async () => {
+    evolution.responder('POST', ENVIO, { status: 500 });
+    gravar('p-erro');
+
+    await expect(enviar('p-erro', 'novo')).resolves.toBeUndefined();
+    await esperar(() => evolution.recebidas.length > 0);
+    await new Promise((resolver) => setTimeout(resolver, 300));
+
+    expect(evolution.recebidas).toHaveLength(1);
+    const job = await fila.getJob('status-p-erro-novo');
+    expect(await job?.getState()).toBe('delayed');
+  });
+});

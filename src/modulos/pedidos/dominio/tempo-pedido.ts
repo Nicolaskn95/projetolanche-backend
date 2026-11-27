@@ -66,3 +66,15 @@ export function inicioDoDia(instante: Date): Date {
   const fuso = paredeComoUtc - segundoInteiro;
   return new Date(Date.UTC(p.year, p.month - 1, p.day) - fuso);
 }
+
+const HORA_MINUTO = new Intl.DateTimeFormat('en-GB', {
+  timeZone: FUSO_HORARIO_PADRAO,
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** `HH:mm` do instante no fuso `FUSO_HORARIO_PADRAO` (previsão das mensagens, RF07). */
+export function horaNoFuso(instante: Date): string {
+  return HORA_MINUTO.format(instante);
+}

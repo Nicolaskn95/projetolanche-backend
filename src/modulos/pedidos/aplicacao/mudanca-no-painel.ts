@@ -13,8 +13,10 @@ import {
   gravarEncerramento,
   type PagamentosDoEncerramento,
 } from './gravacao-do-encerramento';
+import { agendarMensagemDaMudanca } from './mensagem-ao-cliente';
 import { comPagamento } from './pagamento-do-pedido';
 import { pedidoPainelDe } from './pedido-painel';
+import type { AgendadorMensagens } from './portas/agendador-mensagens.porta';
 import type { AgendadorPix } from './portas/agendador-pix.porta';
 import type { NotificadorPedidos } from './portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from './portas/repositorio-pedidos.porta';
@@ -36,6 +38,7 @@ export class MudancaNoPainel {
     private readonly pagamentos: PagamentosDoEncerramento,
     private readonly unidade: UnidadeTrabalho,
     private readonly agendador: AgendadorPix,
+    private readonly mensagens: AgendadorMensagens,
   ) {}
 
   mudar(
@@ -93,6 +96,12 @@ export class MudancaNoPainel {
     const mudado = comMudanca(pedido, mudanca);
     const { pagamento } = await comPagamento(this.pagamentos, tenantId, mudado);
     this.notificador.pedidoAtualizado(tenantId, mudado, pagamento);
+    await agendarMensagemDaMudanca(
+      this.mensagens,
+      tenantId,
+      pedido,
+      mudanca.registro.status,
+    );
     return pedidoPainelDe(mudado, pagamento);
   }
 

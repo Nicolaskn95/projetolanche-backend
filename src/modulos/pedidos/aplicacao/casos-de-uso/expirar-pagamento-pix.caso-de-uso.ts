@@ -7,6 +7,8 @@ import { decidirPagamentoConsultado } from '../../../pagamentos/dominio/decisao-
 import type { PagamentoPix } from '../../../pagamentos/dominio/pagamento-pix';
 import { comMudanca, expiracaoDoPagamento } from '../../dominio/mudanca-status';
 import type { Pedido } from '../../dominio/pedido';
+import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
+import type { AgendadorMensagens } from '../portas/agendador-mensagens.porta';
 import type { AgendadorPix } from '../portas/agendador-pix.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from '../portas/repositorio-pedidos.porta';
@@ -66,6 +68,7 @@ export class ExpirarPagamentoPix {
     private readonly notificador: Pick<NotificadorPedidos, 'pedidoAtualizado'>,
     private readonly agendador: Pick<AgendadorPix, 'agendarReconsulta'>,
     private readonly relogio: Relogio,
+    private readonly mensagens: AgendadorMensagens,
   ) {}
 
   async executar(
@@ -165,6 +168,12 @@ export class ExpirarPagamentoPix {
       ...pagamento,
       situacao: 'expirado',
     });
+    await agendarMensagemDaMudanca(
+      this.mensagens,
+      tenantId,
+      pedido,
+      mudanca.registro.status,
+    );
     return {
       tipo: 'expirado',
       semConsulta,

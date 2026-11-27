@@ -19,6 +19,7 @@ import {
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
 import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
@@ -46,6 +47,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
 
   let pagamentos: RepositorioPagamentosMemoria;
   let agendador: AgendadorPixMemoria;
+  let mensagens: AgendadorMensagensMemoria;
   let unidade: UnidadeTrabalhoFalsa;
 
   /** Pedido PIX já pago (o que B24 grava): `novo` com o pagamento `aprovado` na loja `tenantId`. */
@@ -80,6 +82,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
     notificador = new NotificadorPedidosMemoria();
     pagamentos = new RepositorioPagamentosMemoria();
     agendador = new AgendadorPixMemoria();
+    mensagens = new AgendadorMensagensMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     loja = {
       nome: 'Lanche Ana',
@@ -105,6 +108,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       pagamentos,
       unidade,
       agendador,
+      mensagens,
     );
     listar = new ListarPedidosPainel(pedidos, relogio, pagamentos);
     avancar = new AvancarStatusPedido(lojas, mudanca);
@@ -209,6 +213,54 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
         expect.objectContaining({ id: 'pedido-1', status: 'confirmado' }),
       ]);
       expect(notificador.lojasAvisadas).toEqual([ANA]);
+    });
+
+    it.each([
+      ['confirmado', 'novo'],
+      ['em_preparo', 'confirmado'],
+      ['saiu_para_entrega', 'em_preparo'],
+    ] as const)(
+      'RF07: avançar para %s agenda a mensagem desse status',
+      async (destino, de) => {
+        gravar({ tipo: 'delivery', status: de });
+
+        await avancar.executar(ANA, 'pedido-1', destino);
+
+        expect(mensagens.mensagens).toEqual([
+          {
+            tenantId: ANA,
+            pedidoId: 'pedido-1',
+            status: destino,
+            numeroPedido: 12,
+          },
+        ]);
+      },
+    );
+
+    it('RF07: avançar para pronto_para_retirada agenda a mensagem', async () => {
+      gravar({ tipo: 'retirada', status: 'em_preparo' });
+
+      await avancar.executar(ANA, 'pedido-1', 'pronto_para_retirada');
+
+      expect(mensagens.mensagens.map((m) => m.status)).toEqual([
+        'pronto_para_retirada',
+      ]);
+    });
+
+    it('seção 5.1: concluir não agenda mensagem', async () => {
+      gravar({ tipo: 'retirada', status: 'pronto_para_retirada' });
+
+      await avancar.executar(ANA, 'pedido-1', 'concluido');
+
+      expect(mensagens.mensagens).toEqual([]);
+    });
+
+    it('RF07: transição inválida não agenda mensagem', async () => {
+      gravar();
+
+      await erroDe(avancar.executar(ANA, 'pedido-1', 'concluido'));
+
+      expect(mensagens.mensagens).toEqual([]);
     });
 
     it('RF28 (até B35): entregadorId diferente de null é ENTREGADOR_NAO_ENCONTRADO, sem gravar nem avisar', async () => {
@@ -324,6 +376,22 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       });
       expect(notificador.atualizados).toHaveLength(1);
       expect((await listar.executar(ANA)).pedidos).toEqual([]);
+    });
+
+    it('RF07: recusar agenda a mensagem de recusado', async () => {
+      gravar();
+
+      await recusar.executar(ANA, 'pedido-1', 'Acabou o pão.');
+
+      expect(mensagens.mensagens.map((m) => m.status)).toEqual(['recusado']);
+    });
+
+    it('RF07: cancelar um confirmado agenda a mensagem de cancelado', async () => {
+      gravar({ status: 'confirmado' });
+
+      await cancelar.executar(ANA, 'pedido-1', 'Sem gás.');
+
+      expect(mensagens.mensagens.map((m) => m.status)).toEqual(['cancelado']);
     });
 
     it('E2-4: cancelar no novo é TRANSICAO_STATUS_INVALIDA', async () => {

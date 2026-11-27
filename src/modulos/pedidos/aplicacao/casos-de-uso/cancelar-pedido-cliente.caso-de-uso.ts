@@ -19,6 +19,8 @@ import {
 import { comPagamento } from '../pagamento-do-pedido';
 import { pedidoDoAcompanhamento } from '../pedido-do-acompanhamento';
 import { pedidoPublicoDe } from '../pedido-publico';
+import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
+import type { AgendadorMensagens } from '../portas/agendador-mensagens.porta';
 import type { AgendadorPix } from '../portas/agendador-pix.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from '../portas/repositorio-pedidos.porta';
@@ -44,6 +46,7 @@ export class CancelarPedidoCliente {
       AgendadorPix,
       'agendarEstorno' | 'agendarReconsulta'
     >,
+    private readonly mensagens: AgendadorMensagens,
   ) {}
 
   async executar(
@@ -81,6 +84,12 @@ export class CancelarPedidoCliente {
       cancelado,
     );
     this.notificador.pedidoAtualizado(tenantId, cancelado, pagamento);
+    await agendarMensagemDaMudanca(
+      this.mensagens,
+      tenantId,
+      pedido,
+      mudanca.registro.status,
+    );
     return pedidoPublicoDe(cancelado, pagamento);
   }
 

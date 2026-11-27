@@ -32,6 +32,7 @@ import { RepositorioClientesMemoria } from '../../../../../apoio/repositorio-cli
 import { RepositorioZonasEntregaMemoria } from '../../../../../apoio/repositorio-zonas-entrega.memoria';
 import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
+import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
 import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
@@ -117,6 +118,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   let pagamentos: RepositorioPagamentosMemoria;
   let servicoPagamentos: ServicoPagamentosPix;
   let agendador: AgendadorPixMemoria;
+  let mensagens: AgendadorMensagensMemoria;
   let cifrador: CifradorAesGcm;
 
   beforeEach(async () => {
@@ -158,6 +160,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     provedor = new ProvedorPixFalso();
     pagamentos = new RepositorioPagamentosMemoria();
     agendador = new AgendadorPixMemoria();
+    mensagens = new AgendadorMensagensMemoria();
     cifrador = new CifradorAesGcm(
       CONFIGURACAO_TESTE.criptografiaChaveCredenciais,
     );
@@ -188,6 +191,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         avisos,
         servicoPagamentos,
         agendador,
+        mensagens,
       );
     criar = criarCom(notificador);
   });
@@ -294,6 +298,20 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     const { tenantId, ...gravado } = pedidos.pedidos[0];
     expect(notificador.recebidos).toEqual([gravado]);
     expect(notificador.lojasAvisadas).toEqual([tenantId]);
+  });
+
+  it('RF07: Dinheiro agenda uma mensagem de novo, depois da gravação, e a mesma chave de novo não agenda outra', async () => {
+    await criar.executar('ana', entrada());
+    await criar.executar('ana', entrada());
+
+    expect(mensagens.mensagens).toEqual([
+      {
+        tenantId: pedidos.pedidos[0].tenantId,
+        pedidoId: pedidos.pedidos[0].id,
+        status: 'novo',
+        numeroPedido: 1,
+      },
+    ]);
   });
 
   it('RNF10: a mesma chave de novo devolve o mesmo pedido, sem gravar, conferir nem avisar de novo', async () => {
@@ -529,6 +547,12 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
           expiraEm: new Date('2026-11-20T22:30:00.000Z'),
         },
       ]);
+    });
+
+    it('seção 5.1: o pedido aguardando pagamento não gera mensagem', async () => {
+      await criar.executar('ana', entrada(PIX));
+
+      expect(mensagens.mensagens).toEqual([]);
     });
 
     it('RF10: não avisa o painel', async () => {

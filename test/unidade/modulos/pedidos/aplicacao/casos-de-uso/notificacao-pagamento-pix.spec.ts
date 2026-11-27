@@ -15,6 +15,7 @@ import {
   NotificadorPedidosMemoria,
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
+import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
@@ -36,6 +37,7 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
   let pedidos: RepositorioPedidosMemoria;
   let notificador: NotificadorPedidosMemoria;
   let agendador: AgendadorPixMemoria;
+  let mensagens: AgendadorMensagensMemoria;
   let unidade: UnidadeTrabalhoFalsa;
   let confirmar: ConfirmarPagamentoPix;
   let processar: ProcessarNotificacaoPagamentoPix;
@@ -100,6 +102,7 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
     agendador = new AgendadorPixMemoria();
+    mensagens = new AgendadorMensagensMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     const relogio = new RelogioFixo(AGORA);
     const servico = new ServicoPagamentosPix(
@@ -120,6 +123,7 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
       servico,
       notificador,
       relogio,
+      mensagens,
     );
     processar = new ProcessarNotificacaoPagamentoPix(
       servico,
@@ -147,6 +151,22 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
       ]);
       expect(provedor.consultas).toEqual([
         { tokenAcesso: 'acesso-ana', idExterno: '555' },
+      ]);
+    });
+
+    it('RF07: a confirmação agenda uma só mensagem de novo, mesmo com a notificação repetida', async () => {
+      await semear();
+
+      await processar.executar(NOTIFICACAO);
+      await processar.executar(NOTIFICACAO);
+
+      expect(mensagens.mensagens).toEqual([
+        {
+          tenantId: ANA,
+          pedidoId: pedidoDe().id,
+          status: 'novo',
+          numeroPedido: pedidoDe().numero,
+        },
       ]);
     });
 

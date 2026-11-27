@@ -15,6 +15,8 @@ import {
 import type { GravacaoPedido } from '../gravacao-pedido';
 import { comPagamento, type PedidoComPagamento } from '../pagamento-do-pedido';
 import { pedidoPublicoDe } from '../pedido-publico';
+import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
+import type { AgendadorMensagens } from '../portas/agendador-mensagens.porta';
 import type { AgendadorPix } from '../portas/agendador-pix.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
 import {
@@ -46,6 +48,7 @@ export class CriarPedido {
       'gerarCobranca' | 'buscarPorPedido'
     >,
     private readonly agendador: AgendadorPix,
+    private readonly mensagens: AgendadorMensagens,
   ) {}
 
   async executar(
@@ -90,6 +93,7 @@ export class CriarPedido {
         null,
       );
       this.notificador.pedidoRecebido(tenantId, pedido, null);
+      await agendarMensagemDaMudanca(this.mensagens, tenantId, pedido, 'novo');
       return { pedido, pagamento: null };
     }
     return this.criarComPix(tenantId, entrada, conferido, contexto.nome);

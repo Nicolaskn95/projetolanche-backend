@@ -8,6 +8,8 @@ import {
   confirmacaoDoPagamento,
 } from '../../dominio/mudanca-status';
 import type { Pedido } from '../../dominio/pedido';
+import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
+import type { AgendadorMensagens } from '../portas/agendador-mensagens.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from '../portas/repositorio-pedidos.porta';
 
@@ -32,6 +34,7 @@ export class ConfirmarPagamentoPix {
       'pagamentoConfirmado'
     >,
     private readonly relogio: Relogio,
+    private readonly mensagens: AgendadorMensagens,
   ) {}
 
   async executar(
@@ -62,6 +65,7 @@ export class ConfirmarPagamentoPix {
       comMudanca(pedido, mudanca),
       { ...pagamento, situacao: 'aprovado' },
     );
+    await agendarMensagemDaMudanca(this.mensagens, tenantId, pedido, 'novo');
     return true;
   }
 }

@@ -1,0 +1,161 @@
+import { Logger } from '@nestjs/common';
+import type { Job } from 'bullmq';
+
+import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import type {
+  EnviarMensagemStatus,
+  ResultadoMensagemStatus,
+} from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
+import {
+  ConsumidorEnvioWhatsapp,
+  EnvioIndisponivel,
+  type DadosMensagemStatus,
+} from '../../../../../../src/modulos/pedidos/infraestrutura/entrada/consumidor-envio-whatsapp';
+import { RegistroFalso } from '../../../../../apoio/registro.falso';
+
+const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
+const DADOS: DadosMensagemStatus = {
+  tenantId: ANA,
+  pedidoId: 'ped-1',
+  status: 'confirmado',
+};
+
+describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
+  let registro: RegistroFalso;
+  let chamadas: unknown[][];
+  let resultado: () => Promise<ResultadoMensagemStatus | null>;
+  let consumidor: ConsumidorEnvioWhatsapp;
+
+  beforeEach(() => {
+    registro = new RegistroFalso();
+    Logger.overrideLogger(registro);
+    chamadas = [];
+    resultado = () =>
+      Promise.resolve({ decisao: 'concluir', numeroPedido: 12 });
+    consumidor = new ConsumidorEnvioWhatsapp({
+      executar: (...argumentos: unknown[]) => {
+        chamadas.push(argumentos);
+        return resultado();
+      },
+    } as unknown as EnviarMensagemStatus);
+  });
+
+  afterEach(() => {
+    Logger.overrideLogger(false);
+  });
+
+  const job = (nome: string) =>
+    ({ name: nome, data: DADOS }) as Job<DadosMensagemStatus>;
+  const processar = () => consumidor.process(job('mensagem-status'));
+
+  it('chama o caso de uso com a loja, o pedido e o status do job, sem log no sucesso', async () => {
+    await processar();
+
+    expect(chamadas).toEqual([[ANA, 'ped-1', 'confirmado']]);
+    expect(registro.erros).toEqual([]);
+    expect(registro.avisos).toEqual([]);
+    expect(registro.infos).toEqual([]);
+  });
+
+  it('job de outro nome não é tratado aqui', async () => {
+    await consumidor.process(job('mensagem-entregador'));
+
+    expect(chamadas).toEqual([]);
+  });
+
+  it('nada a enviar (pedido ausente ou anonimizado): termina sem log', async () => {
+    resultado = () => Promise.resolve(null);
+
+    await processar();
+
+    expect(registro.infos).toEqual([]);
+    expect(registro.avisos).toEqual([]);
+  });
+
+  it('RF30: loja sem conexão termina sem erro, com log de informação sem texto nem telefone', async () => {
+    resultado = () =>
+      Promise.resolve({ decisao: 'informar', numeroPedido: 12 });
+
+    await expect(processar()).resolves.toBeUndefined();
+
+    expect(registro.infos).toEqual([
+      expect.stringContaining(
+        'Mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada: WhatsApp sem conexão.',
+      ),
+    ]);
+  });
+
+  it('número sem WhatsApp termina sem erro, com log de aviso', async () => {
+    resultado = () => Promise.resolve({ decisao: 'avisar', numeroPedido: 12 });
+
+    await expect(processar()).resolves.toBeUndefined();
+
+    expect(registro.avisos).toEqual([
+      expect.stringContaining(
+        'Mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada: número sem WhatsApp.',
+      ),
+    ]);
+  });
+
+  it('RNF04: Evolution API fora lança, para o BullMQ repetir o job', async () => {
+    resultado = () => Promise.resolve({ decisao: 'repetir', numeroPedido: 12 });
+
+    await expect(processar()).rejects.toBeInstanceOf(EnvioIndisponivel);
+  });
+
+  describe('evento de falha do BullMQ', () => {
+    const falhar = (
+      tentativas: number,
+      erro: Error = new EnvioIndisponivel(ANA, 12),
+    ) =>
+      consumidor.aoFalhar(
+        {
+          data: DADOS,
+          attemptsMade: tentativas,
+          opts: { attempts: 5 },
+        } as Job<DadosMensagemStatus>,
+        erro,
+      );
+
+    it('antes da última tentativa: sem log', () => {
+      falhar(4);
+
+      expect(registro.erros).toEqual([]);
+    });
+
+    it('esgotadas as 5 tentativas: log de erro com a loja e o número do pedido', () => {
+      falhar(5);
+
+      expect(registro.erros).toEqual([
+        expect.stringContaining(
+          'Mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada após todas as tentativas.',
+        ),
+      ]);
+    });
+
+    it('falha inesperada na última tentativa: log com a loja e o id do pedido, sem a mensagem do erro', () => {
+      falhar(5, new Error('texto secreto'));
+
+      expect(registro.erros).toEqual([
+        expect.stringContaining(
+          'Mensagem do pedido ped-1 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada após todas as tentativas.',
+        ),
+      ]);
+    });
+
+    it('sem número de tentativas nas opções, a primeira falha já é a última', () => {
+      consumidor.aoFalhar(
+        { data: DADOS, attemptsMade: 1, opts: {} } as Job<DadosMensagemStatus>,
+        new EnvioIndisponivel(ANA, 12),
+      );
+
+      expect(registro.erros).toHaveLength(1);
+    });
+
+    it('job ausente: nada acontece', () => {
+      consumidor.aoFalhar(undefined, new Error('x'));
+
+      expect(registro.erros).toEqual([]);
+    });
+  });
+});

@@ -149,3 +149,20 @@ export function agendarVarredura(
       );
     });
 }
+
+/** `jobId` da mensagem de status: um por pedido e status, sem `:` (seção 11.24). */
+export function idJobMensagemStatus(pedidoId: string, status: string): string {
+  return `status-${pedidoId}-${status}`;
+}
+
+const VINTE_E_QUATRO_HORAS_S = 24 * 60 * 60;
+
+/**
+ * Mensagens do WhatsApp: 5 tentativas, a partir de 30 s; os concluídos ficam 24 horas no Redis
+ * para o `jobId` continuar barrando a repetição (seção 11.26; suposição da seção 12.1).
+ */
+export const OPCOES_JOB_ENVIO_WHATSAPP: DefaultJobOptions = {
+  ...OPCOES_PADRAO_JOB,
+  backoff: { type: 'exponential', delay: 30_000 },
+  removeOnComplete: { age: VINTE_E_QUATRO_HORAS_S },
+};

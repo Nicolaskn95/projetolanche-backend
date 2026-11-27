@@ -9,6 +9,7 @@ import {
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
+import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
@@ -35,6 +36,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
   let pagamentos: RepositorioPagamentosMemoria;
   let unidade: UnidadeTrabalhoFalsa;
   let agendador: AgendadorPixMemoria;
+  let mensagens: AgendadorMensagensMemoria;
 
   /** O pagamento PIX pendente do pedido-1, gravado na loja `tenantId`. */
   async function pagamentoPendente(tenantId: TenantId): Promise<void> {
@@ -74,6 +76,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
     notificador = new NotificadorPedidosMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     agendador = new AgendadorPixMemoria();
+    mensagens = new AgendadorMensagensMemoria();
     obter = new ObterPedidoAcompanhamento(resolucao, pedidos, pagamentos);
     cancelar = new CancelarPedidoCliente(
       resolucao,
@@ -83,6 +86,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       pagamentos,
       unidade,
       agendador,
+      mensagens,
     );
   });
 
@@ -178,6 +182,29 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
           situacao: 'cancelado',
         }),
       ]);
+    });
+
+    it('RF07: o cancelamento pelo cliente agenda a mensagem de cancelado', async () => {
+      gravar(ana);
+
+      await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(mensagens.mensagens).toEqual([
+        {
+          tenantId: ana,
+          pedidoId: 'pedido-1',
+          status: 'cancelado',
+          numeroPedido: 12,
+        },
+      ]);
+    });
+
+    it('RF07: o cancelamento que não vale não agenda mensagem', async () => {
+      gravar(ana, { status: 'em_preparo' });
+
+      await erroDe(cancelar.executar('lanche-ana', TOKEN));
+
+      expect(mensagens.mensagens).toEqual([]);
     });
 
     it('RF19, seção 5.4: PIX já pago (novo): o pedido é cancelado, o pagamento vai a estorno_pendente e o estorno é agendado', async () => {

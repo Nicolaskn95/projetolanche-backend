@@ -4,8 +4,12 @@ import type { LoggerService } from '@nestjs/common';
 export class RegistroFalso implements LoggerService {
   readonly erros: string[] = [];
   readonly avisos: string[] = [];
+  readonly infos: string[] = [];
 
-  log(): void {}
+  log(mensagem: unknown, ...complementos: unknown[]): void {
+    this.infos.push([mensagem, ...complementos].map(String).join(' '));
+  }
+
   debug(): void {}
   verbose(): void {}
 

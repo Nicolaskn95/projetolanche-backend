@@ -10,6 +10,7 @@ import { ConfirmarPagamentoPix } from '../../../../../../src/modulos/pedidos/apl
 import { ProcessarNotificacaoPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
 import { ExpirarPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
+import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
 import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
@@ -38,6 +39,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
   let pedidos: RepositorioPedidosMemoria;
   let notificador: NotificadorPedidosMemoria;
   let agendador: AgendadorPixMemoria;
+  let mensagens: AgendadorMensagensMemoria;
   let unidade: UnidadeTrabalhoFalsa;
   let expirar: ExpirarPagamentoPix;
   let varrer: VarrerPagamentosPix;
@@ -102,6 +104,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
     agendador = new AgendadorPixMemoria();
+    mensagens = new AgendadorMensagensMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     relogio = new RelogioFixo(AGORA);
     servico = new ServicoPagamentosPix(
@@ -122,6 +125,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       servico,
       notificador,
       relogio,
+      mensagens,
     );
     expirar = new ExpirarPagamentoPix(
       unidade,
@@ -131,12 +135,29 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       notificador,
       agendador,
       relogio,
+      mensagens,
     );
     varrer = new VarrerPagamentosPix(servico, pedidos, agendador, relogio);
     conectar();
   });
 
   describe('job expirar-pagamento', () => {
+    it('RF07: a expiração agenda a mensagem de cancelado, e o job repetido não agenda outra', async () => {
+      const id = await semear();
+
+      await expirar.executar(ANA, id);
+      await expirar.executar(ANA, id);
+
+      expect(mensagens.mensagens).toEqual([
+        {
+          tenantId: ANA,
+          pedidoId: 'pedido-1',
+          status: 'cancelado',
+          numeroPedido: 12,
+        },
+      ]);
+    });
+
     it('seção 5.4: pendente no provedor: pagamento expirado, pedido cancelado com o motivo e o histórico, e aviso com o pagamento expirado', async () => {
       const id = await semear();
 
