@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
+import { EditarEntregador } from './aplicacao/casos-de-uso/editar-entregador.caso-de-uso';
 import { GerirEntregadores } from './aplicacao/casos-de-uso/gerir-entregadores.caso-de-uso';
 import { ENTREGADORES_PARA_PEDIDO } from './aplicacao/portas/entregadores-para-pedido.porta';
 import {
@@ -37,6 +38,12 @@ import { RepositorioEntregadoresMongodb } from './infraestrutura/saida/repositor
       inject: [REPOSITORIO_ENTREGADORES],
       useFactory: (repositorio: RepositorioEntregadores) =>
         new GerirEntregadores(repositorio),
+    },
+    {
+      provide: EditarEntregador,
+      inject: [REPOSITORIO_ENTREGADORES],
+      useFactory: (repositorio: RepositorioEntregadores) =>
+        new EditarEntregador(repositorio),
     },
     { provide: ENTREGADORES_PARA_PEDIDO, useExisting: GerirEntregadores },
   ],

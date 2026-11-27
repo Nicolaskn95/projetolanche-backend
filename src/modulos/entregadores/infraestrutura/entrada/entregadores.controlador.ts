@@ -3,6 +3,7 @@ import { Controller } from '@nestjs/common';
 import {
   rotaAlterarAtivoEntregador,
   rotaCriarEntregador,
+  rotaEditarEntregador,
   rotaListarEntregadores,
   type AlterarAtivoEntregadorEntrada,
   type Entregador,
@@ -14,6 +15,7 @@ import { Rota } from '../../../../compartilhado/rotas/rota.decorator';
 import { TenantAtual } from '../../../../compartilhado/tenant/tenant-atual.decorator';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
+import { EditarEntregador } from '../../aplicacao/casos-de-uso/editar-entregador.caso-de-uso';
 import { GerirEntregadores } from '../../aplicacao/casos-de-uso/gerir-entregadores.caso-de-uso';
 
 /**
@@ -22,7 +24,10 @@ import { GerirEntregadores } from '../../aplicacao/casos-de-uso/gerir-entregador
  */
 @Controller()
 export class EntregadoresControlador {
-  constructor(private readonly gerir: GerirEntregadores) {}
+  constructor(
+    private readonly gerir: GerirEntregadores,
+    private readonly editar: EditarEntregador,
+  ) {}
 
   @Rota(rotaListarEntregadores)
   listar(@TenantAtual() tenantId: TenantId): Promise<ListaEntregadores> {
@@ -46,5 +51,15 @@ export class EntregadoresControlador {
     { ativo }: AlterarAtivoEntregadorEntrada,
   ): Promise<Entregador> {
     return this.gerir.alterarAtivo(tenantId, entregadorId, ativo);
+  }
+
+  @Rota(rotaEditarEntregador)
+  editarEntregador(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaEditarEntregador, 'parametros')
+    { entregadorId }: ParametrosEntregador,
+    @Entrada(rotaEditarEntregador, 'corpo') dados: SalvarEntregadorEntrada,
+  ): Promise<Entregador> {
+    return this.editar.executar(tenantId, entregadorId, dados);
   }
 }

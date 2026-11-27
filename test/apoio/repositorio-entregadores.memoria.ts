@@ -45,6 +45,20 @@ export class RepositorioEntregadoresMemoria implements RepositorioEntregadores {
     return Promise.resolve(alterado);
   }
 
+  atualizar(
+    tenantId: TenantId,
+    entregadorId: string,
+    dados: DadosEntregador,
+  ): Promise<Entregador | null> {
+    const registro = this.achar(tenantId, entregadorId);
+    if (registro === undefined) return Promise.resolve(null);
+    const alterado = { ...registro.entregador, ...dados };
+    this.registros = this.registros.map((r) =>
+      r === registro ? { tenantId, entregador: alterado } : r,
+    );
+    return Promise.resolve(alterado);
+  }
+
   private daLoja(tenantId: TenantId): Registro[] {
     return this.registros.filter((r) => r.tenantId === tenantId);
   }

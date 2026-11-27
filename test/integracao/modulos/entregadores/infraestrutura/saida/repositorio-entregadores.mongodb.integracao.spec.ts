@@ -77,6 +77,29 @@ describe('RepositorioEntregadoresMongodb e porta EntregadoresParaPedido (MongoDB
     expect((await modelo.findById(id).lean())?.ativo).toBe(false);
   });
 
+  it('atualizar troca nome e whatsapp e mantém ativo; repetir dá o mesmo resultado', async () => {
+    const { id } = await repositorio.inserir(ANA, JOAO);
+    await repositorio.alterarAtivo(ANA, id, false);
+    const novos = { nome: 'José', whatsapp: '1133334444' };
+
+    const primeira = await repositorio.atualizar(ANA, id, novos);
+    const repetida = await repositorio.atualizar(ANA, id, novos);
+
+    expect(primeira).toEqual({ id, ...novos, ativo: false });
+    expect(repetida).toEqual(primeira);
+    expect(await repositorio.buscar(ANA, id)).toEqual(primeira);
+  });
+
+  it('atualizar não altera entregador de outra loja nem inexistente (RNF14)', async () => {
+    const deAna = await repositorio.inserir(ANA, JOAO);
+
+    expect(
+      await repositorio.atualizar(BETO, deAna.id, { ...JOAO, nome: 'Invasor' }),
+    ).toBeNull();
+    expect(await repositorio.atualizar(ANA, INEXISTENTE, JOAO)).toBeNull();
+    expect(await repositorio.buscar(ANA, deAna.id)).toEqual(deAna);
+  });
+
   it('entregador de outra loja não é lido nem alterado (RNF14)', async () => {
     const deAna = await repositorio.inserir(ANA, JOAO);
 

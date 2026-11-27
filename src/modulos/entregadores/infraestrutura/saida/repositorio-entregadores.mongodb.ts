@@ -46,4 +46,12 @@ export class RepositorioEntregadoresMongodb
   ): Promise<Entregador | null> {
     return this.gravarCampos(tenantId, entregadorId, { ativo });
   }
+
+  atualizar(
+    tenantId: TenantId,
+    entregadorId: string,
+    { nome, whatsapp }: DadosEntregador,
+  ): Promise<Entregador | null> {
+    return this.gravarCampos(tenantId, entregadorId, { nome, whatsapp });
+  }
 }

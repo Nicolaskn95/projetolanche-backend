@@ -15,6 +15,12 @@ export interface RepositorioEntregadores {
     entregadorId: string,
     ativo: boolean,
   ): Promise<Entregador | null>;
+  /** Troca nome e whatsapp, mantendo `ativo`; `null` se o entregador não existe nessa loja. */
+  atualizar(
+    tenantId: TenantId,
+    entregadorId: string,
+    dados: DadosEntregador,
+  ): Promise<Entregador | null>;
 }
 
 export const REPOSITORIO_ENTREGADORES = Symbol('REPOSITORIO_ENTREGADORES');
