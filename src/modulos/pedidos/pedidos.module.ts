@@ -83,6 +83,7 @@ import { EnviarMensagemEntregador } from './aplicacao/casos-de-uso/enviar-mensag
 import { EnviarMensagemStatus } from './aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { ContarEntregasPorEntregador } from './aplicacao/casos-de-uso/contar-entregas-por-entregador.caso-de-uso';
+import { ListarPedidosCliente } from './aplicacao/casos-de-uso/listar-pedidos-cliente.caso-de-uso';
 import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
@@ -114,6 +115,7 @@ import { ConsumidorEnvioWhatsapp } from './infraestrutura/entrada/consumidor-env
 import { ConsumidorEstornosPix } from './infraestrutura/entrada/consumidor-estornos-pix';
 import { ConsumidorExpiracaoPix } from './infraestrutura/entrada/consumidor-expiracao-pix';
 import { ConsumidorWebhooksPix } from './infraestrutura/entrada/consumidor-webhooks-pix';
+import { PedidosClienteControlador } from './infraestrutura/entrada/pedidos-cliente.controlador';
 import { PedidosPainelControlador } from './infraestrutura/entrada/pedidos-painel.controlador';
 import { PedidosPublicoControlador } from './infraestrutura/entrada/pedidos-publico.controlador';
 import { AgendadorMensagensBullmq } from './infraestrutura/saida/agendador-mensagens.bullmq';
@@ -139,7 +141,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * pagamento (fatia B25, RF19, seção 5.4) e o estorno do PIX pago, pela fila `estornos-pix` (fatia B26,
  * RF26, seção 5.4) as mensagens de status ao cliente pela fila `envio-whatsapp` (fatia B33, RF07) e o despacho
  * com entregador e a mensagem ao motoboy (fatia B35, RF28); o cupom no pedido, com a reserva e a
- * devolução do uso (fatia B40, seção 11.29).
+ * devolução do uso (fatia B40, seção 11.29); o histórico de pedidos do cliente (fatia B41, RF13).
  */
 @Module({
   imports: [
@@ -163,7 +165,11 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
       { name: FILA_WEBHOOKS_PIX },
     ),
   ],
-  controllers: [PedidosPublicoControlador, PedidosPainelControlador],
+  controllers: [
+    PedidosPublicoControlador,
+    PedidosPainelControlador,
+    PedidosClienteControlador,
+  ],
   providers: [
     provedorRepositorio(
       REPOSITORIO_PEDIDOS,
@@ -520,6 +526,12 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         pedidos: RepositorioPedidos,
         entregadores: EntregadoresParaPedido,
       ) => new ContarEntregasPorEntregador(pedidos, entregadores),
+    },
+    {
+      provide: ListarPedidosCliente,
+      inject: [CLIENTES, REPOSITORIO_PEDIDOS],
+      useFactory: (clientes: Clientes, pedidos: RepositorioPedidos) =>
+        new ListarPedidosCliente(clientes, pedidos),
     },
     {
       provide: RecusarPedido,

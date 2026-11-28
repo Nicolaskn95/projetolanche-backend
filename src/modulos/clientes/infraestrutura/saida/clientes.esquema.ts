@@ -57,4 +57,4 @@ clientesEsquema.index(
   { unique: true, partialFilterExpression: { whatsapp: { $type: 'string' } } },
 );
 /** Lista de clientes do RF13. */
-clientesEsquema.index({ tenantId: 1, ultimoPedidoEm: -1 });
+clientesEsquema.index({ tenantId: 1, ultimoPedidoEm: -1, _id: -1 });

@@ -5,6 +5,8 @@ import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-du
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { entidadeDaLoja } from '../../../../compartilhado/banco/entidade-da-loja';
 import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
+import { filtroDepoisDe } from '../../../../compartilhado/paginacao/filtro-depois-de';
+import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import {
   ChaveIdempotenciaJaUsada,
@@ -73,6 +75,20 @@ export class RepositorioPedidosMongodb
     ids: readonly string[],
   ): Promise<Pedido[]> {
     const documentos = await this.modelo.find({ tenantId, _id: { $in: ids } });
+    return documentos.map(paraPedido);
+  }
+
+  /** Pelo índice `{ tenantId, clienteId, criadoEm, _id }` (seção 4.10), `criadoEm` e `_id` decrescentes. */
+  async listarPorCliente(
+    tenantId: TenantId,
+    clienteId: string,
+    depoisDe: PosicaoCursor | null,
+    limite: number,
+  ): Promise<Pedido[]> {
+    const documentos = await this.modelo
+      .find({ tenantId, clienteId, ...filtroDepoisDe('criadoEm', depoisDe) })
+      .sort({ criadoEm: -1, _id: -1 })
+      .limit(limite);
     return documentos.map(paraPedido);
   }
 

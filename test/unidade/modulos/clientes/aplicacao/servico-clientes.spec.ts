@@ -121,3 +121,36 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
     ]);
   });
 });
+
+describe('ServicoClientes.obter (histórico do lojista, RF13)', () => {
+  it('devolve o cliente da loja como o painel o vê, sem endereços', async () => {
+    const repositorio = new RepositorioClientesMemoria();
+    const clientes = new ServicoClientes(repositorio);
+    const id = await clientes.registrarPedido(
+      ANA,
+      { nome: 'Carla', whatsapp: '13999990000', endereco: CASA },
+      PRIMEIRO,
+    );
+
+    expect(await clientes.obter(ANA, id)).toEqual({
+      id,
+      nome: 'Carla',
+      whatsapp: '13999990000',
+      totalPedidos: 1,
+      ultimoPedidoEm: PRIMEIRO.toISOString(),
+    });
+  });
+
+  it('RNF14: o cliente de outra loja e o inexistente são null', async () => {
+    const repositorio = new RepositorioClientesMemoria();
+    const clientes = new ServicoClientes(repositorio);
+    const id = await clientes.registrarPedido(
+      ANA,
+      { nome: 'Carla', whatsapp: '13999990000', endereco: null },
+      PRIMEIRO,
+    );
+
+    expect(await clientes.obter(BETO, id)).toBeNull();
+    expect(await clientes.obter(ANA, 'ffffffffffffffffffffffff')).toBeNull();
+  });
+});

@@ -1,3 +1,4 @@
+import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { FiltroKanban } from '../../dominio/kanban';
 import type { TotalDeEntregas } from '../../dominio/contagem-entregas';
@@ -35,6 +36,16 @@ export interface RepositorioPedidos {
   listarKanban(tenantId: TenantId, filtro: FiltroKanban): Promise<Pedido[]>;
   /** Os pedidos da loja com esses ids, em qualquer ordem; id de outra loja não vem (RNF14). */
   listarPorIds(tenantId: TenantId, ids: readonly string[]): Promise<Pedido[]>;
+  /**
+   * Até `limite` pedidos do cliente na loja, em qualquer status, do mais recente para o mais antigo
+   * (`criadoEm` e `_id` decrescentes), os que vêm depois da posição (a primeira página com `null`).
+   */
+  listarPorCliente(
+    tenantId: TenantId,
+    clienteId: string,
+    depoisDe: PosicaoCursor | null,
+    limite: number,
+  ): Promise<Pedido[]>;
   /** Grava o pedido na loja. Chave já usada na loja: ChaveIdempotenciaJaUsada. */
   inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido>;
   /**

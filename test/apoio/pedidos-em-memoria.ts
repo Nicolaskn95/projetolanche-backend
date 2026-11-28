@@ -18,7 +18,9 @@ import type {
   Pedido,
   PedidoNovo,
 } from '../../src/modulos/pedidos/dominio/pedido';
+import type { PosicaoCursor } from '../../src/compartilhado/paginacao/cursor';
 import { proximoId } from './ids';
+import { paginaEmMemoria } from './pagina-em-memoria';
 
 /** Pedidos em memória, com a chave de idempotência única por loja, como o índice do MongoDB. */
 export class RepositorioPedidosMemoria implements RepositorioPedidos {
@@ -115,6 +117,22 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
         entregadorId,
         entregasConcluidas,
       })),
+    );
+  }
+
+  listarPorCliente(
+    tenantId: TenantId,
+    clienteId: string,
+    depoisDe: PosicaoCursor | null,
+    limite: number,
+  ): Promise<Pedido[]> {
+    const doCliente = this.pedidos.filter(
+      (p) => p.tenantId === tenantId && p.clienteId === clienteId,
+    );
+    return Promise.resolve(
+      paginaEmMemoria(doCliente, (p) => p.criadoEm, depoisDe, limite).map(
+        semTenant,
+      ),
     );
   }
 

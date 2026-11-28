@@ -1,5 +1,7 @@
 import type { EnderecoEntrega } from '../../../../contratos';
+import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import type { Cliente } from '../../dominio/cliente';
 
 /** O que um pedido muda no cliente da loja. */
 export interface PedidoDoCliente {
@@ -21,6 +23,17 @@ export interface RepositorioClientes {
     whatsapp: string,
     pedido: PedidoDoCliente,
   ): Promise<string>;
+  /** O cliente da loja com o id; `null` se não existir nela (cliente de outra loja, RNF14). */
+  buscar(tenantId: TenantId, clienteId: string): Promise<Cliente | null>;
+  /**
+   * Até `limite` clientes da loja, do último pedido mais recente para o mais antigo (`_id` decrescente
+   * desempata), os que vêm depois da posição (a primeira página com `null`; RF13).
+   */
+  listarPagina(
+    tenantId: TenantId,
+    depoisDe: PosicaoCursor | null,
+    limite: number,
+  ): Promise<Cliente[]>;
 }
 
 export const REPOSITORIO_CLIENTES = Symbol('REPOSITORIO_CLIENTES');

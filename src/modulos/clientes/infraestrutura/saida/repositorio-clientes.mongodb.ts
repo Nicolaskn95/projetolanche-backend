@@ -1,10 +1,14 @@
 import type { EnderecoEntrega } from '../../../../contratos';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
+import { filtroDepoisDe } from '../../../../compartilhado/paginacao/filtro-depois-de';
+import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type {
   PedidoDoCliente,
   RepositorioClientes,
 } from '../../aplicacao/portas/repositorio-clientes.porta';
+import type { Cliente } from '../../dominio/cliente';
+import { paraCliente } from './para-cliente';
 import type { DocumentoCliente } from './clientes.esquema';
 
 function semId({
@@ -58,5 +62,23 @@ export class RepositorioClientesMongodb
       { upsert: true, returnDocument: 'after' },
     );
     return cliente._id.toHexString();
+  }
+
+  async buscar(tenantId: TenantId, clienteId: string): Promise<Cliente | null> {
+    const documento = await this.modelo.findOne({ _id: clienteId, tenantId });
+    return documento === null ? null : paraCliente(documento);
+  }
+
+  /** Pelo índice `{ tenantId, ultimoPedidoEm, _id }` (seção 4.7), os dois decrescentes. */
+  async listarPagina(
+    tenantId: TenantId,
+    depoisDe: PosicaoCursor | null,
+    limite: number,
+  ): Promise<Cliente[]> {
+    const documentos = await this.modelo
+      .find({ tenantId, ...filtroDepoisDe('ultimoPedidoEm', depoisDe) })
+      .sort({ ultimoPedidoEm: -1, _id: -1 })
+      .limit(limite);
+    return documentos.flatMap((documento) => paraCliente(documento) ?? []);
   }
 }

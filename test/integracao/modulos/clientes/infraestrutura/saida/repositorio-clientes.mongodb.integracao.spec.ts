@@ -118,4 +118,67 @@ describe('RepositorioClientesMongodb (MongoDB de teste)', () => {
     });
     expect(await repositorio.enderecosDe(ANA, WHATSAPP)).toEqual([CASA]);
   });
+
+  describe('lista e busca do painel (RF13)', () => {
+    const registrar = (
+      tenantId: typeof ANA,
+      whatsapp: string,
+      ultimoPedidoEm: Date,
+    ) =>
+      repositorio.registrarPedido(tenantId, whatsapp, {
+        nome: `Nome ${whatsapp}`,
+        ultimoPedidoEm,
+        enderecosNovos: [],
+      });
+
+    it('lista do último pedido mais recente para o mais antigo, com o _id desempatando, e só os depois da posição', async () => {
+      await registrar(ANA, '13999990001', PRIMEIRO);
+      const b = await registrar(ANA, '13999990002', SEGUNDO);
+      const c = await registrar(ANA, '13999990003', SEGUNDO);
+
+      const primeira = await repositorio.listarPagina(ANA, null, 2);
+      const seguinte = await repositorio.listarPagina(
+        ANA,
+        { data: SEGUNDO, id: primeira[1].id },
+        10,
+      );
+
+      expect(primeira.map((x) => x.id)).toEqual([b, c].sort().reverse());
+      expect(seguinte.map((x) => x.whatsapp)).toEqual(['13999990001']);
+      expect(primeira[0]).toEqual({
+        id: primeira[0].id,
+        nome: expect.stringContaining('Nome') as string,
+        whatsapp: expect.stringMatching(/^1399999000/) as string,
+        totalPedidos: 1,
+        ultimoPedidoEm: SEGUNDO,
+      });
+    });
+
+    it('não lista nem busca o cliente anonimizado (sem nome, WhatsApp e último pedido)', async () => {
+      const [anonimo] = await modelo.create([
+        {
+          tenantId: ANA,
+          nome: null,
+          whatsapp: null,
+          totalPedidos: 3,
+          ultimoPedidoEm: null,
+          anonimizadoEm: SEGUNDO,
+        },
+      ]);
+
+      expect(await repositorio.listarPagina(ANA, null, 10)).toEqual([]);
+      expect(await repositorio.buscar(ANA, anonimo.id)).toBeNull();
+    });
+
+    it('RNF14: cliente de outra loja não é listado nem buscado', async () => {
+      const deAna = await registrar(ANA, '13999990001', PRIMEIRO);
+      await registrar(BETO, '13999990002', SEGUNDO);
+
+      expect(await repositorio.buscar(BETO, deAna)).toBeNull();
+      expect(await repositorio.buscar(ANA, deAna)).toMatchObject({ id: deAna });
+      expect(
+        (await repositorio.listarPagina(ANA, null, 10)).map((x) => x.id),
+      ).toEqual([deAna]);
+    });
+  });
 });

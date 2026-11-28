@@ -432,6 +432,69 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
     });
   });
 
+  describe('RepositorioPedidosMongodb: histórico do cliente (RF13)', () => {
+    const CLIENTE = 'cccccccccccccccccccccccc';
+
+    async function gravar(
+      tenantId: typeof ANA,
+      numero: number,
+      segundos: number,
+      clienteId = CLIENTE,
+    ) {
+      const { id } = await pedidos.inserir(
+        tenantId,
+        pedido({
+          numero,
+          clienteId,
+          tokenAcompanhamento: String(numero).padStart(43, 'T'),
+          chaveIdempotencia: `chave-${tenantId}-${numero}`,
+        }),
+      );
+      await modelo.updateOne(
+        { _id: id },
+        {
+          $set: { criadoEm: new Date(Date.UTC(2026, 10, 1, 12, 0, segundos)) },
+        },
+      );
+      return id;
+    }
+
+    it('devolve os pedidos do cliente, do mais recente para o mais antigo, com o _id desempatando, e só os depois da posição', async () => {
+      await gravar(ANA, 1, 1);
+      const b = await gravar(ANA, 2, 5);
+      const c = await gravar(ANA, 3, 5);
+      await gravar(ANA, 4, 9, 'dddddddddddddddddddddddd');
+
+      const primeira = await pedidos.listarPorCliente(ANA, CLIENTE, null, 2);
+      const seguinte = await pedidos.listarPorCliente(
+        ANA,
+        CLIENTE,
+        { data: primeira[1].criadoEm, id: primeira[1].id },
+        10,
+      );
+
+      expect(primeira.map((p) => p.id)).toEqual([c, b].sort().reverse());
+      expect(seguinte.map((p) => p.numero)).toEqual([1]);
+    });
+
+    it('RNF14: pedido de outra loja não entra, mesmo com o mesmo clienteId', async () => {
+      await gravar(ANA, 1, 1);
+      await gravar(BETO, 1, 2);
+
+      const deAna = await pedidos.listarPorCliente(ANA, CLIENTE, null, 10);
+
+      expect(deAna).toHaveLength(1);
+      expect(
+        await pedidos.listarPorCliente(
+          BETO,
+          CLIENTE,
+          { data: new Date('2030-01-01T00:00:00.000Z'), id: deAna[0].id },
+          10,
+        ),
+      ).toHaveLength(1);
+    });
+  });
+
   describe('RepositorioPedidosMongodb: contagem de entregas (RF28, E4-4 a, E4-5 a)', () => {
     const E1 = 'e1e1e1e1e1e1e1e1e1e1e1e1';
     const E2 = 'e2e2e2e2e2e2e2e2e2e2e2e2';

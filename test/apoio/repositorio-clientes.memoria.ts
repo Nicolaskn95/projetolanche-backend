@@ -4,7 +4,10 @@ import type {
   PedidoDoCliente,
   RepositorioClientes,
 } from '../../src/modulos/clientes/aplicacao/portas/repositorio-clientes.porta';
+import type { PosicaoCursor } from '../../src/compartilhado/paginacao/cursor';
+import type { Cliente } from '../../src/modulos/clientes/dominio/cliente';
 import { proximoId } from './ids';
+import { paginaEmMemoria } from './pagina-em-memoria';
 
 export interface ClienteMemoria {
   readonly id: string;
@@ -28,7 +31,7 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
     whatsapp: string,
   ): Promise<EnderecoEntrega[]> {
     return Promise.resolve([
-      ...(this.buscar(tenantId, whatsapp)?.enderecos ?? []),
+      ...(this.buscarPorWhatsapp(tenantId, whatsapp)?.enderecos ?? []),
     ]);
   }
 
@@ -38,7 +41,7 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
     { nome, ultimoPedidoEm, enderecosNovos }: PedidoDoCliente,
   ): Promise<string> {
     this.aoGravar();
-    let cliente = this.buscar(tenantId, whatsapp);
+    let cliente = this.buscarPorWhatsapp(tenantId, whatsapp);
     if (cliente === undefined) {
       cliente = {
         id: proximoId(),
@@ -58,9 +61,39 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
     return Promise.resolve(cliente.id);
   }
 
-  private buscar(tenantId: TenantId, whatsapp: string) {
+  buscar(tenantId: TenantId, clienteId: string): Promise<Cliente | null> {
+    const cliente = this.clientes.find(
+      (c) => c.tenantId === tenantId && c.id === clienteId,
+    );
+    return Promise.resolve(cliente === undefined ? null : paraCliente(cliente));
+  }
+
+  listarPagina(
+    tenantId: TenantId,
+    depoisDe: PosicaoCursor | null,
+    limite: number,
+  ): Promise<Cliente[]> {
+    const daLoja = this.clientes.filter((c) => c.tenantId === tenantId);
+    return Promise.resolve(
+      paginaEmMemoria(daLoja, (c) => c.ultimoPedidoEm, depoisDe, limite).map(
+        paraCliente,
+      ),
+    );
+  }
+
+  private buscarPorWhatsapp(tenantId: TenantId, whatsapp: string) {
     return this.clientes.find(
       (c) => c.tenantId === tenantId && c.whatsapp === whatsapp,
     );
   }
+}
+
+function paraCliente({
+  id,
+  nome,
+  whatsapp,
+  totalPedidos,
+  ultimoPedidoEm,
+}: ClienteMemoria): Cliente {
+  return { id, nome, whatsapp, totalPedidos, ultimoPedidoEm };
 }
