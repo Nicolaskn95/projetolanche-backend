@@ -25,7 +25,6 @@ import {
   pedidoDeTeste,
 } from '../../../../../apoio/pedido-de-teste';
 
-const ROTA = '/api/painel/entregadores/entregas';
 const DIA = '?dataInicio=2026-11-20&dataFim=2026-11-20';
 
 describe('GET /api/painel/entregadores/entregas (RF28, E4-4 a, E4-5 a; aplicação inteira, MongoDB de teste)', () => {
