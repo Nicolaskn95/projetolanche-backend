@@ -15,6 +15,7 @@ import type {
   LojaParaPedido,
   LojasParaPedido,
 } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { ChaveIdempotenciaJaUsada } from '../../../../../../src/modulos/pedidos/aplicacao/portas/repositorio-pedidos.porta';
 import { CriarPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { GravacaoPedido } from '../../../../../../src/modulos/pedidos/aplicacao/gravacao-pedido';
 import type { NotificadorPedidos } from '../../../../../../src/modulos/pedidos/aplicacao/portas/notificador-pedidos.porta';
@@ -30,6 +31,10 @@ import {
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RepositorioClientesMemoria } from '../../../../../apoio/repositorio-clientes.memoria';
 import { RepositorioZonasEntregaMemoria } from '../../../../../apoio/repositorio-zonas-entrega.memoria';
+import {
+  CUPOM_DE_TESTE,
+  CuponsEmMemoria,
+} from '../../../../../apoio/cupons-em-memoria';
 import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
 import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
@@ -120,8 +125,10 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   let agendador: AgendadorPixMemoria;
   let mensagens: AgendadorMensagensMemoria;
   let cifrador: CifradorAesGcm;
+  let cupons: CuponsEmMemoria;
 
   beforeEach(async () => {
+    cupons = new CuponsEmMemoria();
     resolucao = new ResolucaoTenantMemoria();
     ana = resolucao.cadastrar('ana', 'aaaaaaaaaaaaaaaaaaaaaaaa');
     beto = resolucao.cadastrar('beto', 'bbbbbbbbbbbbbbbbbbbbbbbb');
@@ -185,6 +192,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
           new ServicoClientes(clientes),
           pedidos,
           servicoPagamentos,
+          cupons.servico,
           new TokensAleatoriosFalso('acompanhar'),
           relogio,
         ),
@@ -192,6 +200,8 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         servicoPagamentos,
         agendador,
         mensagens,
+        cupons.servico,
+        relogio,
       );
     criar = criarCom(notificador);
   });
@@ -355,6 +365,19 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     expect(notificador.recebidos).toHaveLength(1);
   });
 
+  it('chave repetida sem pedido achado pela chave depois: o erro chega a quem chamou, sem nova tentativa', async () => {
+    let gravacoes = 0;
+    pedidos.aoGravar = () => {
+      gravacoes += 1;
+      throw new ChaveIdempotenciaJaUsada();
+    };
+
+    await expect(criar.executar('ana', entrada())).rejects.toBeInstanceOf(
+      ChaveIdempotenciaJaUsada,
+    );
+    expect(gravacoes).toBe(1);
+  });
+
   it('RNF14: a mesma chave em outra loja é outro pedido, com a numeração dela', async () => {
     produtosDaLoja.set(beto, [LANCHE]);
     await criar.executar('ana', entrada());
@@ -447,27 +470,213 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     expect(notificador.recebidos).toHaveLength(0);
   });
 
-  it('B38, seção 11.32: pedido com cupom responde CUPOM_INVALIDO no campo cupom.codigo, sem gravar nem consumir o número', async () => {
-    const erro = await erroDe(
-      criar.executar(
-        'ana',
-        entrada({ cupom: { codigo: 'BEMVINDO', descontoEsperado: 500 } }),
-      ),
-    );
-
-    expect(erro.codigo).toBe('CUPOM_INVALIDO');
-    expect(erro.message).toBe('Cupom não encontrado.');
-    expect(erro.detalhes).toEqual([
-      { campo: 'cupom.codigo', mensagem: 'Cupom não encontrado.' },
-    ]);
-    expect(pedidos.pedidos).toHaveLength(0);
-    expect(contadores.valores.size).toBe(0);
-  });
-
-  it('B38: cupom null cria o pedido como sem cupom', async () => {
+  it('cupom null cria o pedido como sem cupom', async () => {
     const pedido = await criar.executar('ana', entrada({ cupom: null }));
 
     expect(pedido.total).toBe(3500);
+    expect(pedidos.pedidos[0]).toMatchObject({ desconto: 0, cupom: null });
+  });
+
+  describe('cupom (RF18, seções 5.2, 5.5 e 11.29)', () => {
+    const CUPOM = { cupom: { codigo: 'bemvindo', descontoEsperado: 500 } };
+    let cupomId: string;
+
+    const usosRealizados = () => cupons.usosRealizados(ana, cupomId);
+
+    function nadaGravado(): void {
+      expect(pedidos.pedidos).toEqual([]);
+      expect(cupons.usos.usos).toEqual([]);
+    }
+
+    beforeEach(async () => {
+      cupomId = (await cupons.cupons.inserir(ana, CUPOM_DE_TESTE)).id;
+    });
+
+    it('grava o desconto e a cópia do cupom, devolve o total reduzido e reserva o uso com o WhatsApp do pedido', async () => {
+      const resposta = await criar.executar('ana', entrada(CUPOM));
+
+      expect(resposta.total).toBe(3000);
+      const [gravado] = pedidos.pedidos;
+      expect(gravado).toMatchObject({
+        desconto: 500,
+        total: 3000,
+        trocoPara: 5000,
+        cupom: { cupomId, codigo: 'BEMVINDO' },
+      });
+      expect(await usosRealizados()).toBe(1);
+      expect(cupons.usos.usos).toEqual([
+        {
+          tenantId: ana,
+          cupomId,
+          pedidoId: gravado.id,
+          clienteWhatsapp: '13999990000',
+          umUsoPorCliente: true,
+        },
+      ]);
+    });
+
+    it('a reserva acontece dentro da unidade de trabalho, depois do pedido', async () => {
+      const dentro: string[] = [];
+      pedidos.aoGravar = () => dentro.push(`pedido ${unidade.emAndamento}`);
+      const reservar = cupons.servico.reservar.bind(cupons.servico);
+      cupons.servico.reservar = (...args) => {
+        dentro.push(`reserva ${unidade.emAndamento}`);
+        return reservar(...args);
+      };
+
+      await criar.executar('ana', entrada(CUPOM));
+
+      expect(dentro).toEqual(['pedido true', 'reserva true']);
+    });
+
+    it('troco comparado ao total com desconto', async () => {
+      await criar.executar(
+        'ana',
+        entrada({
+          ...CUPOM,
+          pagamento: { forma: 'dinheiro', trocoPara: 3000 },
+        }),
+      );
+
+      expect(pedidos.pedidos[0]).toMatchObject({
+        trocoPara: 3000,
+        total: 3000,
+      });
+    });
+
+    it('pedido mínimo sobre o subtotal antes do desconto: subtotal igual ao mínimo, com cupom, é aceito', async () => {
+      loja = { ...RECEBENDO, pedidoMinimo: 3000 };
+
+      expect((await criar.executar('ana', entrada(CUPOM))).total).toBe(3000);
+    });
+
+    it.each([
+      [
+        'inexistente',
+        { codigo: 'NADA', descontoEsperado: 500 },
+        'Cupom não encontrado.',
+      ],
+      [
+        'de outra loja',
+        { codigo: 'BETO10', descontoEsperado: 500 },
+        'Cupom não encontrado.',
+      ],
+    ])(
+      'cupom %s: CUPOM_INVALIDO, sem gravar nem consumir o número',
+      async (_caso, cupom, mensagem) => {
+        await cupons.cupons.inserir(beto, {
+          ...CUPOM_DE_TESTE,
+          codigo: 'BETO10',
+        });
+
+        const erro = await erroDe(criar.executar('ana', entrada({ cupom })));
+
+        expect(erro.codigo).toBe('CUPOM_INVALIDO');
+        expect(erro.message).toBe(mensagem);
+        expect(erro.detalhes).toEqual([{ campo: 'cupom.codigo', mensagem }]);
+        nadaGravado();
+        expect(contadores.valores.size).toBe(0);
+      },
+    );
+
+    it.each([
+      [
+        'vencido',
+        { validoAte: '2026-11-19' },
+        'Este cupom venceu em 19/11/2026.',
+      ],
+      ['esgotado', { limiteUsos: 0 }, 'Este cupom esgotou.'],
+      [
+        'abaixo do mínimo',
+        { subtotalMinimo: 3001 },
+        'Este cupom vale para pedidos a partir de R$ 30,01. Faltam R$ 0,01.',
+      ],
+    ])(
+      'aceite do RF18, cupom %s: CUPOM_INVALIDO com o motivo, sem criar pedido',
+      async (_caso, campos, mensagem) => {
+        await cupons.cupons.atualizar(ana, cupomId, {
+          ...CUPOM_DE_TESTE,
+          ...campos,
+        });
+
+        const erro = await erroDe(criar.executar('ana', entrada(CUPOM)));
+
+        expect(erro.codigo).toBe('CUPOM_INVALIDO');
+        expect(erro.message).toBe(mensagem);
+        nadaGravado();
+      },
+    );
+
+    it('seção 5.6: descontoEsperado diferente do calculado responde o que mudou, no campo cupom.descontoEsperado', async () => {
+      const erro = await erroDe(
+        criar.executar(
+          'ana',
+          entrada({ cupom: { codigo: 'BEMVINDO', descontoEsperado: 600 } }),
+        ),
+      );
+
+      const mensagem =
+        'O desconto do cupom BEMVINDO mudou de R$ 6,00 para R$ 5,00.';
+      expect(erro.codigo).toBe('CUPOM_INVALIDO');
+      expect(erro.detalhes).toEqual([
+        { campo: 'cupom.descontoEsperado', mensagem },
+      ]);
+      nadaGravado();
+    });
+
+    it('um uso por cliente: o mesmo WhatsApp com uso reservado recebe "Você já usou este cupom."', async () => {
+      await criar.executar('ana', entrada(CUPOM));
+
+      const erro = await erroDe(
+        criar.executar(
+          'ana',
+          entrada({
+            ...CUPOM,
+            chaveIdempotencia: '11111111-1111-4111-8111-111111111111',
+          }),
+        ),
+      );
+
+      expect(erro.message).toBe('Você já usou este cupom.');
+      expect(pedidos.pedidos).toHaveLength(1);
+    });
+
+    it('reserva recusada na transação (cupom desativado no meio-tempo): CUPOM_INVALIDO no campo cupom.codigo e a unidade desfeita', async () => {
+      const reservar = cupons.servico.reservar.bind(cupons.servico);
+      cupons.servico.reservar = async (...args) => {
+        await cupons.cupons.alterarAtivo(ana, cupomId, false);
+        const resultado = await reservar(...args);
+        pedidos.pedidos = []; // o banco desfaria o pedido junto com a transação
+        return resultado;
+      };
+
+      const erro = await erroDe(criar.executar('ana', entrada(CUPOM)));
+
+      expect(erro.codigo).toBe('CUPOM_INVALIDO');
+      expect(erro.detalhes).toEqual([
+        { campo: 'cupom.codigo', mensagem: 'Este cupom não está disponível.' },
+      ]);
+      expect(unidade.desfeitas).toBe(1);
+      expect(cupons.usos.usos).toEqual([]);
+      expect(notificador.recebidos).toEqual([]);
+    });
+
+    it('RNF10: a outra requisição com a mesma chave reservou antes; a recusa da reserva desta responde o pedido dela', async () => {
+      // A outra transação confirma entre o passo 6a desta e a reserva dela (seção 11.29).
+      const outra = await criar.executar('ana', entrada(CUPOM));
+      const [pedidosDaOutra, usosDaOutra] = [pedidos.pedidos, cupons.usos.usos];
+      pedidos.pedidos = [];
+      cupons.usos.usos = [];
+      const reservar = cupons.servico.reservar.bind(cupons.servico);
+      cupons.servico.reservar = (...args) => {
+        pedidos.pedidos = pedidosDaOutra;
+        cupons.usos.usos = usosDaOutra;
+        return reservar(...args);
+      };
+
+      expect(await criar.executar('ana', entrada(CUPOM))).toEqual(outra);
+      expect(cupons.usos.usos).toHaveLength(1);
+    });
   });
 
   it('slug sem loja: LOJA_NAO_ENCONTRADA', async () => {
@@ -556,6 +765,23 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         },
       ]);
       expect(conexoes.pedidosGravados.get(ana)).toBe(1);
+    });
+
+    it('seção 11.29: com cupom, cobra o total com desconto e reserva o uso já no aguardando_pagamento', async () => {
+      const { id } = await cupons.cupons.inserir(ana, CUPOM_DE_TESTE);
+
+      await criar.executar(
+        'ana',
+        entrada({
+          ...PIX,
+          cupom: { codigo: 'BEMVINDO', descontoEsperado: 500 },
+        }),
+      );
+
+      expect(provedor.cobrancas.map((c) => c.cobranca.valor)).toEqual([3000]);
+      expect(pagamentos.pagamentos[0].valor).toBe(3000);
+      expect(pedidos.pedidos[0].status).toBe('aguardando_pagamento');
+      expect(await cupons.usosRealizados(ana, id)).toBe(1);
     });
 
     it('seção 11.16, passo 8b: cobra o total, com a descrição da loja e a chave <chave>-<total>', async () => {

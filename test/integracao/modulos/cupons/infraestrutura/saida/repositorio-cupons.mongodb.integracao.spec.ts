@@ -172,6 +172,59 @@ describe('RepositorioCuponsMongodb (MongoDB de teste)', () => {
     expect(await repositorio.listar(ANA)).toEqual([]);
   });
 
+  describe('somarUso e descontarUso (seção 11.29)', () => {
+    it('soma só no cupom ativo e abaixo do limite; sem limite soma sempre', async () => {
+      const limitado = await repositorio.inserir(ANA, {
+        ...BEMVINDO,
+        limiteUsos: 2,
+      });
+      const livre = await repositorio.inserir(ANA, {
+        ...BEMVINDO,
+        codigo: 'LIVRE',
+        limiteUsos: null,
+      });
+
+      const somas = [];
+      for (let i = 0; i < 3; i += 1) {
+        somas.push(await repositorio.somarUso(ANA, limitado.id));
+      }
+      await modelo.updateOne({ _id: livre.id }, { usosRealizados: 500 });
+
+      expect(somas).toEqual([true, true, false]);
+      expect((await repositorio.buscar(ANA, limitado.id))?.usosRealizados).toBe(
+        2,
+      );
+      expect(await repositorio.somarUso(ANA, livre.id)).toBe(true);
+      expect((await repositorio.buscar(ANA, livre.id))?.usosRealizados).toBe(
+        501,
+      );
+      await repositorio.alterarAtivo(ANA, livre.id, false);
+      expect(await repositorio.somarUso(ANA, livre.id)).toBe(false);
+    });
+
+    it('desconta sem passar de zero; cupom inexistente não lança', async () => {
+      const { id } = await repositorio.inserir(ANA, BEMVINDO);
+      await repositorio.somarUso(ANA, id);
+
+      await repositorio.descontarUso(ANA, id);
+      await repositorio.descontarUso(ANA, id);
+      await repositorio.descontarUso(ANA, INEXISTENTE);
+
+      expect((await repositorio.buscar(ANA, id))?.usosRealizados).toBe(0);
+    });
+
+    it('RNF14: com o tenantId de outra loja, não acha nem muda o cupom', async () => {
+      const { id } = await repositorio.inserir(ANA, BEMVINDO);
+      await repositorio.somarUso(ANA, id);
+
+      expect(await repositorio.somarUso(BETO, id)).toBe(false);
+      await repositorio.descontarUso(BETO, id);
+
+      expect(await repositorio.buscar(BETO, id)).toBeNull();
+      expect((await repositorio.buscar(ANA, id))?.usosRealizados).toBe(1);
+    });
+  });
+
   it('RNF14: cupom de outra loja nem inexistente é lido, alterado ou excluído', async () => {
     const deAna = await repositorio.inserir(ANA, BEMVINDO);
 

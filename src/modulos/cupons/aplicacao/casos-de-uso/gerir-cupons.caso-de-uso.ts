@@ -1,4 +1,5 @@
 import type { ListaCupons, SalvarCupomEntrada } from '../../../../contratos';
+import type { UnidadeTrabalho } from '../../../../compartilhado/banco/unidade-trabalho.porta';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import {
   cupomNaoEncontrado,
@@ -7,6 +8,7 @@ import {
   type DadosCupom,
 } from '../../dominio/cupom';
 import type { RepositorioCupons } from '../portas/repositorio-cupons.porta';
+import type { RepositorioUsosCupom } from '../portas/repositorio-usos-cupom.porta';
 
 function paraDados(entrada: SalvarCupomEntrada): DadosCupom {
   return { ...entrada, codigo: normalizarCodigoCupom(entrada.codigo) };
@@ -22,7 +24,11 @@ function existente(cupom: Cupom | null): Cupom {
  * CUPOM_NAO_ENCONTRADO (RNF14). Ativar ou desativar com o mesmo valor não é erro (RNF10).
  */
 export class GerirCupons {
-  constructor(private readonly repositorio: RepositorioCupons) {}
+  constructor(
+    private readonly repositorio: RepositorioCupons,
+    private readonly usos: RepositorioUsosCupom,
+    private readonly unidade: UnidadeTrabalho,
+  ) {}
 
   async listar(tenantId: TenantId): Promise<ListaCupons> {
     return { cupons: await this.repositorio.listar(tenantId) };
@@ -52,7 +58,14 @@ export class GerirCupons {
     );
   }
 
-  async excluir(tenantId: TenantId, cupomId: string): Promise<void> {
-    existente(await this.repositorio.excluir(tenantId, cupomId));
+  /**
+   * O cupom e os usos dele saem juntos (seção 4.16); os pedidos guardam a cópia do cupom e não mudam.
+   * Cupom inexistente: nada é removido.
+   */
+  excluir(tenantId: TenantId, cupomId: string): Promise<void> {
+    return this.unidade.executar(async () => {
+      existente(await this.repositorio.excluir(tenantId, cupomId));
+      await this.usos.removerDoCupom(tenantId, cupomId);
+    });
   }
 }

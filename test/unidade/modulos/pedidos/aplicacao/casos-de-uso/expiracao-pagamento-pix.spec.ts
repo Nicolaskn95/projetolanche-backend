@@ -10,6 +10,7 @@ import { ConfirmarPagamentoPix } from '../../../../../../src/modulos/pedidos/apl
 import { ProcessarNotificacaoPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
 import { ExpirarPagamentoPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
+import { CuponsEmMemoria } from '../../../../../apoio/cupons-em-memoria';
 import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
@@ -95,7 +96,9 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
   const pedidoDe = (tenantId = ANA, id = 'pedido-1') =>
     pedidos.pedidos.find((p) => p.tenantId === tenantId && p.id === id)!;
 
+  let cupons: CuponsEmMemoria;
   beforeEach(() => {
+    cupons = new CuponsEmMemoria();
     lojas = new RepositorioLojasMemoria();
     lojas.lojas = [{ id: ANA } as never, { id: BETO } as never];
     provedor = new ProvedorPixFalso();
@@ -136,6 +139,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       agendador,
       relogio,
       mensagens,
+      cupons.servico,
     );
     varrer = new VarrerPagamentosPix(servico, pedidos, agendador, relogio);
     conectar();
@@ -188,6 +192,26 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       expect(provedor.consultas).toEqual([
         { tokenAcesso: 'acesso', idExterno: 'ext-pedido-1' },
       ]);
+    });
+
+    it('seção 5.5: a expiração devolve o uso do cupom do pedido na mesma transação; o job repetido não devolve de novo', async () => {
+      const id = await semear();
+      const cupom = await cupons.reservado(ANA, pedidoDe());
+      await cupons.cupons.somarUso(ANA, cupom.cupomId); // outro pedido com o mesmo cupom
+      pedidos.pedidos = pedidos.pedidos.map((p) => ({ ...p, cupom }));
+      const durante: boolean[] = [];
+      const devolver = cupons.servico.devolver.bind(cupons.servico);
+      cupons.servico.devolver = (...args) => {
+        durante.push(unidade.emAndamento);
+        return devolver(...args);
+      };
+
+      await expirar.executar(ANA, id);
+      await expirar.executar(ANA, id);
+
+      expect(durante).toEqual([true]);
+      expect(await cupons.usosRealizados(ANA, cupom.cupomId)).toBe(1);
+      expect(cupons.usos.usos).toEqual([]);
     });
 
     it('a gravação é uma só transação e o aviso sai depois dela', async () => {

@@ -4,6 +4,7 @@ import type { Relogio } from '../../../compartilhado/tempo/relogio.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import type { TokensAleatorios } from '../../../compartilhado/tokens/tokens-aleatorios.porta';
 import type { Clientes } from '../../clientes/aplicacao/portas/clientes.porta';
+import type { CuponsParaPedido } from '../../cupons/aplicacao/portas/cupons-para-pedido.porta';
 import type { PagamentosPix } from '../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
 import { pixIndisponivel } from '../../pagamentos/dominio/erros-pagamentos';
 import type { CobrancaGerada } from '../../pagamentos/dominio/pagamento-pix';
@@ -16,8 +17,18 @@ import type { RepositorioContadores } from './portas/repositorio-contadores.port
 import type { RepositorioPedidos } from './portas/repositorio-pedidos.porta';
 
 /**
- * Passo 9 das seções 11.10 e 11.16 do ARQUITETURA.md: número, cliente, pedido e, no PIX, o
- * pagamento, numa única transação. O trabalho pode ser repetido em conflito de escrita (dois pedidos
+ * A reserva do cupom foi recusada dentro da transação (seção 11.29): tudo foi desfeito. Quem cria
+ * procura antes o pedido pela chave, porque outra requisição com a mesma chave pode ter gravado primeiro.
+ */
+export class CupomRecusadoNaGravacao extends Error {
+  constructor(readonly motivo: string) {
+    super(motivo);
+  }
+}
+
+/**
+ * Passo 9 das seções 11.10, 11.16 e 11.29 do ARQUITETURA.md: número, cliente, pedido, a reserva do
+ * uso do cupom e, no PIX, o pagamento, numa única transação. O trabalho pode ser repetido em conflito de escrita (dois pedidos
  * na mesma loja disputam o contador; o pedido PIX e a desconexão disputam a loja), por isso o
  * instante, o token e a cobrança são definidos antes e nada nele sai do banco.
  */
@@ -28,6 +39,7 @@ export class GravacaoPedido {
     private readonly clientes: Clientes,
     private readonly pedidos: RepositorioPedidos,
     private readonly pagamentos: Pick<PagamentosPix, 'registrar'>,
+    private readonly cupons: Pick<CuponsParaPedido, 'reservar'>,
     private readonly tokens: TokensAleatorios,
     private readonly relogio: Relogio,
   ) {}
@@ -60,9 +72,33 @@ export class GravacaoPedido {
           instante,
         }),
       );
+      await this.reservarCupom(tenantId, pedido, instante);
       if (cobranca !== null) await this.registrar(tenantId, pedido, cobranca);
       return pedido;
     });
+  }
+
+  /** Reserva recusada (cupom editado, esgotado ou já usado pelo cliente): lança e desfaz tudo. */
+  private async reservarCupom(
+    tenantId: TenantId,
+    { id, cupom, cliente, subtotal, desconto }: Pedido,
+    instante: Date,
+  ): Promise<void> {
+    if (cupom === null) return;
+    const reserva = await this.cupons.reservar(
+      tenantId,
+      {
+        cupomId: cupom.cupomId,
+        pedidoId: id,
+        whatsapp: cliente.whatsapp,
+        subtotal,
+        desconto,
+      },
+      instante,
+    );
+    if (reserva.tipo === 'invalido') {
+      throw new CupomRecusadoNaGravacao(reserva.mensagem);
+    }
   }
 
   /**

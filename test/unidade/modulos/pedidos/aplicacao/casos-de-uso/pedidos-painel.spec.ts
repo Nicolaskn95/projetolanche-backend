@@ -14,6 +14,7 @@ import { ListarPedidosPainel } from '../../../../../../src/modulos/pedidos/aplic
 import { RecusarPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
 import { MudancaNoPainel } from '../../../../../../src/modulos/pedidos/aplicacao/mudanca-no-painel';
 import type { Pedido } from '../../../../../../src/modulos/pedidos/dominio/pedido';
+import { CuponsEmMemoria } from '../../../../../apoio/cupons-em-memoria';
 import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
 import {
   NotificadorPedidosMemoria,
@@ -80,7 +81,9 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
     });
   }
 
+  let cupons: CuponsEmMemoria;
   beforeEach(() => {
+    cupons = new CuponsEmMemoria();
     pedidos = new RepositorioPedidosMemoria();
     notificador = new NotificadorPedidosMemoria();
     pagamentos = new RepositorioPagamentosMemoria();
@@ -112,6 +115,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       unidade,
       agendador,
       mensagens,
+      cupons.servico,
     );
     listar = new ListarPedidosPainel(pedidos, relogio, pagamentos);
     entregadores = new RepositorioEntregadoresMemoria();
@@ -468,6 +472,60 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(erro.codigo).toBe('PEDIDO_NAO_ENCONTRADO');
       expect(erro.message).toBe('Pedido não encontrado.');
       expect(pedidos.pedidos[0].status).toBe('novo');
+    });
+  });
+
+  describe('devolução do uso do cupom (seção 5.5, seção 11.29)', () => {
+    async function gravarComCupom(campos: Partial<Pedido> = {}) {
+      const pedido = pedidoDeTeste(campos);
+      const cupom = await cupons.reservado(ANA, pedido);
+      gravar({ ...campos, cupom });
+      return cupom.cupomId;
+    }
+
+    it('recusar devolve o uso, dentro da unidade de trabalho, e repetir não devolve de novo', async () => {
+      const cupomId = await gravarComCupom();
+      await cupons.cupons.somarUso(ANA, cupomId); // outro pedido com o mesmo cupom
+      const durante: boolean[] = [];
+      const devolver = cupons.servico.devolver.bind(cupons.servico);
+      cupons.servico.devolver = (...args) => {
+        durante.push(unidade.emAndamento);
+        return devolver(...args);
+      };
+
+      await recusar.executar(ANA, 'pedido-1', 'Acabou o pão.');
+      await erroDe(recusar.executar(ANA, 'pedido-1', 'Acabou o pão.'));
+
+      expect(durante).toEqual([true]);
+      expect(await cupons.usosRealizados(ANA, cupomId)).toBe(1);
+      expect(cupons.usos.usos).toEqual([]);
+    });
+
+    it('cancelar pelo lojista devolve o uso', async () => {
+      const cupomId = await gravarComCupom({ status: 'confirmado' });
+
+      await cancelar.executar(ANA, 'pedido-1', 'Sem gás.');
+
+      expect(await cupons.usosRealizados(ANA, cupomId)).toBe(0);
+    });
+
+    it('concluir não devolve: o uso fica (aceite do RF27)', async () => {
+      const cupomId = await gravarComCupom({ status: 'pronto_para_retirada' });
+
+      await avancar.executar(ANA, 'pedido-1', 'concluido');
+
+      expect(await cupons.usosRealizados(ANA, cupomId)).toBe(1);
+      expect(cupons.usos.usos).toHaveLength(1);
+    });
+
+    it('cupom excluído depois do pedido: o cancelamento muda o status sem erro', async () => {
+      const cupomId = await gravarComCupom({ status: 'confirmado' });
+      await cupons.cupons.excluir(ANA, cupomId);
+      await cupons.usos.removerDoCupom(ANA, cupomId);
+
+      expect(
+        await cancelar.executar(ANA, 'pedido-1', 'Sem gás.'),
+      ).toMatchObject({ status: 'cancelado' });
     });
   });
 

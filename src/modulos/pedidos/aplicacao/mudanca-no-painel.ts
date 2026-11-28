@@ -11,6 +11,7 @@ import type { Pedido } from '../dominio/pedido';
 import {
   EncerramentoNaoAplicado,
   gravarEncerramento,
+  type CuponsDoEncerramento,
   type PagamentosDoEncerramento,
 } from './gravacao-do-encerramento';
 import {
@@ -45,6 +46,7 @@ export class MudancaNoPainel {
     private readonly unidade: UnidadeTrabalho,
     private readonly agendador: AgendadorPix,
     private readonly mensagens: AgendadorMensagens,
+    private readonly cupons: CuponsDoEncerramento,
   ) {}
 
   mudar(
@@ -74,6 +76,7 @@ export class MudancaNoPainel {
         this.unidade,
         this.pedidos,
         this.pagamentos,
+        this.cupons,
         tenantId,
         pedido,
         mudanca,

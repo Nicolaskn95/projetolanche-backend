@@ -1,6 +1,7 @@
 import {
   avaliarCupom,
   calcularDesconto,
+  mensagemDescontoMudou,
   type Cupom,
 } from '../../../../../src/modulos/cupons/dominio/cupom';
 
@@ -18,15 +19,23 @@ const CUPOM: Cupom = {
   ativo: true,
 };
 
+/** Sem uso reservado do cliente: as linhas 1 a 5 da seção 11.28. */
+const semUsoDoCliente = (
+  cupom: Cupom | null,
+  subtotal: number,
+  instante: Date,
+) => avaliarCupom(cupom, false, subtotal, instante);
+
 const com = (campos: Partial<Cupom>): Cupom => ({ ...CUPOM, ...campos });
 
 describe('avaliarCupom (seção 5.5, RNF14)', () => {
   it('cupom válido devolve o desconto', () => {
-    expect(avaliarCupom(CUPOM, 4000, AGORA)).toEqual({
+    expect(semUsoDoCliente(CUPOM, 4000, AGORA)).toEqual({
       tipo: 'valido',
       cupomId: 'c1',
       codigo: 'BEMVINDO',
       desconto: 500,
+      umUsoPorCliente: false,
     });
   });
 
@@ -64,7 +73,7 @@ describe('avaliarCupom (seção 5.5, RNF14)', () => {
       'Este cupom vale para pedidos a partir de R$ 30,00. Faltam R$ 7,50.',
     ],
   ])('recusa: %s', (_nome, cupom, subtotal, mensagem) => {
-    expect(avaliarCupom(cupom, subtotal, AGORA)).toEqual({
+    expect(semUsoDoCliente(cupom, subtotal, AGORA)).toEqual({
       tipo: 'invalido',
       mensagem,
     });
@@ -77,18 +86,18 @@ describe('avaliarCupom (seção 5.5, RNF14)', () => {
       limiteUsos: 1,
       usosRealizados: 1,
     });
-    expect(avaliarCupom(tudoErrado, 1, AGORA)).toMatchObject({
+    expect(semUsoDoCliente(tudoErrado, 1, AGORA)).toMatchObject({
       mensagem: 'Este cupom não está disponível.',
     });
     expect(
-      avaliarCupom(
+      semUsoDoCliente(
         com({ validoAte: '2020-01-01', limiteUsos: 1, usosRealizados: 1 }),
         1,
         AGORA,
       ),
     ).toMatchObject({ mensagem: 'Este cupom venceu em 01/01/2020.' });
     expect(
-      avaliarCupom(com({ limiteUsos: 1, usosRealizados: 1 }), 1, AGORA),
+      semUsoDoCliente(com({ limiteUsos: 1, usosRealizados: 1 }), 1, AGORA),
     ).toMatchObject({ mensagem: 'Este cupom esgotou.' });
   });
 
@@ -96,13 +105,13 @@ describe('avaliarCupom (seção 5.5, RNF14)', () => {
     const hoje = com({ validoAte: '2026-11-28' });
     // UTC já virou o dia (29), São Paulo ainda é 28 às 23:30.
     expect(
-      avaliarCupom(hoje, 4000, new Date('2026-11-29T02:30:00.000Z')).tipo,
+      semUsoDoCliente(hoje, 4000, new Date('2026-11-29T02:30:00.000Z')).tipo,
     ).toBe('valido');
     expect(
-      avaliarCupom(hoje, 4000, new Date('2026-11-29T02:59:59.999Z')).tipo,
+      semUsoDoCliente(hoje, 4000, new Date('2026-11-29T02:59:59.999Z')).tipo,
     ).toBe('valido');
     expect(
-      avaliarCupom(hoje, 4000, new Date('2026-11-29T03:00:00.000Z')),
+      semUsoDoCliente(hoje, 4000, new Date('2026-11-29T03:00:00.000Z')),
     ).toEqual({
       tipo: 'invalido',
       mensagem: 'Este cupom venceu em 28/11/2026.',
@@ -116,12 +125,57 @@ describe('avaliarCupom (seção 5.5, RNF14)', () => {
       usosRealizados: 9999,
       subtotalMinimo: 0,
     });
-    expect(avaliarCupom(livre, 1, AGORA).tipo).toBe('valido');
+    expect(semUsoDoCliente(livre, 1, AGORA).tipo).toBe('valido');
   });
 
   it('um uso abaixo do limite e subtotal igual ao mínimo valem', () => {
     const quase = com({ limiteUsos: 3, usosRealizados: 2 });
-    expect(avaliarCupom(quase, 3000, AGORA).tipo).toBe('valido');
+    expect(semUsoDoCliente(quase, 3000, AGORA).tipo).toBe('valido');
+  });
+});
+
+describe('avaliarCupom, linha 6: um uso por cliente (seção 5.5)', () => {
+  const umPorCliente = com({ umUsoPorCliente: true });
+
+  it('cliente com uso reservado num cupom de um uso por cliente: "Você já usou este cupom."', () => {
+    expect(avaliarCupom(umPorCliente, true, 4000, AGORA)).toEqual({
+      tipo: 'invalido',
+      mensagem: 'Você já usou este cupom.',
+    });
+  });
+
+  it('cliente sem uso reservado: vale, e a avaliação leva a opção para a reserva', () => {
+    expect(avaliarCupom(umPorCliente, false, 4000, AGORA)).toMatchObject({
+      tipo: 'valido',
+      umUsoPorCliente: true,
+    });
+  });
+
+  it('cupom sem a opção: o uso anterior do cliente não pesa', () => {
+    expect(avaliarCupom(CUPOM, true, 4000, AGORA).tipo).toBe('valido');
+  });
+
+  it('é a última linha: o mínimo e o esgotado vêm antes', () => {
+    expect(avaliarCupom(umPorCliente, true, 2999, AGORA)).toMatchObject({
+      mensagem:
+        'Este cupom vale para pedidos a partir de R$ 30,00. Faltam R$ 0,01.',
+    });
+    expect(
+      avaliarCupom(
+        com({ umUsoPorCliente: true, limiteUsos: 1, usosRealizados: 1 }),
+        true,
+        4000,
+        AGORA,
+      ),
+    ).toMatchObject({ mensagem: 'Este cupom esgotou.' });
+  });
+});
+
+describe('mensagemDescontoMudou (seção 5.6)', () => {
+  it('mostra o desconto visto e o novo, em reais', () => {
+    expect(
+      mensagemDescontoMudou('BEMVINDO', { esperado: 500, calculado: 400 }),
+    ).toBe('O desconto do cupom BEMVINDO mudou de R$ 5,00 para R$ 4,00.');
   });
 });
 
@@ -141,6 +195,6 @@ describe('calcularDesconto (seção 5.2)', () => {
       subtotalMinimo: 0,
       desconto: { tipo: 'valor_fixo', valor: 900 },
     });
-    expect(avaliarCupom(cupom, 400, AGORA)).toMatchObject({ desconto: 400 });
+    expect(semUsoDoCliente(cupom, 400, AGORA)).toMatchObject({ desconto: 400 });
   });
 });

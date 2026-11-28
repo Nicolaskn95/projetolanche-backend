@@ -4,17 +4,20 @@ import type {
   EntregaPedidoEntrada,
   FormaPagamento,
   ItemPedido,
+  PagamentoPedidoEntrada,
   StatusPedido,
   TipoEntrega,
 } from '../../../contratos';
 import type { ProdutoParaPedido } from '../../cardapio/dominio/produto-para-pedido';
 import { itensDoPedido } from './carrinho';
 import { pixIndisponivel } from '../../pagamentos/dominio/erros-pagamentos';
+import type { CupomDoPedido, DescontoDoPedido } from './cupom-do-pedido';
 import { bairroNaoAtendido, lojaIndisponivel } from './erros-pedido';
 import {
   calcularTotais,
   garantirPedidoMinimo,
   pagamentoDoPedido,
+  somarSubtotal,
   type EntregaDoCalculo,
   type Totais,
 } from './valores';
@@ -44,48 +47,71 @@ export type PedidoConferido = Entrega &
     readonly formaPagamento: FormaPagamento;
     /** Só no Dinheiro; `null` = sem troco (seção 5.3). */
     readonly trocoPara: number | null;
+    /** O cupom aplicado (seção 11.29); `null` sem cupom. */
+    readonly cupom: CupomDoPedido | null;
   };
+
+/** O carrinho conferido (passos 4 a 6): o subtotal é o que o cupom do passo 6a avalia. */
+export interface CarrinhoConferido {
+  readonly entrega: Entrega;
+  readonly calculo: EntregaDoCalculo;
+  readonly itens: readonly ItemPedido[];
+  readonly subtotal: number;
+}
 
 function entregaConferida(
   entrega: EntregaPedidoEntrada,
   zona: ContextoDoPedido['zona'],
-): Entrega & { readonly calculo: EntregaDoCalculo } {
+): Pick<CarrinhoConferido, 'entrega' | 'calculo'> {
   if (entrega.tipo === 'retirada') {
-    return { tipo: 'retirada', endereco: null, calculo: entrega };
+    return { entrega: { tipo: 'retirada', endereco: null }, calculo: entrega };
   }
   if (zona === null) throw bairroNaoAtendido();
   return {
-    tipo: 'delivery',
-    endereco: entrega.endereco,
+    entrega: { tipo: 'delivery', endereco: entrega.endereco },
     calculo: { tipo: 'delivery', taxaEntrega: zona.taxa },
   };
 }
 
 /**
- * Conferências da criação, na ordem da seção 11.10 do ARQUITETURA.md, parando na primeira que
- * falha: loja recebendo pedidos (passo 4), bairro atendido no Delivery (5), carrinho igual ao
- * cardápio (6), pedido mínimo (7), troco (8) e PIX disponível (8a). Tudo calculado com o que o servidor leu (RNF08).
+ * Passos 4 a 6 da seção 11.10 do ARQUITETURA.md, parando no primeiro que falha: loja recebendo
+ * pedidos (4), bairro atendido no Delivery (5) e carrinho igual ao cardápio (6). Tudo calculado
+ * com o que o servidor leu (RNF08).
  */
-export function conferirPedido(
-  entrada: Pick<CriarPedidoEntrada, 'itens' | 'entrega' | 'pagamento'>,
+export function conferirCarrinho(
+  entrada: Pick<CriarPedidoEntrada, 'itens' | 'entrega'>,
   contexto: ContextoDoPedido,
-): PedidoConferido {
+): CarrinhoConferido {
   if (contexto.indisponibilidade !== null) {
     throw lojaIndisponivel(contexto.indisponibilidade);
   }
-  const { calculo, ...entrega } = entregaConferida(
-    entrada.entrega,
-    contexto.zona,
-  );
+  const entrega = entregaConferida(entrada.entrega, contexto.zona);
   const itens = itensDoPedido(entrada.itens, contexto.produtos);
-  const totais = calcularTotais(itens, calculo);
-  garantirPedidoMinimo(totais.subtotal, contexto.pedidoMinimo, entrega.tipo);
-  const { forma, trocoPara } = pagamentoDoPedido(
-    entrada.pagamento,
-    totais.total,
-  );
+  return { ...entrega, itens, subtotal: somarSubtotal(itens) };
+}
+
+/**
+ * Passos 7 a 8a, depois do cupom (6a, seção 11.29): pedido mínimo sobre o subtotal antes do
+ * desconto (7, seção 5.2), troco sobre o total com desconto (8) e PIX disponível (8a).
+ */
+export function conferirPedido(
+  { entrega, calculo, itens, subtotal }: CarrinhoConferido,
+  { desconto, cupom }: DescontoDoPedido,
+  pagamento: PagamentoPedidoEntrada,
+  contexto: Pick<ContextoDoPedido, 'pedidoMinimo' | 'pixDisponivel'>,
+): PedidoConferido {
+  const totais = calcularTotais(subtotal, calculo, desconto);
+  garantirPedidoMinimo(subtotal, contexto.pedidoMinimo, entrega.tipo);
+  const { forma, trocoPara } = pagamentoDoPedido(pagamento, totais.total);
   if (forma === 'pix' && !contexto.pixDisponivel) throw pixIndisponivel();
-  return { ...entrega, itens, ...totais, formaPagamento: forma, trocoPara };
+  return {
+    ...entrega,
+    itens,
+    ...totais,
+    formaPagamento: forma,
+    trocoPara,
+    cupom,
+  };
 }
 
 /** Um registro por mudança de status, com data e hora (seção 5.1). */
@@ -113,6 +139,8 @@ export interface PedidoNovo {
   readonly endereco: EnderecoEntrega | null;
   readonly subtotal: number;
   readonly desconto: number;
+  /** Cópia do cupom aplicado (etapa 5); `null` sem cupom. */
+  readonly cupom: CupomDoPedido | null;
   readonly taxaEntrega: number;
   readonly total: number;
   readonly formaPagamento: FormaPagamento;

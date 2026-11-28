@@ -49,7 +49,7 @@ export interface DocumentoPedido {
   endereco: EnderecoEntrega | null;
   subtotal: number;
   desconto: number;
-  cupom: object | null;
+  cupom: { cupomId: Types.ObjectId; codigo: string } | null;
   taxaEntrega: number;
   total: number;
   formaPagamento: FormaPagamento;
@@ -102,6 +102,9 @@ const entregadorEsquema = new Schema<DocumentoEntregador>(
   SEM_ID,
 );
 
+/** Cópia do cupom aplicado (seção 4.10, etapa 5). */
+const cupomEsquema = new Schema({ cupomId: id, codigo: texto }, SEM_ID);
+
 const enderecoEsquema = new Schema<EnderecoEntrega>(
   {
     cep: texto,
@@ -133,7 +136,7 @@ export const pedidosEsquema = new Schema<DocumentoPedido>(
     subtotal: inteiro,
     desconto: { ...inteiro, default: 0 },
     // Etapa 5.
-    cupom: { type: Schema.Types.Mixed, default: null },
+    cupom: { type: cupomEsquema, default: null },
     taxaEntrega: inteiro,
     total: inteiro,
     formaPagamento: { type: String, enum: FORMAS_PAGAMENTO, required: true },

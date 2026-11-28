@@ -3,6 +3,7 @@ import { ServicoCuponsParaPedido } from '../../../../../src/modulos/cupons/aplic
 import { ValidarCupom } from '../../../../../src/modulos/cupons/aplicacao/casos-de-uso/validar-cupom.caso-de-uso';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
 import { RepositorioCuponsMemoria } from '../../../../apoio/repositorio-cupons.memoria';
+import { RepositorioUsosCupomMemoria } from '../../../../apoio/repositorio-usos-cupom.memoria';
 import { ResolucaoTenantMemoria } from '../../../../apoio/resolucao-tenant.memoria';
 
 const ENTRADA = { codigo: 'bemvindo', subtotal: 4000, whatsapp: null };
@@ -21,13 +22,15 @@ describe('ValidarCupom (RF18, seção 11.28)', () => {
   const ana = lojas.cadastrar('ana', 'aaaaaaaaaaaaaaaaaaaaaaaa');
   lojas.cadastrar('beto', 'bbbbbbbbbbbbbbbbbbbbbbbb');
   let repositorio: RepositorioCuponsMemoria;
+  let usos: RepositorioUsosCupomMemoria;
   let validar: ValidarCupom;
 
   beforeEach(async () => {
     repositorio = new RepositorioCuponsMemoria();
+    usos = new RepositorioUsosCupomMemoria();
     validar = new ValidarCupom(
       lojas,
-      new ServicoCuponsParaPedido(repositorio),
+      new ServicoCuponsParaPedido(repositorio, usos),
       new RelogioFixo(),
     );
     await repositorio.inserir(ana, {

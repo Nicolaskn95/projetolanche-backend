@@ -67,6 +67,11 @@ import {
 } from '../whatsapp/aplicacao/portas/envio-whatsapp.porta';
 import { WhatsappModule } from '../whatsapp/whatsapp.module';
 import { AvancarStatusPedido } from './aplicacao/casos-de-uso/avancar-status-pedido.caso-de-uso';
+import {
+  CUPONS_PARA_PEDIDO,
+  type CuponsParaPedido,
+} from '../cupons/aplicacao/portas/cupons-para-pedido.porta';
+import { CuponsModule } from '../cupons/cupons.module';
 import { CancelarPedidoCliente } from './aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
 import { ConfirmarPagamentoPix } from './aplicacao/casos-de-uso/confirmar-pagamento-pix.caso-de-uso';
 import { ProcessarNotificacaoPagamentoPix } from './aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
@@ -133,7 +138,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * estorno (fatia B24, RF10, seção 5.4), a expiração do PIX, a varredura e o cancelamento antes do
  * pagamento (fatia B25, RF19, seção 5.4) e o estorno do PIX pago, pela fila `estornos-pix` (fatia B26,
  * RF26, seção 5.4) as mensagens de status ao cliente pela fila `envio-whatsapp` (fatia B33, RF07) e o despacho
- * com entregador e a mensagem ao motoboy (fatia B35, RF28).
+ * com entregador e a mensagem ao motoboy (fatia B35, RF28); o cupom no pedido, com a reserva e a
+ * devolução do uso (fatia B40, seção 11.29).
  */
 @Module({
   imports: [
@@ -146,6 +152,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     EntregasModule,
     EntregadoresModule,
     ClientesModule,
+    CuponsModule,
     TempoRealModule,
     PagamentosModule,
     WhatsappModule,
@@ -185,6 +192,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         CLIENTES,
         REPOSITORIO_PEDIDOS,
         PAGAMENTOS_PIX,
+        CUPONS_PARA_PEDIDO,
         TOKENS_ALEATORIOS,
         RELOGIO,
       ],
@@ -194,6 +202,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         clientes: Clientes,
         pedidos: RepositorioPedidos,
         pagamentos: PagamentosPix,
+        cupons: CuponsParaPedido,
         tokens: TokensAleatorios,
         relogio: Relogio,
       ) =>
@@ -203,6 +212,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           clientes,
           pedidos,
           pagamentos,
+          cupons,
           tokens,
           relogio,
         ),
@@ -220,6 +230,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         PAGAMENTOS_PIX,
         AGENDADOR_PIX,
         AGENDADOR_MENSAGENS,
+        CUPONS_PARA_PEDIDO,
+        RELOGIO,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -232,6 +244,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         pagamentos: PagamentosPix,
         agendador: AgendadorPix,
         mensagens: AgendadorMensagens,
+        cupons: CuponsParaPedido,
+        relogio: Relogio,
       ) =>
         new CriarPedido(
           resolucao,
@@ -244,6 +258,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           pagamentos,
           agendador,
           mensagens,
+          cupons,
+          relogio,
         ),
     },
     {
@@ -308,6 +324,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         AGENDADOR_PIX,
         RELOGIO,
         AGENDADOR_MENSAGENS,
+        CUPONS_PARA_PEDIDO,
       ],
       useFactory: (
         unidade: UnidadeTrabalho,
@@ -318,6 +335,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         agendador: AgendadorPix,
         relogio: Relogio,
         mensagens: AgendadorMensagens,
+        cupons: CuponsParaPedido,
       ) =>
         new ExpirarPagamentoPix(
           unidade,
@@ -328,6 +346,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           agendador,
           relogio,
           mensagens,
+          cupons,
         ),
     },
     {
@@ -409,6 +428,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         UNIDADE_TRABALHO,
         AGENDADOR_PIX,
         AGENDADOR_MENSAGENS,
+        CUPONS_PARA_PEDIDO,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -419,6 +439,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         unidade: UnidadeTrabalho,
         agendador: AgendadorPix,
         mensagens: AgendadorMensagens,
+        cupons: CuponsParaPedido,
       ) =>
         new CancelarPedidoCliente(
           resolucao,
@@ -429,6 +450,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           unidade,
           agendador,
           mensagens,
+          cupons,
         ),
     },
     {
@@ -459,6 +481,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         UNIDADE_TRABALHO,
         AGENDADOR_PIX,
         AGENDADOR_MENSAGENS,
+        CUPONS_PARA_PEDIDO,
       ],
       useFactory: (
         pedidos: RepositorioPedidos,
@@ -468,6 +491,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         unidade: UnidadeTrabalho,
         agendador: AgendadorPix,
         mensagens: AgendadorMensagens,
+        cupons: CuponsParaPedido,
       ) =>
         new MudancaNoPainel(
           pedidos,
@@ -477,6 +501,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           unidade,
           agendador,
           mensagens,
+          cupons,
         ),
     },
     {

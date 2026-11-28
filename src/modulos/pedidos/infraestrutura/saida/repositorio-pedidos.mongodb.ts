@@ -19,11 +19,9 @@ import type { DocumentoPedido } from './pedidos.esquema';
 
 /** `entregadorId` solto na raiz é legado anterior à etapa 4: o entregador mora em `entregador` (seção 4.10). */
 function paraPedido(documento: HydratedDocument<DocumentoPedido>): Pedido {
-  const {
-    cupom: _cupom,
-    atualizadoEm: _atualizadoEm,
-    ...pedido
-  } = entidadeDaLoja(documento.toObject({ flattenObjectIds: true }));
+  const { atualizadoEm: _atualizadoEm, ...pedido } = entidadeDaLoja(
+    documento.toObject({ flattenObjectIds: true }),
+  );
   const { entregadorId: _legado, ...semLegado } = pedido as typeof pedido & {
     entregadorId?: unknown;
   };

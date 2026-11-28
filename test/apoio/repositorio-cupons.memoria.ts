@@ -20,6 +20,35 @@ export class RepositorioCuponsMemoria implements RepositorioCupons {
     return Promise.resolve(this.daLoja(tenantId).map((r) => r.cupom));
   }
 
+  buscar(tenantId: TenantId, cupomId: string): Promise<Cupom | null> {
+    return Promise.resolve(this.achar(tenantId, cupomId)?.cupom ?? null);
+  }
+
+  /** Como o `$inc` condicional do MongoDB: ativo e, com limite, abaixo dele. */
+  somarUso(tenantId: TenantId, cupomId: string): Promise<boolean> {
+    const cupom = this.achar(tenantId, cupomId)?.cupom;
+    const coube =
+      cupom !== undefined &&
+      cupom.ativo &&
+      (cupom.limiteUsos === null || cupom.usosRealizados < cupom.limiteUsos);
+    if (coube) {
+      this.trocar(tenantId, cupomId, {
+        usosRealizados: cupom.usosRealizados + 1,
+      });
+    }
+    return Promise.resolve(coube);
+  }
+
+  descontarUso(tenantId: TenantId, cupomId: string): Promise<void> {
+    const cupom = this.achar(tenantId, cupomId)?.cupom;
+    if (cupom !== undefined && cupom.usosRealizados > 0) {
+      this.trocar(tenantId, cupomId, {
+        usosRealizados: cupom.usosRealizados - 1,
+      });
+    }
+    return Promise.resolve();
+  }
+
   buscarPorCodigo(tenantId: TenantId, codigo: string): Promise<Cupom | null> {
     return Promise.resolve(
       this.daLoja(tenantId).find((r) => r.cupom.codigo === codigo)?.cupom ??

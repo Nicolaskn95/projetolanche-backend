@@ -76,6 +76,7 @@ const pedido = (campos: Partial<PedidoNovo> = {}): PedidoNovo => ({
   },
   subtotal: 3800,
   desconto: 0,
+  cupom: null,
   taxaEntrega: 500,
   total: 4300,
   formaPagamento: 'dinheiro',
@@ -143,6 +144,22 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       expect(documento.itens[0].produtoId.toHexString()).toBe(
         'dddddddddddddddddddddddd',
       );
+    });
+
+    it('B40: grava o desconto e a cópia do cupom, com cupomId como ObjectId, e os devolve como estavam', async () => {
+      const comCupom = pedido({
+        subtotal: 3800,
+        desconto: 500,
+        total: 3800,
+        cupom: { cupomId: 'cccccccccccccccccccccccc', codigo: 'BEMVINDO' },
+      });
+
+      const gravado = await pedidos.inserir(ANA, comCupom);
+
+      expect(gravado).toMatchObject({ desconto: 500, cupom: comCupom.cupom });
+      expect(await pedidos.buscar(ANA, gravado.id)).toEqual(gravado);
+      const [documento] = await modelo.find({}).lean();
+      expect(documento.cupom?.cupomId).toBeInstanceOf(Types.ObjectId);
     });
 
     it('Retirada, sem endereço nem troco', async () => {

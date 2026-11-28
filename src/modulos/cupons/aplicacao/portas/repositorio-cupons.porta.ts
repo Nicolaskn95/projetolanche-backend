@@ -5,6 +5,8 @@ import type { Cupom, DadosCupom } from '../../dominio/cupom';
 export interface RepositorioCupons {
   /** Todos os cupons da loja, ativos e inativos, na ordem de cadastro. */
   listar(tenantId: TenantId): Promise<Cupom[]>;
+  /** `null` se o cupom não existe nessa loja. */
+  buscar(tenantId: TenantId, cupomId: string): Promise<Cupom | null>;
   /** O cupom da loja com este código já normalizado; `null` se não existe nessa loja. */
   buscarPorCodigo(tenantId: TenantId, codigo: string): Promise<Cupom | null>;
   /** Grava o cupom novo, ativo e com zero usos. Código repetido na loja: CUPOM_CODIGO_DUPLICADO. */
@@ -24,6 +26,13 @@ export interface RepositorioCupons {
     cupomId: string,
     ativo: boolean,
   ): Promise<Cupom | null>;
+  /**
+   * Soma um uso, só se o cupom está ativo e, com limite, ainda abaixo dele (atualização condicional,
+   * seção 11.29). `false`: não coube.
+   */
+  somarUso(tenantId: TenantId, cupomId: string): Promise<boolean>;
+  /** Desconta um uso, sem passar de zero; cupom inexistente nessa loja: nada a fazer. */
+  descontarUso(tenantId: TenantId, cupomId: string): Promise<void>;
   /** Devolve o cupom excluído; `null` se ele não existe nessa loja. */
   excluir(tenantId: TenantId, cupomId: string): Promise<Cupom | null>;
 }

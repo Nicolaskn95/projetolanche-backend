@@ -23,6 +23,7 @@ export const pedidoDeTeste = (campos: Partial<Pedido> = {}): Pedido => ({
   endereco: null,
   subtotal: 1500,
   desconto: 0,
+  cupom: null,
   taxaEntrega: 0,
   total: 1500,
   formaPagamento: 'cartao_entrega',

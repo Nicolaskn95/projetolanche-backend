@@ -679,7 +679,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
       }
     });
 
-    it('B38, seção 11.32: pedido com cupom responde 422 CUPOM_INVALIDO no campo cupom.codigo, sem criar pedido nem consumir número', async () => {
+    it('RF18: cupom que a loja não tem responde 422 CUPOM_INVALIDO no campo cupom.codigo, sem criar pedido nem consumir número', async () => {
       const erro = erroDa(
         await enviar(
           'lanche-ped-ana',

@@ -1,19 +1,30 @@
 import type { CriarPedidoEntrada, PedidoPublico } from '../../../../contratos';
-import { fabricaErroDeCampo } from '../../../../compartilhado/erros/erro-de-campo';
+import type { Relogio } from '../../../../compartilhado/tempo/relogio.porta';
 import type { ResolucaoTenant } from '../../../../compartilhado/tenant/resolucao-tenant.porta';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { CardapioParaPedido } from '../../../cardapio/aplicacao/portas/cardapio-para-pedido.porta';
+import type { CuponsParaPedido } from '../../../cupons/aplicacao/portas/cupons-para-pedido.porta';
 import type { ZonasEntrega } from '../../../entregas/aplicacao/portas/zonas-entrega.porta';
 import type { LojasParaPedido } from '../../../lojas/aplicacao/portas/lojas-para-pedido.porta';
 import type { PagamentosPix } from '../../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
+import {
+  cupomInvalido,
+  descontoDoCupom,
+  SEM_CUPOM,
+  type DescontoDoPedido,
+} from '../../dominio/cupom-do-pedido';
 import { descricaoDaCobranca } from '../../dominio/pagamento-do-pedido';
 import {
+  conferirCarrinho,
   conferirPedido,
   type ContextoDoPedido,
   type Pedido,
   type PedidoConferido,
 } from '../../dominio/pedido';
-import type { GravacaoPedido } from '../gravacao-pedido';
+import {
+  CupomRecusadoNaGravacao,
+  type GravacaoPedido,
+} from '../gravacao-pedido';
 import { comPagamento, type PedidoComPagamento } from '../pagamento-do-pedido';
 import { pedidoPublicoDe } from '../pedido-publico';
 import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
@@ -25,22 +36,11 @@ import {
   type RepositorioPedidos,
 } from '../portas/repositorio-pedidos.porta';
 
-/**
- * Até a fatia B40 (seção 11.32) não há cupom a aplicar: o contrato já aceita o campo, e ignorá-lo criaria o
- * pedido sem o desconto que o cliente viu.
- */
-const cupomNaoEncontrado = fabricaErroDeCampo(
-  'CUPOM_INVALIDO',
-  'Cupom não encontrado.',
-  'cupom.codigo',
-  'Cupom não encontrado.',
-);
-
 /** O contexto da conferência mais o nome da loja, para a descrição da cobrança PIX. */
 type ContextoDaCriacao = ContextoDoPedido & { readonly nome: string };
 
 /**
- * Cria o pedido (RF03 a RF06, RF16, RF20, RF25), na ordem das seções 11.10 e 11.16 do
+ * Cria o pedido (RF03 a RF06, RF16, RF18, RF20, RF25), na ordem das seções 11.10, 11.16 e 11.29 do
  * ARQUITETURA.md. Idempotente (RNF10): a chave já usada na loja devolve o pedido criado com ela,
  * sem conferir nada de novo, sem cobrar de novo e sem avisar o painel de novo. No PIX, a cobrança é
  * criada antes da transação (RNF02), a expiração é agendada depois dela e o painel não é avisado
@@ -61,6 +61,8 @@ export class CriarPedido {
     >,
     private readonly agendador: AgendadorPix,
     private readonly mensagens: AgendadorMensagens,
+    private readonly cupons: Pick<CuponsParaPedido, 'avaliar'>,
+    private readonly relogio: Relogio,
   ) {}
 
   async executar(
@@ -76,28 +78,56 @@ export class CriarPedido {
     tenantId: TenantId,
     entrada: CriarPedidoEntrada,
   ): Promise<PedidoComPagamento> {
-    const existente = await this.pedidos.buscarPorChave(tenantId, {
-      chaveIdempotencia: entrada.chaveIdempotencia,
-    });
-    if (existente !== null) {
-      return comPagamento(this.pagamentos, tenantId, existente);
-    }
+    const existente = await this.pedidoGravado(tenantId, entrada);
+    if (existente !== null) return existente;
     try {
       return await this.criar(tenantId, entrada);
     } catch (erro) {
-      // Outra requisição com a mesma chave gravou primeiro: a transação desta foi desfeita.
-      if (!(erro instanceof ChaveIdempotenciaJaUsada)) throw erro;
-      return this.pedidoDaChave(tenantId, entrada);
+      if (
+        !(erro instanceof ChaveIdempotenciaJaUsada) &&
+        !(erro instanceof CupomRecusadoNaGravacao)
+      ) {
+        throw erro;
+      }
+      // A transação desta foi desfeita. Outra requisição com a mesma chave pode ter gravado
+      // primeiro, e o uso do cupom dela recusar o desta (seção 11.29): o pedido pela chave vem antes.
+      const gravado = await this.pedidoGravado(tenantId, entrada);
+      if (gravado !== null) return gravado;
+      throw erro instanceof CupomRecusadoNaGravacao
+        ? cupomInvalido(erro.motivo)
+        : erro;
     }
+  }
+
+  private async pedidoGravado(
+    tenantId: TenantId,
+    { chaveIdempotencia }: CriarPedidoEntrada,
+  ): Promise<PedidoComPagamento | null> {
+    const pedido = await this.pedidos.buscarPorChave(tenantId, {
+      chaveIdempotencia,
+    });
+    return pedido === null
+      ? null
+      : comPagamento(this.pagamentos, tenantId, pedido);
   }
 
   private async criar(
     tenantId: TenantId,
     entrada: CriarPedidoEntrada,
   ): Promise<PedidoComPagamento> {
-    if (entrada.cupom != null) throw cupomNaoEncontrado();
     const contexto = await this.lerContexto(tenantId, entrada);
-    const conferido = conferirPedido(entrada, contexto);
+    const carrinho = conferirCarrinho(entrada, contexto);
+    const desconto = await this.descontoDoCupom(
+      tenantId,
+      entrada,
+      carrinho.subtotal,
+    );
+    const conferido = conferirPedido(
+      carrinho,
+      desconto,
+      entrada.pagamento,
+      contexto,
+    );
     if (conferido.formaPagamento !== 'pix') {
       const pedido = await this.gravacao.gravar(
         tenantId,
@@ -110,6 +140,21 @@ export class CriarPedido {
       return { pedido, pagamento: null };
     }
     return this.criarComPix(tenantId, entrada, conferido, contexto.nome);
+  }
+
+  /** Passo 6a (seção 11.29): o cupom sobre o subtotal do cardápio, com o WhatsApp do pedido. */
+  private async descontoDoCupom(
+    tenantId: TenantId,
+    { cupom, cliente }: CriarPedidoEntrada,
+    subtotal: number,
+  ): Promise<DescontoDoPedido> {
+    if (cupom == null) return SEM_CUPOM;
+    const avaliacao = await this.cupons.avaliar(
+      tenantId,
+      { codigo: cupom.codigo, whatsapp: cliente.whatsapp, subtotal },
+      this.relogio.agora(),
+    );
+    return descontoDoCupom(avaliacao, cupom.descontoEsperado);
   }
 
   /** Passos 8b a 10 da seção 11.16. */

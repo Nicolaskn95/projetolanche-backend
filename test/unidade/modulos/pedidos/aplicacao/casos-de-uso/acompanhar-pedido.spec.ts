@@ -3,6 +3,7 @@ import type { TenantId } from '../../../../../../src/compartilhado/tenant/tenant
 import { CancelarPedidoCliente } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/cancelar-pedido-cliente.caso-de-uso';
 import { ObterPedidoAcompanhamento } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
 import type { Pedido } from '../../../../../../src/modulos/pedidos/dominio/pedido';
+import { CuponsEmMemoria } from '../../../../../apoio/cupons-em-memoria';
 import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
 import {
   NotificadorPedidosMemoria,
@@ -67,7 +68,9 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
     });
   }
 
+  let cupons: CuponsEmMemoria;
   beforeEach(() => {
+    cupons = new CuponsEmMemoria();
     resolucao = new ResolucaoTenantMemoria();
     ana = resolucao.cadastrar('lanche-ana', 'aaaaaaaaaaaaaaaaaaaaaaaa');
     beto = resolucao.cadastrar('lanche-beto', 'bbbbbbbbbbbbbbbbbbbbbbbb');
@@ -87,6 +90,7 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       unidade,
       agendador,
       mensagens,
+      cupons.servico,
     );
   });
 
@@ -137,6 +141,23 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
   });
 
   describe('CancelarPedidoCliente', () => {
+    it('seção 5.5: o cancelamento pelo cliente devolve o uso do cupom, dentro da unidade de trabalho', async () => {
+      const cupom = await cupons.reservado(ana, pedidoDeTeste());
+      gravar(ana, { cupom });
+      const durante: boolean[] = [];
+      const devolver = cupons.servico.devolver.bind(cupons.servico);
+      cupons.servico.devolver = (...args) => {
+        durante.push(unidade.emAndamento);
+        return devolver(...args);
+      };
+
+      await cancelar.executar('lanche-ana', TOKEN);
+
+      expect(durante).toEqual([true]);
+      expect(await cupons.usosRealizados(ana, cupom.cupomId)).toBe(0);
+      expect(cupons.usos.usos).toEqual([]);
+    });
+
     it('RF19: no novo grava cancelado, o registro e o motivo fixo, e avisa uma vez', async () => {
       gravar(ana);
 

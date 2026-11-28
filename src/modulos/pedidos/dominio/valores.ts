@@ -38,24 +38,40 @@ export type EntregaDoCalculo =
 
 export interface Totais {
   readonly subtotal: number;
-  /** Sempre 0 até a etapa 5 (cupom). */
+  /** O do cupom (etapa 5), nunca maior que o subtotal; 0 sem cupom. */
   readonly desconto: number;
   readonly taxaEntrega: number;
   /** subtotal − desconto + taxa de entrega. */
   readonly total: number;
 }
 
-/** Total acima de VALOR_MAXIMO_CENTAVOS: VALIDACAO no campo `itens`. */
-export function calcularTotais(
+/** Subtotal: a soma dos totais dos itens, antes do desconto e sem a taxa. */
+export function somarSubtotal(
   itens: readonly { readonly total: number }[],
+): number {
+  return itens.reduce((soma, { total }) => soma + total, 0);
+}
+
+/**
+ * Total = subtotal − desconto + taxa (seção 5.2), com o desconto limitado ao subtotal.
+ * Subtotal + taxa acima de VALOR_MAXIMO_CENTAVOS: VALIDACAO no campo `itens`, com ou sem desconto.
+ */
+export function calcularTotais(
+  subtotal: number,
   entrega: EntregaDoCalculo,
+  desconto: number,
 ): Totais {
-  const subtotal = itens.reduce((soma, { total }) => soma + total, 0);
   const taxaEntrega = entrega.tipo === 'delivery' ? entrega.taxaEntrega : 0;
-  // Desconto é sempre 0 até a etapa 5 (cupom): total = subtotal − 0 + taxa.
-  const total = subtotal + taxaEntrega;
-  if (total > VALOR_MAXIMO_CENTAVOS) throw totalAcimaDoMaximo();
-  return { subtotal, desconto: 0, taxaEntrega, total };
+  if (subtotal + taxaEntrega > VALOR_MAXIMO_CENTAVOS) {
+    throw totalAcimaDoMaximo();
+  }
+  const limitado = Math.min(desconto, subtotal);
+  return {
+    subtotal,
+    desconto: limitado,
+    taxaEntrega,
+    total: subtotal - limitado + taxaEntrega,
+  };
 }
 
 /**

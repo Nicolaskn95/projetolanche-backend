@@ -1,5 +1,6 @@
 import type { HydratedDocument } from 'mongoose';
 
+import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
@@ -84,6 +85,35 @@ export class RepositorioCuponsMongodb
     return converterSeExiste(
       await this.modelo.findOne({ tenantId, codigo }),
       paraCupom,
+    );
+  }
+
+  /**
+   * `$inc` condicional (seção 11.29): ativo e, com limite, `usosRealizados < limiteUsos`. Pedidos
+   * simultâneos disputam o documento: o MongoDB dá conflito de escrita e a transação é repetida.
+   */
+  async somarUso(tenantId: TenantId, cupomId: string): Promise<boolean> {
+    return atualizouUmDocumento(
+      await this.modelo.updateOne(
+        {
+          _id: cupomId,
+          tenantId,
+          ativo: true,
+          $or: [
+            { limiteUsos: null },
+            { $expr: { $lt: ['$usosRealizados', '$limiteUsos'] } },
+          ],
+        },
+        { $inc: { usosRealizados: 1 } },
+      ),
+    );
+  }
+
+  /** Nunca abaixo de zero; cupom excluído não é achado e nada muda (seção 11.29). */
+  async descontarUso(tenantId: TenantId, cupomId: string): Promise<void> {
+    await this.modelo.updateOne(
+      { _id: cupomId, tenantId, usosRealizados: { $gt: 0 } },
+      { $inc: { usosRealizados: -1 } },
     );
   }
 

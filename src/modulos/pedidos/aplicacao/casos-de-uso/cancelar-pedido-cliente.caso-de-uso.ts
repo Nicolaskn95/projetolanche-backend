@@ -13,6 +13,7 @@ import type { Pedido } from '../../dominio/pedido';
 import {
   EncerramentoNaoAplicado,
   gravarEncerramento,
+  type CuponsDoEncerramento,
   type PagamentosDoEncerramento,
   type ResultadoEncerramento,
 } from '../gravacao-do-encerramento';
@@ -47,6 +48,7 @@ export class CancelarPedidoCliente {
       'agendarEstorno' | 'agendarReconsulta'
     >,
     private readonly mensagens: AgendadorMensagens,
+    private readonly cupons: CuponsDoEncerramento,
   ) {}
 
   async executar(
@@ -103,6 +105,7 @@ export class CancelarPedidoCliente {
         this.unidade,
         this.pedidos,
         this.pagamentos,
+        this.cupons,
         tenantId,
         pedido,
         mudanca,

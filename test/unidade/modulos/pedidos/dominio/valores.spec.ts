@@ -5,6 +5,7 @@ import {
   garantirPedidoMinimo,
   pagamentoDoPedido,
   precoUnitario,
+  somarSubtotal,
   totalDoItem,
 } from '../../../../../src/modulos/pedidos/dominio/valores';
 
@@ -37,36 +38,52 @@ describe('cálculo do total (seção 5.2)', () => {
 
   it('na Retirada: subtotal de vários itens, sem taxa e desconto 0', () => {
     expect(
-      calcularTotais([{ total: 7650 }, { total: 1200 }, { total: 50 }], {
-        tipo: 'retirada',
-      }),
+      calcularTotais(
+        somarSubtotal([{ total: 7650 }, { total: 1200 }, { total: 50 }]),
+        {
+          tipo: 'retirada',
+        },
+        0,
+      ),
     ).toEqual({ subtotal: 8900, desconto: 0, taxaEntrega: 0, total: 8900 });
   });
 
   it('no Delivery soma a taxa da zona ao total, e não ao subtotal', () => {
     expect(
-      calcularTotais([{ total: 7650 }, { total: 1200 }], {
-        tipo: 'delivery',
-        taxaEntrega: 700,
-      }),
+      calcularTotais(
+        somarSubtotal([{ total: 7650 }, { total: 1200 }]),
+        {
+          tipo: 'delivery',
+          taxaEntrega: 700,
+        },
+        0,
+      ),
     ).toEqual({ subtotal: 8850, desconto: 0, taxaEntrega: 700, total: 9550 });
   });
 
   it('aceita o total igual a VALOR_MAXIMO_CENTAVOS', () => {
     expect(
-      calcularTotais([{ total: VALOR_MAXIMO_CENTAVOS - 700 }], {
-        tipo: 'delivery',
-        taxaEntrega: 700,
-      }).total,
+      calcularTotais(
+        somarSubtotal([{ total: VALOR_MAXIMO_CENTAVOS - 700 }]),
+        {
+          tipo: 'delivery',
+          taxaEntrega: 700,
+        },
+        0,
+      ).total,
     ).toBe(VALOR_MAXIMO_CENTAVOS);
   });
 
   it('recusa o total acima de VALOR_MAXIMO_CENTAVOS com VALIDACAO no campo itens', () => {
     const erro = erroDe(() =>
-      calcularTotais([{ total: VALOR_MAXIMO_CENTAVOS - 700 }], {
-        tipo: 'delivery',
-        taxaEntrega: 701,
-      }),
+      calcularTotais(
+        somarSubtotal([{ total: VALOR_MAXIMO_CENTAVOS - 700 }]),
+        {
+          tipo: 'delivery',
+          taxaEntrega: 701,
+        },
+        0,
+      ),
     );
     expect(erro.codigo).toBe('VALIDACAO');
     expect(erro.message).toBe('Confira os campos informados.');
@@ -76,6 +93,45 @@ describe('cálculo do total (seção 5.2)', () => {
         mensagem: 'O valor do pedido é maior que o permitido.',
       },
     ]);
+  });
+});
+
+describe('cálculo do total com desconto (seção 5.2)', () => {
+  const delivery = { tipo: 'delivery', taxaEntrega: 700 } as const;
+
+  it('total = subtotal − desconto + taxa, no Delivery', () => {
+    expect(calcularTotais(4000, delivery, 500)).toEqual({
+      subtotal: 4000,
+      desconto: 500,
+      taxaEntrega: 700,
+      total: 4200,
+    });
+  });
+
+  it('total = subtotal − desconto, na Retirada', () => {
+    expect(calcularTotais(4000, { tipo: 'retirada' }, 500)).toEqual({
+      subtotal: 4000,
+      desconto: 500,
+      taxaEntrega: 0,
+      total: 3500,
+    });
+  });
+
+  it('o desconto é limitado ao subtotal e nunca entra na taxa', () => {
+    expect(calcularTotais(400, delivery, 900)).toEqual({
+      subtotal: 400,
+      desconto: 400,
+      taxaEntrega: 700,
+      total: 700,
+    });
+    expect(calcularTotais(400, delivery, 400).total).toBe(700);
+  });
+
+  it('o máximo é conferido antes do desconto', () => {
+    expect(
+      erroDe(() => calcularTotais(VALOR_MAXIMO_CENTAVOS - 699, delivery, 5000))
+        .codigo,
+    ).toBe('VALIDACAO');
   });
 });
 

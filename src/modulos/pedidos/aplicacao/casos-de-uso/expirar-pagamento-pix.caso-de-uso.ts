@@ -7,6 +7,10 @@ import { decidirPagamentoConsultado } from '../../../pagamentos/dominio/decisao-
 import type { PagamentoPix } from '../../../pagamentos/dominio/pagamento-pix';
 import { comMudanca, expiracaoDoPagamento } from '../../dominio/mudanca-status';
 import type { Pedido } from '../../dominio/pedido';
+import {
+  devolverUsoDoCupom,
+  type CuponsDoEncerramento,
+} from '../gravacao-do-encerramento';
 import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
 import type { AgendadorMensagens } from '../portas/agendador-mensagens.porta';
 import type { AgendadorPix } from '../portas/agendador-pix.porta';
@@ -50,7 +54,8 @@ class ExpiracaoNaoAplicada extends Error {}
  * a Cancelado automaticamente"). Antes de cancelar, pergunta ao provedor: pago no último minuto
  * confirma pelo mesmo caso de uso da notificação. Provedor fora ou loja sem credenciais não
  * seguram o cancelamento; se o PIX tiver sido pago, a notificação seguinte é estornada. Provedor
- * fora ou valor diferente aprovado agendam a reconsulta depois de cancelar (E3-7 b). Mudança
+ * fora ou valor diferente aprovado agendam a reconsulta depois de cancelar (E3-7 b). O pedido
+ * com cupom devolve o uso na mesma transação (seção 11.29). Mudança
  * condicional à situação lida: job repetido ou atrasado não faz nada.
  */
 export class ExpirarPagamentoPix {
@@ -69,6 +74,7 @@ export class ExpirarPagamentoPix {
     private readonly agendador: Pick<AgendadorPix, 'agendarReconsulta'>,
     private readonly relogio: Relogio,
     private readonly mensagens: AgendadorMensagens,
+    private readonly cupons: CuponsDoEncerramento,
   ) {}
 
   async executar(
@@ -159,6 +165,7 @@ export class ExpirarPagamentoPix {
         if (!(await this.pedidos.mudarStatus(tenantId, pedido.id, mudanca))) {
           throw new ExpiracaoNaoAplicada();
         }
+        await devolverUsoDoCupom(this.cupons, tenantId, pedido, mudanca);
       });
     } catch (erro) {
       if (erro instanceof ExpiracaoNaoAplicada) return { tipo: 'sem_efeito' };

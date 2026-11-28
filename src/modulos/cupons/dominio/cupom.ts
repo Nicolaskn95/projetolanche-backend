@@ -51,13 +51,14 @@ export type AvaliacaoCupom =
       readonly cupomId: string;
       readonly codigo: string;
       readonly desconto: number;
+      /** Copiado na linha de `usos_cupom` reservada (seção 4.15). */
+      readonly umUsoPorCliente: boolean;
     }
   | { readonly tipo: 'invalido'; readonly mensagem: string };
 
-const recusa = (mensagem: string): AvaliacaoCupom => ({
-  tipo: 'invalido',
-  mensagem,
-});
+/** Cupom recusado, com o motivo: serve à avaliação e à reserva (seções 11.28 e 11.29). */
+export const recusa = (mensagem: string) =>
+  ({ tipo: 'invalido', mensagem }) as const;
 
 /** `AAAA-MM-DD` em `DD/MM/AAAA`, como o lojista e o cliente leem. */
 function dataParaLeitura(data: string): string {
@@ -73,13 +74,28 @@ export function calcularDesconto(
   return Math.min(desconto.valor, subtotal);
 }
 
+/** Linha 4 da seção 11.28; também a recusa da reserva que não coube no limite (seção 11.29). */
+export const MENSAGEM_CUPOM_ESGOTADO = 'Este cupom esgotou.';
+
+/** Linha 6 da seção 11.28: um uso por cliente (seção 5.5). */
+export const MENSAGEM_CUPOM_JA_USADO = 'Você já usou este cupom.';
+
+/** Seção 5.6: o cliente vê exatamente o que mudou (texto da seção 11.29). */
+export function mensagemDescontoMudou(
+  codigo: string,
+  desconto: { readonly esperado: number; readonly calculado: number },
+): string {
+  const [de, para] = [desconto.esperado, desconto.calculado].map(formatarReais);
+  return `O desconto do cupom ${codigo} mudou de ${de} para ${para}.`;
+}
+
 /**
  * Motivo da recusa do cupom, ou `undefined` quando vale. Para no primeiro motivo, na ordem da
- * seção 11.28 do ARQUITETURA.md (a linha 6, "já usou", entra com a reserva do uso, B40).
- * `hoje` é a data civil de hoje no fuso da loja.
+ * seção 11.28 do ARQUITETURA.md. `hoje` é a data civil de hoje no fuso da loja.
  */
 function motivoDaRecusa(
   cupom: Cupom,
+  usoDoCliente: boolean,
   subtotal: number,
   hoje: string,
 ): string | undefined {
@@ -88,7 +104,7 @@ function motivoDaRecusa(
     return `Este cupom venceu em ${dataParaLeitura(cupom.validoAte)}.`;
   }
   if (cupom.limiteUsos !== null && cupom.usosRealizados >= cupom.limiteUsos) {
-    return 'Este cupom esgotou.';
+    return MENSAGEM_CUPOM_ESGOTADO;
   }
   if (subtotal < cupom.subtotalMinimo) {
     return (
@@ -96,23 +112,30 @@ function motivoDaRecusa(
       `Faltam ${formatarReais(cupom.subtotalMinimo - subtotal)}.`
     );
   }
+  if (cupom.umUsoPorCliente && usoDoCliente) return MENSAGEM_CUPOM_JA_USADO;
   return undefined;
 }
 
-/** O cupom vale para este subtotal neste instante (a validade conta o dia no fuso da loja)? Função pura (RNF14). */
+/**
+ * O cupom vale para este subtotal neste instante (a validade conta o dia no fuso da loja)? Função
+ * pura (RNF14). `usoDoCliente`: o WhatsApp do pedido já tem uso reservado neste cupom (`usos_cupom`);
+ * só pesa com `umUsoPorCliente`, e conta também os usos de antes de a opção ser ligada (seção 4.15).
+ */
 export function avaliarCupom(
   cupom: Cupom | null,
+  usoDoCliente: boolean,
   subtotal: number,
   instante: Date,
 ): AvaliacaoCupom {
   if (cupom === null) return recusa('Cupom não encontrado.');
   const hoje = dataCivilNoFuso(instante, FUSO_HORARIO_PADRAO);
-  const motivo = motivoDaRecusa(cupom, subtotal, hoje);
+  const motivo = motivoDaRecusa(cupom, usoDoCliente, subtotal, hoje);
   if (motivo !== undefined) return recusa(motivo);
   return {
     tipo: 'valido',
     cupomId: cupom.id,
     codigo: cupom.codigo,
     desconto: calcularDesconto(cupom.desconto, subtotal),
+    umUsoPorCliente: cupom.umUsoPorCliente,
   };
 }

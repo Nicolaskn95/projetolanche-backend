@@ -5,11 +5,25 @@ import type { AvaliacaoCupom } from '../../dominio/cupom';
 export interface PedidoParaCupom {
   /** Como digitado; a comparação é sem diferenciar maiúsculas. */
   readonly codigo: string;
-  /** `null` quando ainda não informado; a conferência "um uso por cliente" entra em B40. */
+  /** `null` quando ainda não informado: a conferência "um uso por cliente" fica de fora (seção 11.28). */
   readonly whatsapp: string | null;
   /** Subtotal em centavos, antes do desconto e sem a taxa. */
   readonly subtotal: number;
 }
+
+/** O cupom já avaliado no pedido, a reservar na transação da gravação (seção 11.29, passo 9). */
+export interface ReservaDeCupom {
+  readonly cupomId: string;
+  readonly pedidoId: string;
+  readonly whatsapp: string;
+  readonly subtotal: number;
+  /** O desconto calculado no passo 6a; a reserva reavalia e recusa se mudou. */
+  readonly desconto: number;
+}
+
+export type ResultadoReserva =
+  | { readonly tipo: 'reservado' }
+  | { readonly tipo: 'invalido'; readonly mensagem: string };
 
 /**
  * Porta do módulo cupons para o checkout e para a criação do pedido (ARQUITETURA-BACKEND.md,
@@ -21,6 +35,24 @@ export interface CuponsParaPedido {
     pedido: PedidoParaCupom,
     instante: Date,
   ): Promise<AvaliacaoCupom>;
+  /**
+   * Dentro da unidade de trabalho do pedido: relê e reavalia o cupom, soma o uso só se couber no
+   * limite e grava a linha de `usos_cupom` (seção 11.29). Pedidos simultâneos não passam do limite.
+   */
+  reservar(
+    tenantId: TenantId,
+    reserva: ReservaDeCupom,
+    instante: Date,
+  ): Promise<ResultadoReserva>;
+  /**
+   * Dentro da unidade de trabalho da mudança para Recusado ou Cancelado: remove o uso do pedido e,
+   * só se havia um, desconta do cupom. Cupom excluído ou uso já devolvido: nada a fazer, sem erro.
+   */
+  devolver(
+    tenantId: TenantId,
+    cupomId: string,
+    pedidoId: string,
+  ): Promise<void>;
 }
 
 export const CUPONS_PARA_PEDIDO = Symbol('CUPONS_PARA_PEDIDO');

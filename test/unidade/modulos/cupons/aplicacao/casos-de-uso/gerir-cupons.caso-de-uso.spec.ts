@@ -7,6 +7,8 @@ import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-ap
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { GerirCupons } from '../../../../../../src/modulos/cupons/aplicacao/casos-de-uso/gerir-cupons.caso-de-uso';
 import { RepositorioCuponsMemoria } from '../../../../../apoio/repositorio-cupons.memoria';
+import { RepositorioUsosCupomMemoria } from '../../../../../apoio/repositorio-usos-cupom.memoria';
+import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
 
 const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
 const BETO = tenantIdDe('bbbbbbbbbbbbbbbbbbbbbbbb');
@@ -31,9 +33,50 @@ async function erroDe(promessa: Promise<unknown>): Promise<ErroAplicacao> {
 
 describe('GerirCupons (cupons do painel, RF27 e seção 5.5)', () => {
   let gerir: GerirCupons;
+  let usos: RepositorioUsosCupomMemoria;
+  let unidade: UnidadeTrabalhoFalsa;
 
   beforeEach(() => {
-    gerir = new GerirCupons(new RepositorioCuponsMemoria());
+    usos = new RepositorioUsosCupomMemoria();
+    unidade = new UnidadeTrabalhoFalsa();
+    gerir = new GerirCupons(new RepositorioCuponsMemoria(), usos, unidade);
+  });
+
+  it('B40, seção 4.16: excluir o cupom remove, na mesma unidade de trabalho, só os usos dele', async () => {
+    const { id } = await gerir.criar(ANA, BEMVINDO);
+    const outro = await gerir.criar(ANA, { ...BEMVINDO, codigo: 'OUTRO' });
+    const uso = {
+      pedidoId: 'p1',
+      clienteWhatsapp: '13999990000',
+      umUsoPorCliente: true,
+    };
+    await usos.inserir(ANA, { ...uso, cupomId: id });
+    await usos.inserir(ANA, { ...uso, pedidoId: 'p2', cupomId: outro.id });
+    await usos.inserir(BETO, { ...uso, pedidoId: 'p3', cupomId: id });
+    let dentroDaUnidade = false;
+    const remover = usos.removerDoCupom.bind(usos);
+    usos.removerDoCupom = (tenantId, cupomId) => {
+      dentroDaUnidade = unidade.emAndamento;
+      return remover(tenantId, cupomId);
+    };
+
+    await gerir.excluir(ANA, id);
+
+    expect(dentroDaUnidade).toBe(true);
+    expect(usos.usos.map((u) => u.pedidoId)).toEqual(['p2', 'p3']);
+  });
+
+  it('excluir cupom inexistente não remove uso algum', async () => {
+    await usos.inserir(ANA, {
+      cupomId: INEXISTENTE,
+      pedidoId: 'p1',
+      clienteWhatsapp: '13999990000',
+      umUsoPorCliente: false,
+    });
+
+    await erroDe(gerir.excluir(ANA, INEXISTENTE));
+
+    expect(usos.usos).toHaveLength(1);
   });
 
   it('cria o cupom ativo, com zero usos e o código em maiúsculas, no formato do contrato', async () => {
