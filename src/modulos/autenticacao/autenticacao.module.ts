@@ -43,6 +43,7 @@ import {
   HASH_SENHA,
   type HashSenha,
 } from './aplicacao/portas/hash-senha.porta';
+import { LOJISTAS_DA_LOJA } from './aplicacao/portas/lojistas-da-loja.porta';
 import {
   REPOSITORIO_SESSOES,
   type RepositorioSessoes,
@@ -107,6 +108,7 @@ import {
       MODELO_TOKENS_REDEFINICAO,
       RepositorioTokensRedefinicaoMongodb,
     ),
+    { provide: LOJISTAS_DA_LOJA, useExisting: REPOSITORIO_USUARIOS },
     { provide: HASH_SENHA, useClass: HashSenhaArgon2 },
     {
       provide: TOKENS_OPACOS,
@@ -284,5 +286,6 @@ import {
         ),
     },
   ],
+  exports: [LOJISTAS_DA_LOJA],
 })
 export class AutenticacaoModule {}

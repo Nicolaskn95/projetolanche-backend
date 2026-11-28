@@ -8,6 +8,7 @@ import { FilasModule } from './compartilhado/filas/filas.module';
 import { LimiteRequisicoesModule } from './compartilhado/limite-requisicoes/limite-requisicoes.module';
 import { TempoModule } from './compartilhado/tempo/tempo.module';
 import { TokensModule } from './compartilhado/tokens/tokens.module';
+import { AdministracaoModule } from './modulos/administracao/administracao.module';
 import { AssinaturasModule } from './modulos/assinaturas/assinaturas.module';
 import { AutenticacaoModule } from './modulos/autenticacao/autenticacao.module';
 import { CardapioModule } from './modulos/cardapio/cardapio.module';
@@ -33,6 +34,7 @@ import { WhatsappModule } from './modulos/whatsapp/whatsapp.module';
     SaudeModule,
     AutenticacaoModule,
     AssinaturasModule,
+    AdministracaoModule,
     LojasModule,
     CardapioModule,
     CuponsModule,

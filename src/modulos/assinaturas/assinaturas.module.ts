@@ -13,6 +13,8 @@ import { GerirPlanos } from './aplicacao/casos-de-uso/gerir-planos.caso-de-uso';
 import { ListarPlanosDisponiveis } from './aplicacao/casos-de-uso/listar-planos-disponiveis.caso-de-uso';
 import { ObterAssinatura } from './aplicacao/casos-de-uso/obter-assinatura.caso-de-uso';
 import { VarrerAssinaturas } from './aplicacao/casos-de-uso/varrer-assinaturas.caso-de-uso';
+import { ServicoAssinaturasParaAdministracao } from './aplicacao/assinaturas-para-administracao.servico';
+import { ASSINATURAS_PARA_ADMINISTRACAO } from './aplicacao/portas/assinaturas-para-administracao.porta';
 import {
   ASSINATURAS_PARA_CADASTRO,
   REPOSITORIO_ASSINATURAS,
@@ -67,6 +69,14 @@ import { RepositorioPlanosMongodb } from './infraestrutura/saida/repositorio-pla
       useExisting: REPOSITORIO_ASSINATURAS,
     },
     {
+      provide: ASSINATURAS_PARA_ADMINISTRACAO,
+      inject: [REPOSITORIO_ASSINATURAS, REPOSITORIO_PLANOS],
+      useFactory: (
+        assinaturas: RepositorioAssinaturas,
+        planos: RepositorioPlanos,
+      ) => new ServicoAssinaturasParaAdministracao(assinaturas, planos),
+    },
+    {
       provide: GerirPlanos,
       inject: [REPOSITORIO_PLANOS],
       useFactory: (repositorio: RepositorioPlanos) =>
@@ -102,6 +112,6 @@ import { RepositorioPlanosMongodb } from './infraestrutura/saida/repositorio-pla
     },
     ConsumidorVencimentoAssinaturas,
   ],
-  exports: [ASSINATURAS_PARA_CADASTRO],
+  exports: [ASSINATURAS_PARA_CADASTRO, ASSINATURAS_PARA_ADMINISTRACAO],
 })
 export class AssinaturasModule {}

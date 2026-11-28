@@ -17,6 +17,11 @@ export interface AssinaturasParaCadastro {
 export interface RepositorioAssinaturas extends AssinaturasParaCadastro {
   /** A assinatura da loja; a em teste, se a loja ainda não tinha (loja anterior à etapa 6). */
   obterOuCriar(tenantId: TenantId, lojaCriadaEm: Date): Promise<Assinatura>;
+  /**
+   * As assinaturas gravadas das lojas, numa consulta só; a loja sem assinatura não aparece. Só para
+   * a lista do Super Admin (seção 4.14).
+   */
+  listarPorLojas(tenantIds: readonly TenantId[]): Promise<Assinatura[]>;
 }
 
 export const REPOSITORIO_ASSINATURAS = Symbol('REPOSITORIO_ASSINATURAS');

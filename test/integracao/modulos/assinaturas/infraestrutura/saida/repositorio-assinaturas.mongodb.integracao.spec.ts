@@ -114,4 +114,14 @@ describe('RepositorioAssinaturasMongodb (MongoDB de teste; RF32, RNF14)', () => 
       modelo.updateOne({ tenantId: BIA }, { idMercadoPago: 'mp-1' }),
     ).rejects.toMatchObject({ code: 11000 });
   });
+
+  it('listarPorLojas traz só as assinaturas gravadas das lojas pedidas', async () => {
+    const CIA = tenantIdDe('cccccccccccccccccccccccc');
+    await repositorio.obterOuCriar(ANA, CRIADA_ANA);
+    await repositorio.obterOuCriar(BIA, CRIADA_BIA);
+
+    const lidas = await repositorio.listarPorLojas([ANA, CIA]);
+
+    expect(lidas.map((a) => a.tenantId)).toEqual([ANA]);
+  });
 });

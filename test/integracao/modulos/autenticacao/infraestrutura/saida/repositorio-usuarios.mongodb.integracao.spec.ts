@@ -177,4 +177,26 @@ describe('RepositorioUsuariosMongodb (MongoDB de teste)', () => {
       );
     });
   });
+
+  it('RF14, RNF14: listarPorLojas traz só os lojistas das lojas pedidas, e nunca o Super Admin', async () => {
+    const outra = tenantIdDe('ffffffffffffffffffffffff');
+    await repositorio.inserirLojista(lojista);
+    await repositorio.inserirLojista({
+      ...lojista,
+      nome: 'Beto',
+      email: normalizarEmail('beto@exemplo.com'),
+      tenantId: outra,
+    });
+    await repositorio.inserirSuperAdmin({
+      nome: 'Root',
+      email: normalizarEmail('root@exemplo.com'),
+      senhaHash: 'h',
+      papel: 'super_admin',
+    });
+
+    expect(await repositorio.listarPorLojas([TENANT])).toEqual([
+      { tenantId: TENANT, nome: 'Ana', email: 'ana@exemplo.com' },
+    ]);
+    expect(await repositorio.listarPorLojas([])).toEqual([]);
+  });
 });

@@ -1,3 +1,4 @@
+import type { LojistaDaLoja } from '../../src/modulos/autenticacao/aplicacao/portas/lojistas-da-loja.porta';
 import type { RepositorioUsuarios } from '../../src/modulos/autenticacao/aplicacao/portas/repositorio-usuarios.porta';
 import { emailJaCadastrado } from '../../src/modulos/autenticacao/dominio/erros-autenticacao';
 import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
@@ -71,5 +72,21 @@ export class RepositorioUsuariosMemoria implements RepositorioUsuarios {
         : usuario,
     );
     return Promise.resolve();
+  }
+
+  listarPorLojas(tenantIds: readonly TenantId[]): Promise<LojistaDaLoja[]> {
+    return Promise.resolve(
+      this.usuarios.flatMap((usuario) =>
+        usuario.papel === 'lojista' && tenantIds.includes(usuario.tenantId)
+          ? [
+              {
+                tenantId: usuario.tenantId,
+                nome: usuario.nome,
+                email: usuario.email,
+              },
+            ]
+          : [],
+      ),
+    );
   }
 }

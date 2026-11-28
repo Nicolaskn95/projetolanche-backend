@@ -144,6 +144,8 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
 
 lojasEsquema.index({ slug: 1 }, { unique: true });
 lojasEsquema.index({ situacao: 1 });
+// Lista de lojas do Super Admin (seção 4.2, B49).
+lojasEsquema.index({ criadoEm: -1, _id: -1 });
 // Único só quando é texto: lojas sem token (ou com `null`) não colidem (seção 4.2).
 lojasEsquema.index(
   { 'whatsapp.tokenWebhookHash': 1 },

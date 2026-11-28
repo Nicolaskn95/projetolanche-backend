@@ -59,4 +59,11 @@ export class RepositorioAssinaturasMongodb
     }
     return paraAssinatura(documento);
   }
+
+  async listarPorLojas(tenantIds: readonly TenantId[]): Promise<Assinatura[]> {
+    const documentos = await this.modelo
+      .find({ tenantId: { $in: tenantIds } })
+      .lean();
+    return documentos.map(paraAssinatura);
+  }
 }

@@ -12,6 +12,9 @@ export class RepositorioAssinaturasMemoria implements RepositorioAssinaturas {
   /** Chamado antes de cada gravação; o teste o usa para ver se ela ocorre dentro da transação. */
   aoGravar: () => void = () => undefined;
 
+  /** Quantas vezes `listarPorLojas` foi chamado. */
+  consultasPorLojas = 0;
+
   criarEmTeste(tenantId: TenantId, lojaCriadaEm: Date): Promise<boolean> {
     this.aoGravar();
     if (this.assinaturas.some((a) => a.tenantId === tenantId)) {
@@ -27,5 +30,12 @@ export class RepositorioAssinaturasMemoria implements RepositorioAssinaturas {
   ): Promise<Assinatura> {
     await this.criarEmTeste(tenantId, lojaCriadaEm);
     return this.assinaturas.find((a) => a.tenantId === tenantId)!;
+  }
+
+  listarPorLojas(tenantIds: readonly TenantId[]): Promise<Assinatura[]> {
+    this.consultasPorLojas += 1;
+    return Promise.resolve(
+      this.assinaturas.filter((a) => tenantIds.includes(a.tenantId)),
+    );
   }
 }

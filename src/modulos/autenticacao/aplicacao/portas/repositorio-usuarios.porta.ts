@@ -7,8 +7,9 @@ import type {
   UsuarioSuperAdmin,
   UsuarioSuperAdminNovo,
 } from '../../dominio/usuario';
+import type { LojistasDaLojaConsulta } from './lojistas-da-loja.porta';
 
-export interface RepositorioUsuarios {
+export interface RepositorioUsuarios extends LojistasDaLojaConsulta {
   /** Grava o lojista novo. E-mail já usado: erro EMAIL_JA_CADASTRADO. */
   inserirLojista(usuario: UsuarioLojistaNovo): Promise<UsuarioLojista>;
   /** Grava o Super Admin, sem tenantId. E-mail já usado: erro EMAIL_JA_CADASTRADO. */

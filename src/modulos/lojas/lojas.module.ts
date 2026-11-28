@@ -10,6 +10,7 @@ import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import { RESOLUCAO_TENANT } from '../../compartilhado/tenant/resolucao-tenant.porta';
 import { CONEXAO_PIX_LOJA } from './aplicacao/portas/conexao-pix-loja.porta';
 import { CONEXAO_WHATSAPP_LOJA } from './aplicacao/portas/conexao-whatsapp-loja.porta';
+import { LOJAS_PARA_ADMINISTRACAO } from './aplicacao/portas/lojas-para-administracao.porta';
 import { LOJAS_PARA_PEDIDO } from './aplicacao/portas/lojas-para-pedido.porta';
 import { LOJAS_PUBLICAS } from './aplicacao/portas/lojas-publicas.porta';
 import { SITUACAO_LOJA } from './aplicacao/portas/situacao-loja.porta';
@@ -22,6 +23,7 @@ import { ServicoLojas } from './aplicacao/servico-lojas';
 import { ServicoLojasParaPedido } from './aplicacao/servico-lojas-para-pedido';
 import { ServicoLojasPublicas } from './aplicacao/servico-lojas-publicas';
 import { ConexaoWhatsappLojaMongodb } from './infraestrutura/saida/conexao-whatsapp-loja.mongodb';
+import { LojasParaAdministracaoMongodb } from './infraestrutura/saida/lojas-para-administracao.mongodb';
 import { SituacaoLojaMongodb } from './infraestrutura/saida/situacao-loja.mongodb';
 import { LojaControlador } from './infraestrutura/entrada/loja.controlador';
 import {
@@ -57,6 +59,11 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       ConexaoWhatsappLojaMongodb,
     ),
     provedorRepositorio(SITUACAO_LOJA, MODELO_LOJAS, SituacaoLojaMongodb),
+    provedorRepositorio(
+      LOJAS_PARA_ADMINISTRACAO,
+      MODELO_LOJAS,
+      LojasParaAdministracaoMongodb,
+    ),
     {
       provide: LOJAS,
       inject: [REPOSITORIO_LOJAS],
@@ -95,6 +102,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
     CONEXAO_PIX_LOJA,
     CONEXAO_WHATSAPP_LOJA,
     SITUACAO_LOJA,
+    LOJAS_PARA_ADMINISTRACAO,
   ],
 })
 export class LojasModule {}

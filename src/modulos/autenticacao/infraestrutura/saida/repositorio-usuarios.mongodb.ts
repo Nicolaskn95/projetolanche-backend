@@ -3,7 +3,11 @@ import type { HydratedDocument } from 'mongoose';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
-import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../compartilhado/tenant/tenant-id';
+import type { LojistaDaLoja } from '../../aplicacao/portas/lojistas-da-loja.porta';
 import type { RepositorioUsuarios } from '../../aplicacao/portas/repositorio-usuarios.porta';
 import { emailJaCadastrado } from '../../dominio/erros-autenticacao';
 import {
@@ -65,5 +69,19 @@ export class RepositorioUsuariosMongodb
     senhaHash: string,
   ): Promise<void> {
     await this.modelo.updateOne({ _id: id, tenantId }, { $set: { senhaHash } });
+  }
+
+  async listarPorLojas(
+    tenantIds: readonly TenantId[],
+  ): Promise<LojistaDaLoja[]> {
+    const lojistas = await this.modelo
+      .find({ tenantId: { $in: tenantIds }, papel: 'lojista' })
+      .select({ tenantId: 1, nome: 1, email: 1 })
+      .lean();
+    return lojistas.map(({ tenantId, nome, email }) => ({
+      tenantId: tenantIdDe(String(tenantId)),
+      nome,
+      email,
+    }));
   }
 }
