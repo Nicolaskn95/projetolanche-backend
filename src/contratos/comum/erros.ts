@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-/** Códigos de erro das etapas 0 a 4. Novos códigos são acrescentados aqui a cada etapa. */
+/** Códigos de erro das etapas 0 a 5. Novos códigos são acrescentados aqui a cada etapa. */
 export const CODIGOS_ERRO = [
   // Genéricos
   'VALIDACAO',
@@ -58,6 +58,11 @@ export const CODIGOS_ERRO = [
   'TOKEN_WEBHOOK_INVALIDO',
   'ENTREGADOR_NAO_ENCONTRADO',
   'ENTREGADOR_INATIVO',
+  // Etapa 5 - Cupons e clientes (RF13, RF18, RF27, seções 5.5 e 5.6)
+  'CUPOM_NAO_ENCONTRADO',
+  'CUPOM_CODIGO_DUPLICADO',
+  'CUPOM_INVALIDO',
+  'CLIENTE_NAO_ENCONTRADO',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -117,6 +122,10 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   TOKEN_WEBHOOK_INVALIDO: 401,
   ENTREGADOR_NAO_ENCONTRADO: 404,
   ENTREGADOR_INATIVO: 422,
+  CUPOM_NAO_ENCONTRADO: 404,
+  CUPOM_CODIGO_DUPLICADO: 409,
+  CUPOM_INVALIDO: 422,
+  CLIENTE_NAO_ENCONTRADO: 404,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

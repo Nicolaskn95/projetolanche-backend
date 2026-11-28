@@ -679,6 +679,20 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
       }
     });
 
+    it('B38, seção 11.32: pedido com cupom responde 422 CUPOM_INVALIDO no campo cupom.codigo, sem criar pedido nem consumir número', async () => {
+      const erro = erroDa(
+        await enviar(
+          'lanche-ped-ana',
+          entrada({ cupom: { codigo: 'BEMVINDO', descontoEsperado: 500 } }),
+        ),
+        422,
+        'CUPOM_INVALIDO',
+      );
+      expect(erro.mensagem).toBe('Cupom não encontrado.');
+      expect(erro.detalhes.map((d) => d.campo)).toEqual(['cupom.codigo']);
+      await nadaGravado();
+    });
+
     it('seção 5.3: troco para menos que o total responde 422 TROCO_INSUFICIENTE no campo do troco', async () => {
       const erro = erroDa(
         await enviar(

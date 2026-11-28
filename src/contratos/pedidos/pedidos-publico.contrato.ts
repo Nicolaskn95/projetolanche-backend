@@ -1,6 +1,7 @@
 /**
  * Etapa 2 - Pedido pelo cliente final: checkout (RF03 a RF06, RF16, RF20, RF25, seção 5.6, RNF10),
  * página de acompanhamento (RF17) e cancelamento pelo cliente (RF19).
+ * Etapa 5 - Cupom de desconto no checkout (RF18, seções 5.2, 5.5 e 5.6; ARQUITETURA.md, seção 11.29).
  *
  * Rotas públicas, com a loja identificada pelo slug (RNF03, RNF08). Na página de acompanhamento, o
  * pedido é procurado pelo token **dentro** da loja do slug: token de outra loja é PEDIDO_NAO_ENCONTRADO.
@@ -11,6 +12,7 @@ import { MAXIMO_GRUPOS_POR_PRODUTO, MAXIMO_OPCOES_POR_GRUPO } from '../cardapio/
 import { parametrosLojaPublicaSchema } from '../cardapio/cardapio-publico.contrato';
 import { centavosSchema, idSchema, telefoneSchema } from '../comum/primitivos';
 import type { DefinicaoRota } from '../comum/rotas';
+import { codigoCupomSchema } from '../cupons/cupons.contrato';
 import {
   enderecoEntregaSchema,
   MAXIMO_ITENS_POR_PEDIDO,
@@ -99,6 +101,20 @@ export const pagamentoPedidoEntradaSchema = z.discriminatedUnion('forma', [
 ]);
 export type PagamentoPedidoEntrada = z.infer<typeof pagamentoPedidoEntradaSchema>;
 
+/**
+ * Etapa 5 (RF18): o cupom aplicado no checkout. Um cupom por pedido (seção 5.5).
+ */
+export const cupomPedidoEntradaSchema = z.object({
+  codigo: codigoCupomSchema,
+  /**
+   * Desconto que o cliente viu, em centavos: o `desconto` de `rotaValidarCupom`. **Não entra no cálculo** (RNF08): o
+   * servidor calcula o desconto pelo cupom e pelo subtotal do cardápio e, se for diferente deste, recusa com
+   * CUPOM_INVALIDO para o cliente ver o desconto novo (seção 5.6).
+   */
+  descontoEsperado: centavosSchema,
+});
+export type CupomPedidoEntrada = z.infer<typeof cupomPedidoEntradaSchema>;
+
 export const criarPedidoEntradaSchema = z.object({
   /**
    * Chave de idempotência (RNF10: "chave de idempotência gerada no checkout"), gerada no navegador com
@@ -113,6 +129,8 @@ export const criarPedidoEntradaSchema = z.object({
     .max(MAXIMO_ITENS_POR_PEDIDO, 'O pedido aceita no máximo 50 itens.'),
   entrega: entregaPedidoEntradaSchema,
   pagamento: pagamentoPedidoEntradaSchema,
+  /** Etapa 5 (RF18). Ausente ou `null`: pedido sem cupom. */
+  cupom: cupomPedidoEntradaSchema.nullable().optional(),
 });
 export type CriarPedidoEntrada = z.infer<typeof criarPedidoEntradaSchema>;
 
@@ -140,10 +158,12 @@ export const rotaCriarPedido = {
     'Recalcula tudo no servidor (seção 5.2, RNF08) e confere, nesta ordem (ARQUITETURA.md, seção 11.10): loja ' +
     'recebendo pedidos (LOJA_INDISPONIVEL, RF20), bairro atendido no Delivery (BAIRRO_NAO_ATENDIDO, RF20), itens, ' +
     'opções e preços iguais aos que o cliente viu (CARRINHO_DESATUALIZADO, seção 5.6, com um detalhe por item no ' +
-    'campo `itens.<i>`), pedido mínimo sobre o subtotal, só no Delivery (PEDIDO_MINIMO_NAO_ATINGIDO, RF25, dúvida ' +
-    'E2-5), troco (TROCO_INSUFICIENTE, seção 5.3, campo `pagamento.trocoPara`), PIX com a loja conectada ' +
+    'campo `itens.<i>`), cupom valendo e com o desconto que o cliente viu (CUPOM_INVALIDO, RF18, seção 5.6, etapa 5, ' +
+    'ARQUITETURA.md, seção 11.29), pedido mínimo sobre o subtotal, só no Delivery (PEDIDO_MINIMO_NAO_ATINGIDO, ' +
+    'RF25, dúvida E2-5), troco (TROCO_INSUFICIENTE, seção 5.3, campo `pagamento.trocoPara`), PIX com a loja conectada ' +
     '(PIX_INDISPONIVEL, RF06, RF29, campo `pagamento.forma`) e a cobrança gerada no provedor ' +
-    '(PROVEDOR_PIX_INDISPONIVEL; repetir com a mesma chave é seguro). Nenhum erro cria pedido. ' +
+    '(PROVEDOR_PIX_INDISPONIVEL; repetir com a mesma chave é seguro). Com cupom, reserva o uso na mesma transação ' +
+    'do pedido (seção 5.5); o uso é devolvido quando o pedido for Cancelado ou Recusado. Nenhum erro cria pedido. ' +
     'Idempotente (RNF10): uma `chaveIdempotencia` já usada na loja devolve 201 com o pedido já criado, sem conferir ' +
     'nada de novo. Sujeita a limite de requisições por IP (RNF08).',
   entrada: { parametros: parametrosLojaPublicaSchema, corpo: criarPedidoEntradaSchema },
@@ -154,6 +174,7 @@ export const rotaCriarPedido = {
     'LOJA_INDISPONIVEL',
     'BAIRRO_NAO_ATENDIDO',
     'CARRINHO_DESATUALIZADO',
+    'CUPOM_INVALIDO',
     'PEDIDO_MINIMO_NAO_ATINGIDO',
     'TROCO_INSUFICIENTE',
     'PIX_INDISPONIVEL',
@@ -185,7 +206,8 @@ export const rotaCancelarPedidoCliente = {
     'responde TRANSICAO_STATUS_INVALIDA com a mensagem para falar com a loja (RF19). Avisa o painel e a página de ' +
     'acompanhamento em tempo real. Etapa 3: em `aguardando_pagamento`, o pagamento PIX passa a `cancelado` (um ' +
     'pagamento que chegar depois é estornado, seção 5.4); em `novo` com PIX pago, pede o estorno integral ' +
-    '(seção 5.4, ARQUITETURA.md, seção 11.19).',
+    '(seção 5.4, ARQUITETURA.md, seção 11.19). Etapa 5: pedido com cupom devolve o uso na mesma transação ' +
+    '(seção 5.5, ARQUITETURA.md, seção 11.29).',
   entrada: { parametros: parametrosPedidoPublicoSchema },
   saida: { status: 200, corpo: pedidoPublicoSchema },
   erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'PEDIDO_NAO_ENCONTRADO', 'TRANSICAO_STATUS_INVALIDA'],

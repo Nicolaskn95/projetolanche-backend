@@ -14,6 +14,8 @@
  *   pública (RF06, RF29)
  * - Etapa 4: whatsapp (RF30, RNF04), entregadores (RF28); entregador acrescentado a pedidos (RF28) e
  *   `whatsapp:atualizado` ao tempo real (RF30)
+ * - Etapa 5: cupons (RF27), cupom-publico (RF18), clientes (RF13); cupom acrescentado à criação do pedido (RF18).
+ *   Faturamento do RF13 e cupom percentual: pendentes das dúvidas E5-1 a E5-4 (ARQUITETURA.md, seção 12.9)
  */
 
 // Base comum
@@ -47,3 +49,8 @@ export * from './pagamentos/pagamentos.contrato';
 // Etapa 4
 export * from './whatsapp/whatsapp.contrato';
 export * from './entregadores/entregadores.contrato';
+
+// Etapa 5
+export * from './cupons/cupons.contrato';
+export * from './cupons/cupom-publico.contrato';
+export * from './clientes/clientes.contrato';

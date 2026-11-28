@@ -447,6 +447,29 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     expect(notificador.recebidos).toHaveLength(0);
   });
 
+  it('B38, seção 11.32: pedido com cupom responde CUPOM_INVALIDO no campo cupom.codigo, sem gravar nem consumir o número', async () => {
+    const erro = await erroDe(
+      criar.executar(
+        'ana',
+        entrada({ cupom: { codigo: 'BEMVINDO', descontoEsperado: 500 } }),
+      ),
+    );
+
+    expect(erro.codigo).toBe('CUPOM_INVALIDO');
+    expect(erro.message).toBe('Cupom não encontrado.');
+    expect(erro.detalhes).toEqual([
+      { campo: 'cupom.codigo', mensagem: 'Cupom não encontrado.' },
+    ]);
+    expect(pedidos.pedidos).toHaveLength(0);
+    expect(contadores.valores.size).toBe(0);
+  });
+
+  it('B38: cupom null cria o pedido como sem cupom', async () => {
+    const pedido = await criar.executar('ana', entrada({ cupom: null }));
+
+    expect(pedido.total).toBe(3500);
+  });
+
   it('slug sem loja: LOJA_NAO_ENCONTRADA', async () => {
     expect((await erroDe(criar.executar('ninguem', entrada()))).codigo).toBe(
       'LOJA_NAO_ENCONTRADA',

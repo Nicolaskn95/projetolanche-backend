@@ -1,4 +1,5 @@
 import type { CriarPedidoEntrada, PedidoPublico } from '../../../../contratos';
+import { fabricaErroDeCampo } from '../../../../compartilhado/erros/erro-de-campo';
 import type { ResolucaoTenant } from '../../../../compartilhado/tenant/resolucao-tenant.porta';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { CardapioParaPedido } from '../../../cardapio/aplicacao/portas/cardapio-para-pedido.porta';
@@ -23,6 +24,17 @@ import {
   ChaveIdempotenciaJaUsada,
   type RepositorioPedidos,
 } from '../portas/repositorio-pedidos.porta';
+
+/**
+ * Até a fatia B40 (seção 11.32) não há cupom a aplicar: o contrato já aceita o campo, e ignorá-lo criaria o
+ * pedido sem o desconto que o cliente viu.
+ */
+const cupomNaoEncontrado = fabricaErroDeCampo(
+  'CUPOM_INVALIDO',
+  'Cupom não encontrado.',
+  'cupom.codigo',
+  'Cupom não encontrado.',
+);
 
 /** O contexto da conferência mais o nome da loja, para a descrição da cobrança PIX. */
 type ContextoDaCriacao = ContextoDoPedido & { readonly nome: string };
@@ -83,6 +95,7 @@ export class CriarPedido {
     tenantId: TenantId,
     entrada: CriarPedidoEntrada,
   ): Promise<PedidoComPagamento> {
+    if (entrada.cupom != null) throw cupomNaoEncontrado();
     const contexto = await this.lerContexto(tenantId, entrada);
     const conferido = conferirPedido(entrada, contexto);
     if (conferido.formaPagamento !== 'pix') {

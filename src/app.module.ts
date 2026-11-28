@@ -10,6 +10,7 @@ import { TempoModule } from './compartilhado/tempo/tempo.module';
 import { TokensModule } from './compartilhado/tokens/tokens.module';
 import { AutenticacaoModule } from './modulos/autenticacao/autenticacao.module';
 import { CardapioModule } from './modulos/cardapio/cardapio.module';
+import { CuponsModule } from './modulos/cupons/cupons.module';
 import { EntregadoresModule } from './modulos/entregadores/entregadores.module';
 import { EntregasModule } from './modulos/entregas/entregas.module';
 import { LojasModule } from './modulos/lojas/lojas.module';
@@ -32,6 +33,7 @@ import { WhatsappModule } from './modulos/whatsapp/whatsapp.module';
     AutenticacaoModule,
     LojasModule,
     CardapioModule,
+    CuponsModule,
     EntregadoresModule,
     EntregasModule,
     PagamentosModule,
