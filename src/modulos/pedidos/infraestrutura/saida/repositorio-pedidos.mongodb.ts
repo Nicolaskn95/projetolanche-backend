@@ -5,6 +5,7 @@ import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-du
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { entidadeDaLoja } from '../../../../compartilhado/banco/entidade-da-loja';
 import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
+import { FUSO_HORARIO_PADRAO } from '../../../../contratos';
 import { filtroDepoisDe } from '../../../../compartilhado/paginacao/filtro-depois-de';
 import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
@@ -14,6 +15,7 @@ import {
   type RepositorioPedidos,
 } from '../../aplicacao/portas/repositorio-pedidos.porta';
 import type { TotalDeEntregas } from '../../dominio/contagem-entregas';
+import type { SomaDoDia } from '../../dominio/faturamento';
 import type { FiltroKanban } from '../../dominio/kanban';
 import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
@@ -155,5 +157,42 @@ export class RepositorioPedidosMongodb
       entregadorId: _id.toString(),
       entregasConcluidas: total,
     }));
+  }
+
+  /** Agregação pelo índice `{ tenantId, concluidoEm }` (seção 4.10); o dia é o do fuso da loja (E5-2 a). */
+  async somarConcluidosPorDia(
+    tenantId: TenantId,
+    inicio: Date,
+    fim: Date,
+  ): Promise<SomaDoDia[]> {
+    const grupos = await this.modelo.aggregate<{
+      _id: string;
+      faturamento: number;
+      taxasEntrega: number;
+      quantidadePedidos: number;
+    }>([
+      {
+        $match: {
+          tenantId: new Types.ObjectId(tenantId),
+          status: 'concluido',
+          concluidoEm: { $gte: inicio, $lt: fim },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            $dateToString: {
+              date: '$concluidoEm',
+              format: '%Y-%m-%d',
+              timezone: FUSO_HORARIO_PADRAO,
+            },
+          },
+          faturamento: { $sum: '$total' },
+          taxasEntrega: { $sum: '$taxaEntrega' },
+          quantidadePedidos: { $sum: 1 },
+        },
+      },
+    ]);
+    return grupos.map(({ _id, ...somas }) => ({ dia: _id, ...somas }));
   }
 }

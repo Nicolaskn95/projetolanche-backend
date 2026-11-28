@@ -12,6 +12,9 @@ import {
   comMudanca,
   type MudancaDeStatus,
 } from '../../src/modulos/pedidos/dominio/mudanca-status';
+import type { SomaDoDia } from '../../src/modulos/pedidos/dominio/faturamento';
+import { dataCivilNoFuso } from '../../src/compartilhado/tempo/data-civil';
+import { FUSO_HORARIO_PADRAO } from '../../src/contratos';
 import type { TotalDeEntregas } from '../../src/modulos/pedidos/dominio/contagem-entregas';
 import type { FiltroKanban } from '../../src/modulos/pedidos/dominio/kanban';
 import type {
@@ -118,6 +121,35 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
         entregasConcluidas,
       })),
     );
+  }
+
+  /** Como a agregação do MongoDB: concluídos em `[inicio, fim)`, somados pelo dia civil de São Paulo. */
+  somarConcluidosPorDia(
+    tenantId: TenantId,
+    inicio: Date,
+    fim: Date,
+  ): Promise<SomaDoDia[]> {
+    const somas = new Map<string, SomaDoDia>();
+    for (const p of this.pedidos) {
+      const quando = p.concluidoEm;
+      if (
+        p.tenantId === tenantId &&
+        p.status === 'concluido' &&
+        quando !== null &&
+        quando >= inicio &&
+        quando < fim
+      ) {
+        const dia = dataCivilNoFuso(quando, FUSO_HORARIO_PADRAO);
+        const atual = somas.get(dia);
+        somas.set(dia, {
+          dia,
+          faturamento: (atual?.faturamento ?? 0) + p.total,
+          taxasEntrega: (atual?.taxasEntrega ?? 0) + p.taxaEntrega,
+          quantidadePedidos: (atual?.quantidadePedidos ?? 0) + 1,
+        });
+      }
+    }
+    return Promise.resolve([...somas.values()]);
   }
 
   listarPorCliente(

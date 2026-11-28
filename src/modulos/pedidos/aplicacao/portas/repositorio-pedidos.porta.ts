@@ -2,6 +2,7 @@ import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { FiltroKanban } from '../../dominio/kanban';
 import type { TotalDeEntregas } from '../../dominio/contagem-entregas';
+import type { SomaDoDia } from '../../dominio/faturamento';
 import type { MudancaDeStatus } from '../../dominio/mudanca-status';
 import type { Pedido, PedidoNovo } from '../../dominio/pedido';
 
@@ -66,6 +67,16 @@ export interface RepositorioPedidos {
     inicioUtc: Date,
     fimExclusivoUtc: Date,
   ): Promise<TotalDeEntregas[]>;
+
+  /**
+   * Por dia civil (fuso `FUSO_HORARIO_PADRAO`), soma de `total` e de `taxaEntrega` e quantidade dos pedidos da
+   * loja `concluido` com `concluidoEm` em `[inicio, fim)` (RF13, E5-2 a E5-3). Dias sem pedido não aparecem.
+   */
+  somarConcluidosPorDia(
+    tenantId: TenantId,
+    inicio: Date,
+    fim: Date,
+  ): Promise<SomaDoDia[]>;
 }
 
 export const REPOSITORIO_PEDIDOS = Symbol('REPOSITORIO_PEDIDOS');
