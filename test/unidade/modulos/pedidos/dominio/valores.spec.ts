@@ -7,7 +7,6 @@ import {
   precoUnitario,
   totalDoItem,
 } from '../../../../../src/modulos/pedidos/dominio/valores';
-import { formatarReais } from '../../../../../src/modulos/pedidos/dominio/reais';
 
 function erroDe(acao: () => unknown): ErroAplicacao {
   try {
@@ -18,19 +17,6 @@ function erroDe(acao: () => unknown): ErroAplicacao {
   }
   throw new Error('nenhum erro lançado');
 }
-
-describe('formatarReais (mensagens em "R$ 1.234,56")', () => {
-  it.each([
-    [0, 'R$ 0,00'],
-    [5, 'R$ 0,05'],
-    [750, 'R$ 7,50'],
-    [2000, 'R$ 20,00'],
-    [123456, 'R$ 1.234,56'],
-    [VALOR_MAXIMO_CENTAVOS, 'R$ 100.000,00'],
-  ])('%i centavos = %s', (centavos, texto) => {
-    expect(formatarReais(centavos)).toBe(texto);
-  });
-});
 
 describe('cálculo do total (seção 5.2)', () => {
   it('soma os adicionais escolhidos ao preço base', () => {

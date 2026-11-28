@@ -104,6 +104,14 @@ describe('RepositorioCuponsMongodb (MongoDB de teste)', () => {
     expect(await repositorio.listar(ANA)).toEqual([inativo, segundo]);
   });
 
+  it('RNF14: busca pelo código só na loja pedida', async () => {
+    const deAna = await repositorio.inserir(ANA, BEMVINDO);
+
+    expect(await repositorio.buscarPorCodigo(ANA, 'BEMVINDO')).toEqual(deAna);
+    expect(await repositorio.buscarPorCodigo(BETO, 'BEMVINDO')).toBeNull();
+    expect(await repositorio.buscarPorCodigo(ANA, 'OUTRO')).toBeNull();
+  });
+
   it('seção 5.5: código repetido na loja é CUPOM_CODIGO_DUPLICADO; em outra loja é aceito', async () => {
     await repositorio.inserir(ANA, BEMVINDO);
 

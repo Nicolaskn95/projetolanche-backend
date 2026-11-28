@@ -5,6 +5,8 @@ import type { Cupom, DadosCupom } from '../../dominio/cupom';
 export interface RepositorioCupons {
   /** Todos os cupons da loja, ativos e inativos, na ordem de cadastro. */
   listar(tenantId: TenantId): Promise<Cupom[]>;
+  /** O cupom da loja com este código já normalizado; `null` se não existe nessa loja. */
+  buscarPorCodigo(tenantId: TenantId, codigo: string): Promise<Cupom | null>;
   /** Grava o cupom novo, ativo e com zero usos. Código repetido na loja: CUPOM_CODIGO_DUPLICADO. */
   inserir(tenantId: TenantId, dados: DadosCupom): Promise<Cupom>;
   /**

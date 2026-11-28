@@ -8,7 +8,7 @@ import {
   fabricaErro,
 } from '../../../compartilhado/erros/erro-aplicacao';
 import { fabricaErroDeCampo } from '../../../compartilhado/erros/erro-de-campo';
-import { formatarReais } from './reais';
+import { formatarReais } from '../../../compartilhado/formatacao/reais';
 
 /** Erros de negócio da criação do pedido (ARQUITETURA.md, seção 11.10). */
 

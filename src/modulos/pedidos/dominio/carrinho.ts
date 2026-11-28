@@ -6,7 +6,7 @@ import type {
 } from '../../../contratos';
 import type { ProdutoParaPedido } from '../../cardapio/dominio/produto-para-pedido';
 import { carrinhoDesatualizado } from './erros-pedido';
-import { formatarReais } from './reais';
+import { formatarReais } from '../../../compartilhado/formatacao/reais';
 import { precoUnitario, totalDoItem } from './valores';
 
 /**

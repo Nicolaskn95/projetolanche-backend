@@ -20,6 +20,13 @@ export class RepositorioCuponsMemoria implements RepositorioCupons {
     return Promise.resolve(this.daLoja(tenantId).map((r) => r.cupom));
   }
 
+  buscarPorCodigo(tenantId: TenantId, codigo: string): Promise<Cupom | null> {
+    return Promise.resolve(
+      this.daLoja(tenantId).find((r) => r.cupom.codigo === codigo)?.cupom ??
+        null,
+    );
+  }
+
   inserir(tenantId: TenantId, dados: DadosCupom): Promise<Cupom> {
     if (this.codigoUsado(tenantId, dados.codigo, undefined)) {
       return Promise.reject(cupomCodigoDuplicado());

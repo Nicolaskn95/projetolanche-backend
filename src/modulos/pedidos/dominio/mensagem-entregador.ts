@@ -1,5 +1,5 @@
 import type { EnderecoEntrega, FormaPagamento } from '../../../contratos';
-import { formatarReais } from './reais';
+import { formatarReais } from '../../../compartilhado/formatacao/reais';
 
 /** O que o texto da mensagem ao entregador usa, já lido do pedido e da loja (seção 11.25). */
 export interface DadosDaMensagemEntregador {

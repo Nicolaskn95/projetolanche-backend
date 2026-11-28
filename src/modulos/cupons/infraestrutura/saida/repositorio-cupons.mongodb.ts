@@ -1,5 +1,6 @@
 import type { HydratedDocument } from 'mongoose';
 
+import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
@@ -72,8 +73,18 @@ export class RepositorioCuponsMongodb
   protected readonly paraEntidade = paraCupom;
 
   override async listar(tenantId: TenantId): Promise<Cupom[]> {
-    const documentos = await this.modelo.find({ tenantId }).sort({ _id: 1 });
+    const documentos = await this.modelo.find({ tenantId }).sort('_id');
     return documentos.map(paraCupom);
+  }
+
+  async buscarPorCodigo(
+    tenantId: TenantId,
+    codigo: string,
+  ): Promise<Cupom | null> {
+    return converterSeExiste(
+      await this.modelo.findOne({ tenantId, codigo }),
+      paraCupom,
+    );
   }
 
   async inserir(tenantId: TenantId, dados: DadosCupom): Promise<Cupom> {
