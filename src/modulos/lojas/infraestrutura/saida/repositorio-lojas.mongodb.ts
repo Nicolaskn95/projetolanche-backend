@@ -31,6 +31,7 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     tempoEstimadoEntregaMinutos,
     tempoEstimadoRetiradaMinutos,
     provedorPix,
+    criadoEm,
   } = documento.toObject({ flattenObjectIds: true });
   return {
     id: tenantIdDe(_id),
@@ -47,6 +48,7 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     tempoEstimadoEntregaMinutos,
     tempoEstimadoRetiradaMinutos,
     provedorPix,
+    criadoEm,
   };
 }
 

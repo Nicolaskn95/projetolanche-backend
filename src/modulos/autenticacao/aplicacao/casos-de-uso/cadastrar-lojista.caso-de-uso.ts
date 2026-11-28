@@ -1,5 +1,6 @@
 import type { CadastrarLojistaEntrada } from '../../../../contratos';
 import type { UnidadeTrabalho } from '../../../../compartilhado/banco/unidade-trabalho.porta';
+import type { AssinaturasParaCadastro } from '../../../assinaturas/aplicacao/portas/repositorio-assinaturas.porta';
 import type { Lojas } from '../../../lojas/aplicacao/portas/lojas.porta';
 import type { Titular } from '../../dominio/sessao';
 import { normalizarEmail } from '../../dominio/usuario';
@@ -8,9 +9,9 @@ import type { HashSenha } from '../portas/hash-senha.porta';
 import type { RepositorioUsuarios } from '../portas/repositorio-usuarios.porta';
 
 /**
- * RF21: cria a loja e o lojista dono dela na mesma transação, e já inicia a sessão.
+ * RF21, RF32: cria a loja, o lojista dono dela e a assinatura em teste grátis na mesma transação, e já inicia a sessão.
  * Slug já usado: SLUG_INDISPONIVEL; e-mail já usado: EMAIL_JA_CADASTRADO. Em qualquer falha
- * no meio, nem a loja nem o usuário ficam gravados.
+ * no meio, nem a loja nem o usuário nem a assinatura ficam gravados.
  */
 export class CadastrarLojista {
   constructor(
@@ -19,6 +20,7 @@ export class CadastrarLojista {
     private readonly usuarios: RepositorioUsuarios,
     private readonly hashSenha: HashSenha,
     private readonly iniciarSessao: IniciarSessao,
+    private readonly assinaturas: AssinaturasParaCadastro,
   ) {}
 
   async executar(entrada: CadastrarLojistaEntrada): Promise<SessaoIniciada> {
@@ -26,7 +28,7 @@ export class CadastrarLojista {
     const senhaHash = await this.hashSenha.gerar(entrada.senha);
     const titular = await this.unidadeTrabalho.executar(
       async (): Promise<Titular> => {
-        const loja = await this.lojas.criar({
+        const { criadoEm, ...loja } = await this.lojas.criar({
           nome: entrada.nomeLoja,
           slug: entrada.slug,
         });
@@ -37,6 +39,7 @@ export class CadastrarLojista {
           papel: 'lojista',
           tenantId: loja.id,
         });
+        await this.assinaturas.criarEmTeste(loja.id, criadoEm);
         return { usuario, loja };
       },
     );

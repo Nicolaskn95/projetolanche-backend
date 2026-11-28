@@ -37,6 +37,7 @@ export interface DocumentoLoja {
     atualizadoEm: Date | null;
   };
   situacao: SituacaoLoja;
+  bloqueadaPeloSuperAdmin?: boolean;
   motivoBloqueio: string | null;
   criadoEm: Date;
   atualizadoEm: Date;
@@ -130,6 +131,7 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
       enum: ['teste', 'ativa', 'inadimplente', 'bloqueada'],
       required: true,
     },
+    bloqueadaPeloSuperAdmin: { type: Boolean, default: false },
     // Provisório, etapa 6.
     motivoBloqueio: textoOpcional,
   },

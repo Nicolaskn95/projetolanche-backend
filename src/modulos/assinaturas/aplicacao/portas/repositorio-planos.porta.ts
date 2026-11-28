@@ -9,6 +9,8 @@ export interface RepositorioPlanos {
   listar(): Promise<Plano[]>;
   /** Grava o plano novo, ativo. */
   inserir(dados: DadosPlano): Promise<Plano>;
+  /** `null` se o plano não existe. */
+  obterPorId(planoId: string): Promise<Plano | null>;
   /** Troca nome e valor, mantendo `ativo`; `null` se o plano não existe. */
   atualizar(planoId: string, dados: DadosPlano): Promise<Plano | null>;
   /** Devolve o plano alterado; `null` se ele não existe. */

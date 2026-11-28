@@ -13,6 +13,10 @@ export class RepositorioPlanosMemoria implements RepositorioPlanos {
     return Promise.resolve([...this.planos]);
   }
 
+  obterPorId(planoId: string): Promise<Plano | null> {
+    return Promise.resolve(this.planos.find((p) => p.id === planoId) ?? null);
+  }
+
   inserir(dados: DadosPlano): Promise<Plano> {
     const plano = {
       id: proximoId(),

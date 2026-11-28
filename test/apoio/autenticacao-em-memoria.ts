@@ -6,6 +6,7 @@ import { Sair } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/sair
 import { SolicitarRecuperacaoSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/solicitar-recuperacao-senha.caso-de-uso';
 import { IniciarSessao } from '../../src/modulos/autenticacao/aplicacao/iniciar-sessao';
 import { ServicoLojas } from '../../src/modulos/lojas/aplicacao/servico-lojas';
+import { RepositorioAssinaturasMemoria } from './repositorio-assinaturas.memoria';
 import { EmissorTokenAcessoFalso } from './emissor-token-acesso.falso';
 import { FilaEmailFalsa } from './fila-email.falsa';
 import { HashSenhaFalso } from './hash-senha.falso';
@@ -23,6 +24,7 @@ export const URL_FRONTEND_TESTE = 'http://localhost:3000';
 /** Casos de uso do módulo autenticacao ligados a adaptadores em memória. */
 export function autenticacaoEmMemoria() {
   const lojas = new RepositorioLojasMemoria();
+  const assinaturas = new RepositorioAssinaturasMemoria();
   const usuarios = new RepositorioUsuariosMemoria();
   const sessoes = new RepositorioSessoesMemoria();
   const hashSenha = new HashSenhaFalso();
@@ -43,6 +45,7 @@ export function autenticacaoEmMemoria() {
   const servicoLojas = new ServicoLojas(lojas);
   return {
     lojas,
+    assinaturas,
     usuarios,
     sessoes,
     hashSenha,
@@ -56,6 +59,7 @@ export function autenticacaoEmMemoria() {
       usuarios,
       hashSenha,
       iniciarSessao,
+      assinaturas,
     ),
     entrar: new Entrar(usuarios, servicoLojas, hashSenha, iniciarSessao),
     renovarSessao: new RenovarSessao(

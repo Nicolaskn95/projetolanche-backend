@@ -20,6 +20,11 @@ import {
   TOKENS_ALEATORIOS,
   type TokensAleatorios,
 } from '../../compartilhado/tokens/tokens-aleatorios.porta';
+import {
+  ASSINATURAS_PARA_CADASTRO,
+  type AssinaturasParaCadastro,
+} from '../assinaturas/aplicacao/portas/repositorio-assinaturas.porta';
+import { AssinaturasModule } from '../assinaturas/assinaturas.module';
 import { LOJAS, type Lojas } from '../lojas/aplicacao/portas/lojas.porta';
 import { LojasModule } from '../lojas/lojas.module';
 import { CadastrarLojista } from './aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
@@ -77,6 +82,7 @@ import {
 @Module({
   imports: [
     LojasModule,
+    AssinaturasModule,
     EmailModule,
     MongooseModule.forFeature([
       { name: MODELO_USUARIOS, schema: usuariosEsquema },
@@ -149,6 +155,7 @@ import {
         REPOSITORIO_USUARIOS,
         HASH_SENHA,
         IniciarSessao,
+        ASSINATURAS_PARA_CADASTRO,
       ],
       useFactory: (
         unidade: UnidadeTrabalho,
@@ -156,6 +163,7 @@ import {
         usuarios: RepositorioUsuarios,
         hashSenha: HashSenha,
         iniciarSessao: IniciarSessao,
+        assinaturas: AssinaturasParaCadastro,
       ) =>
         new CadastrarLojista(
           unidade,
@@ -163,6 +171,7 @@ import {
           usuarios,
           hashSenha,
           iniciarSessao,
+          assinaturas,
         ),
     },
     {

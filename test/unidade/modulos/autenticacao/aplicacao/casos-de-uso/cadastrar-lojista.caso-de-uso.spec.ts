@@ -82,6 +82,27 @@ describe('CadastrarLojista', () => {
     ]);
   });
 
+  it('RF32: grava a assinatura em teste dentro da mesma unidade, com o fim do teste 7 dias depois da loja', async () => {
+    const gravacoes: boolean[] = [];
+    mundo.assinaturas.aoGravar = () =>
+      gravacoes.push(mundo.unidade.emAndamento);
+
+    await mundo.cadastrarLojista.executar(entrada);
+
+    expect(gravacoes).toEqual([true]);
+    expect(mundo.assinaturas.assinaturas).toEqual([
+      {
+        tenantId: mundo.lojas.lojas[0].id,
+        situacao: 'sem_assinatura',
+        fimTeste: new Date('2026-11-21T22:30:00.000Z'),
+        planoId: null,
+        valorMensal: null,
+        proximaCobrancaEm: null,
+        idMercadoPago: null,
+      },
+    ]);
+  });
+
   it('recusa slug já usado com SLUG_INDISPONIVEL, sem criar usuário nem sessão', async () => {
     await mundo.cadastrarLojista.executar(entrada);
 

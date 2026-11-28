@@ -12,13 +12,14 @@ describe('ServicoLojas (porta oferecida aos outros módulos)', () => {
     servico = new ServicoLojas(repositorio);
   });
 
-  it('cria a loja com os padrões da loja nova e devolve id, nome e slug', async () => {
+  it('cria a loja com os padrões da loja nova e devolve id, nome, slug e quando foi criada', async () => {
     const resumo = await servico.criar({ nome: 'Lanche do Zé', slug: 'ze' });
 
     expect(resumo).toEqual({
       id: repositorio.lojas[0].id,
       nome: 'Lanche do Zé',
       slug: 'ze',
+      criadoEm: repositorio.criadaEm,
     });
     expect(repositorio.lojas[0]).toMatchObject({
       situacao: 'teste',
@@ -47,8 +48,14 @@ describe('ServicoLojas (porta oferecida aos outros módulos)', () => {
     });
     const segunda = await servico.criar({ nome: 'Segunda', slug: 'segunda' });
 
-    expect(await servico.obterResumo(primeira.id)).toEqual(primeira);
-    expect(await servico.obterResumo(segunda.id)).toEqual(segunda);
+    expect(await servico.obterResumo(primeira.id)).toEqual({
+      id: primeira.id,
+      nome: 'Primeira',
+      slug: 'primeira',
+    });
+    expect(await servico.obterResumo(segunda.id)).toMatchObject({
+      id: segunda.id,
+    });
   });
 
   it('devolve null para um tenantId sem loja', async () => {

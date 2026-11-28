@@ -32,6 +32,10 @@ export class RepositorioPlanosMongodb
     return documentos.map(paraPlano);
   }
 
+  async obterPorId(planoId: string): Promise<Plano | null> {
+    return converterSeExiste(await this.modelo.findById(planoId), paraPlano);
+  }
+
   async inserir({ nome, valorMensal }: DadosPlano): Promise<Plano> {
     const [criado] = await this.modelo.create([{ nome, valorMensal }]);
     return paraPlano(criado);

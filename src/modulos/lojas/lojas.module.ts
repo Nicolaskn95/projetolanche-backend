@@ -12,6 +12,7 @@ import { CONEXAO_PIX_LOJA } from './aplicacao/portas/conexao-pix-loja.porta';
 import { CONEXAO_WHATSAPP_LOJA } from './aplicacao/portas/conexao-whatsapp-loja.porta';
 import { LOJAS_PARA_PEDIDO } from './aplicacao/portas/lojas-para-pedido.porta';
 import { LOJAS_PUBLICAS } from './aplicacao/portas/lojas-publicas.porta';
+import { SITUACAO_LOJA } from './aplicacao/portas/situacao-loja.porta';
 import { LOJAS } from './aplicacao/portas/lojas.porta';
 import {
   REPOSITORIO_LOJAS,
@@ -21,6 +22,7 @@ import { ServicoLojas } from './aplicacao/servico-lojas';
 import { ServicoLojasParaPedido } from './aplicacao/servico-lojas-para-pedido';
 import { ServicoLojasPublicas } from './aplicacao/servico-lojas-publicas';
 import { ConexaoWhatsappLojaMongodb } from './infraestrutura/saida/conexao-whatsapp-loja.mongodb';
+import { SituacaoLojaMongodb } from './infraestrutura/saida/situacao-loja.mongodb';
 import { LojaControlador } from './infraestrutura/entrada/loja.controlador';
 import {
   lojasEsquema,
@@ -54,6 +56,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       MODELO_LOJAS,
       ConexaoWhatsappLojaMongodb,
     ),
+    provedorRepositorio(SITUACAO_LOJA, MODELO_LOJAS, SituacaoLojaMongodb),
     {
       provide: LOJAS,
       inject: [REPOSITORIO_LOJAS],
@@ -91,6 +94,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
     LOJAS_PARA_PEDIDO,
     CONEXAO_PIX_LOJA,
     CONEXAO_WHATSAPP_LOJA,
+    SITUACAO_LOJA,
   ],
 })
 export class LojasModule {}

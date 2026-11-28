@@ -1,0 +1,48 @@
+import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
+import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../compartilhado/tenant/tenant-id';
+import type {
+  ConsultaSituacaoLoja,
+  DadosSituacaoLoja,
+  LojaDaVarredura,
+} from '../../aplicacao/portas/situacao-loja.porta';
+import type { DocumentoLoja } from './lojas.esquema';
+
+/**
+ * Adaptador da porta `ConsultaSituacaoLoja` sobre `lojas.situacao`. Fica à parte do
+ * `RepositorioLojasMongodb` pelo mesmo motivo do WhatsApp: `obter` já é, ali, o da conexão PIX.
+ */
+export class SituacaoLojaMongodb
+  extends RepositorioMongoose<DocumentoLoja>
+  implements ConsultaSituacaoLoja
+{
+  async obter(tenantId: TenantId): Promise<DadosSituacaoLoja | null> {
+    return converterSeExiste(
+      await this.modelo.findById(tenantId).lean(),
+      ({ situacao, bloqueadaPeloSuperAdmin, criadoEm }) => ({
+        situacao,
+        bloqueadaPeloSuperAdmin: bloqueadaPeloSuperAdmin === true,
+        criadoEm,
+      }),
+    );
+  }
+
+  async listarParaVarredura(
+    depoisDe: TenantId | null,
+    limite: number,
+  ): Promise<readonly LojaDaVarredura[]> {
+    const lojas = await this.modelo
+      .find(depoisDe === null ? {} : { _id: { $gt: depoisDe } })
+      .sort({ _id: 1 })
+      .limit(limite)
+      .select({ _id: 1, criadoEm: 1 })
+      .lean();
+    return lojas.map(({ _id, criadoEm }) => ({
+      tenantId: tenantIdDe(_id.toString()),
+      criadoEm,
+    }));
+  }
+}

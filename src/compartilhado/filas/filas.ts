@@ -52,6 +52,16 @@ export const JOBS_ENVIO_WHATSAPP = {
   mensagemEntregador: 'mensagem-entregador',
 } as const;
 
+/** Fila das assinaturas do SaaS (etapa 6, seção 11.41 do ARQUITETURA.md). */
+export const FILA_VENCIMENTO_ASSINATURAS = 'vencimento-assinaturas';
+
+export const JOBS_VENCIMENTO_ASSINATURAS = {
+  varrerAssinaturas: 'varrer-assinaturas',
+} as const;
+
+/** A varredura das assinaturas roda a cada 15 minutos (seção 11.37; suposição da seção 12.1). */
+export const INTERVALO_VARREDURA_ASSINATURAS_MS = 15 * 60_000;
+
 /** `jobId` do job de expiração: um por pagamento, sem `:` (seção 11.20). */
 export function idJobExpiracao(pagamentoId: string): string {
   return `expirar-${pagamentoId}`;

@@ -40,6 +40,8 @@ export interface Loja {
   readonly tempoEstimadoRetiradaMinutos: TempoEstimadoMinutos | null;
   /** Conexão com o provedor PIX (RF29); `null` = não conectado. */
   readonly provedorPix: ConexaoPix | null;
+  /** Instante do cadastro: o teste grátis conta dele (RF32). */
+  readonly criadoEm: Date;
 }
 
 /** O que o lojista altera pelo painel. O slug não muda depois do cadastro (RF21). */
@@ -58,7 +60,7 @@ export type AlteracoesLoja = Partial<
   >
 >;
 
-export type LojaNova = Omit<Loja, 'id'>;
+export type LojaNova = Omit<Loja, 'id' | 'criadoEm'>;
 
 export interface DadosLojaNova {
   readonly nome: string;

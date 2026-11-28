@@ -52,6 +52,13 @@ describe('RepositorioPlanosMongodb (MongoDB de teste)', () => {
     expect(gravado).not.toHaveProperty('tenantId');
   });
 
+  it('obterPorId devolve o plano, e null para o que não existe', async () => {
+    const criado = await repositorio.inserir(BASICO);
+
+    expect(await repositorio.obterPorId(criado.id)).toEqual(criado);
+    expect(await repositorio.obterPorId(INEXISTENTE)).toBeNull();
+  });
+
   it('lista ativos e inativos na ordem de cadastro', async () => {
     const primeiro = await repositorio.inserir({
       nome: 'Zeta',

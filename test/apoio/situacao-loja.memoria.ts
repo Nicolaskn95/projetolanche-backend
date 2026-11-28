@@ -1,0 +1,40 @@
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../src/compartilhado/tenant/tenant-id';
+import type {
+  ConsultaSituacaoLoja,
+  DadosSituacaoLoja,
+  LojaDaVarredura,
+} from '../../src/modulos/lojas/aplicacao/portas/situacao-loja.porta';
+
+/** Lojas em memória para a porta `ConsultaSituacaoLoja`, em ordem crescente de identificador. */
+export class SituacaoLojaMemoria implements ConsultaSituacaoLoja {
+  private readonly lojas = new Map<TenantId, DadosSituacaoLoja>();
+
+  incluir(
+    tenantId: string,
+    criadoEm: Date,
+    situacao: DadosSituacaoLoja['situacao'] = 'teste',
+  ): TenantId {
+    const id = tenantIdDe(tenantId);
+    this.lojas.set(id, { situacao, bloqueadaPeloSuperAdmin: false, criadoEm });
+    return id;
+  }
+
+  obter(tenantId: TenantId): Promise<DadosSituacaoLoja | null> {
+    return Promise.resolve(this.lojas.get(tenantId) ?? null);
+  }
+
+  listarParaVarredura(
+    depoisDe: TenantId | null,
+    limite: number,
+  ): Promise<readonly LojaDaVarredura[]> {
+    const pagina = [...this.lojas.entries()]
+      .filter(([id]) => depoisDe === null || id > depoisDe)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(0, limite)
+      .map(([tenantId, { criadoEm }]) => ({ tenantId, criadoEm }));
+    return Promise.resolve(pagina);
+  }
+}

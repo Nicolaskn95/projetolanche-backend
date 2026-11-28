@@ -28,6 +28,9 @@ export const CONEXAO_PIX_DE_TESTE: ConexaoPix = {
 export class RepositorioLojasMemoria implements RepositorioLojas {
   lojas: Loja[] = [];
 
+  /** Instante em que as lojas inseridas passam a existir (o `criadoEm` que o banco carimbaria). */
+  criadaEm = new Date('2026-11-14T22:30:00.000Z');
+
   /** Chamado antes de cada gravação; o teste o usa para ver se ela ocorre dentro da transação. */
   aoGravar: () => void = () => undefined;
 
@@ -43,7 +46,11 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     if (this.lojas.some((existente) => existente.slug === loja.slug)) {
       return Promise.reject(slugIndisponivel());
     }
-    const criada = { ...loja, id: tenantIdDe(proximoId()) };
+    const criada = {
+      ...loja,
+      id: tenantIdDe(proximoId()),
+      criadoEm: this.criadaEm,
+    };
     this.lojas.push(criada);
     return Promise.resolve(criada);
   }
