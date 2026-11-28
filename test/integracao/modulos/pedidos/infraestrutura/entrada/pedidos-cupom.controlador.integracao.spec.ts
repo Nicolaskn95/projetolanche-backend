@@ -345,6 +345,34 @@ describe('cupom no pedido: desconto, reserva e devolução do uso (seções 5.2,
       await nadaGravado();
     });
 
+    it('E5-1: cupom percentual grava o desconto sobre o subtotal e total = subtotal - desconto + taxa; descontoEsperado diferente responde CUPOM_INVALIDO', async () => {
+      await cupom({ desconto: { tipo: 'percentual', valor: 33 } });
+
+      const divergente = erroDa(
+        await enviar(
+          entrada({ cupom: { codigo: 'BEMVINDO', descontoEsperado: 500 } }),
+        ),
+        422,
+        'CUPOM_INVALIDO',
+      );
+      expect(divergente.detalhes[0].mensagem).toBe(
+        'O desconto do cupom BEMVINDO mudou de R$ 5,00 para R$ 13,20.',
+      );
+      await nadaGravado();
+
+      const pedido = await criado(
+        entrada({ cupom: { codigo: 'BEMVINDO', descontoEsperado: 1320 } }),
+      );
+
+      expect(pedido.total).toBe(3180);
+      expect(await pedidos.findOne().lean()).toMatchObject({
+        subtotal: 4000,
+        desconto: 1320,
+        taxaEntrega: 500,
+        total: 3180,
+      });
+    });
+
     it('seção 5.6: descontoEsperado diferente responde o que mudou no campo cupom.descontoEsperado', async () => {
       await cupom();
 

@@ -79,6 +79,20 @@ describe('RepositorioCuponsMongodb (MongoDB de teste)', () => {
     expect(gravado?.tenantId.toString()).toBe(ANA);
   });
 
+  it('E5-1: grava e lê o cupom percentual, e outra loja não o vê (RNF14)', async () => {
+    const criado = await repositorio.inserir(ANA, {
+      ...BEMVINDO,
+      desconto: { tipo: 'percentual', valor: 15 },
+    });
+
+    expect(criado.desconto).toEqual({ tipo: 'percentual', valor: 15 });
+    expect(await modelo.findById(criado.id).lean()).toMatchObject({
+      tipo: 'percentual',
+      valor: 15,
+    });
+    expect(await repositorio.buscarPorCodigo(BETO, 'BEMVINDO')).toBeNull();
+  });
+
   it('guarda null em validade e limite', async () => {
     const criado = await repositorio.inserir(ANA, {
       ...BEMVINDO,

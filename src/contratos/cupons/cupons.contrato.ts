@@ -6,9 +6,9 @@
  * cliente no checkout (RF18) está em `cupom-publico.contrato.ts`; o cupom no pedido, em
  * `pedidos/pedidos-publico.contrato.ts`.
  *
- * Tipo `percentual` (seção 5.5): PENDENTE DA DÚVIDA E5-1 (casas decimais e arredondamento; ARQUITETURA.md,
- * seção 12.9). Os esquemas abaixo só têm o tipo `valor_fixo`; o `percentual` entra como acréscimo em
- * `descontoCupomSchema` e `TIPOS_CUPOM` quando o dono responder (fatias B43 e F38, bloqueadas).
+ * Tipo `percentual` (seção 5.5): resposta do dono à dúvida E5-1, (a) (28/11; ARQUITETURA.md, seção 12.9):
+ * percentual inteiro de 1 a 100, desconto arredondado para baixo ao centavo. Acrescentado em 28/11 a
+ * `TIPOS_CUPOM`, `ROTULOS_TIPO_CUPOM` e `descontoCupomSchema` (fatias B43 e F38).
  *
  * Regras completas: ARQUITETURA.md, seções 11.27 a 11.32 (arquitetura/contratos-etapa-5.md).
  */
@@ -39,27 +39,41 @@ export const codigoCupomSchema = z
   );
 export type CodigoCupom = z.infer<typeof codigoCupomSchema>;
 
-/**
- * Tipos de cupom (seção 5.5: "percentual ou valor fixo"). `percentual` é PENDENTE DA DÚVIDA E5-1 e entra aqui
- * quando o dono responder.
- */
-export const TIPOS_CUPOM = ['valor_fixo'] as const;
+/** Tipos de cupom (seção 5.5: "percentual ou valor fixo"; `percentual` pela resposta E5-1 (a)). */
+export const TIPOS_CUPOM = ['valor_fixo', 'percentual'] as const;
 export const tipoCupomSchema = z.enum(TIPOS_CUPOM);
 export type TipoCupom = z.infer<typeof tipoCupomSchema>;
 
 export const ROTULOS_TIPO_CUPOM = {
   valor_fixo: 'Valor fixo',
+  percentual: 'Percentual',
 } as const satisfies Record<TipoCupom, string>;
+
+/** Percentual do cupom `percentual`: inteiro de 1 a 100 (resposta E5-1 (a)). */
+export const PERCENTUAL_CUPOM_MINIMO = 1;
+export const PERCENTUAL_CUPOM_MAXIMO = 100;
 
 /**
  * Desconto do cupom, pelo tipo. O desconto incide só sobre o subtotal e é limitado a ele (seções 5.2 e 5.5).
- * PENDENTE DA DÚVIDA E5-1: o ramo `percentual` entra nesta união quando o dono responder.
  */
 export const descontoCupomSchema = z.discriminatedUnion('tipo', [
   z.object({
     tipo: z.literal('valor_fixo'),
     /** Centavos descontados do subtotal; no pedido, `min(valor, subtotal)` (seção 5.2). */
     valor: centavosSchema.min(1, 'Informe o valor do desconto.'),
+  }),
+  z.object({
+    tipo: z.literal('percentual'),
+    /**
+     * Percentual inteiro, de 1 a 100 (resposta E5-1 (a)); 10 = 10%. No pedido, o desconto é
+     * `Math.floor(subtotal * valor / 100)` centavos, arredondado para baixo ao centavo e, por isso, nunca maior que
+     * o subtotal (seção 5.2). Ex: 15% de R$ 33,33 = R$ 4,99.
+     */
+    valor: z
+      .number()
+      .int('O percentual deve ser um número inteiro.')
+      .min(PERCENTUAL_CUPOM_MINIMO, 'O percentual deve ser de 1 a 100.')
+      .max(PERCENTUAL_CUPOM_MAXIMO, 'O percentual deve ser de 1 a 100.'),
   }),
 ]);
 export type DescontoCupom = z.infer<typeof descontoCupomSchema>;

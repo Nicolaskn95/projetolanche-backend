@@ -190,6 +190,33 @@ describe('calcularDesconto (seção 5.2)', () => {
     expect(calcularDesconto(fixo, subtotal)).toBe(desconto);
   });
 
+  it.each([
+    [15, 3333, 499],
+    [10, 1000, 100],
+    [100, 2590, 2590],
+    [1, 50, 0],
+    [33, 1, 0],
+    [50, 1001, 500],
+  ])(
+    'percentual de %i%% sobre %i dá %i, para baixo',
+    (valor, subtotal, desconto) => {
+      expect(calcularDesconto({ tipo: 'percentual', valor }, subtotal)).toBe(
+        desconto,
+      );
+    },
+  );
+
+  it('o percentual entra na avaliação do cupom', () => {
+    const cupom = com({
+      subtotalMinimo: 0,
+      desconto: { tipo: 'percentual', valor: 15 },
+    });
+    expect(semUsoDoCliente(cupom, 3333, AGORA)).toMatchObject({
+      tipo: 'valido',
+      desconto: 499,
+    });
+  });
+
   it('o desconto limitado ao subtotal vale também na avaliação', () => {
     const cupom = com({
       subtotalMinimo: 0,

@@ -1,18 +1,18 @@
-import { FUSO_HORARIO_PADRAO } from '../../../contratos';
+import { FUSO_HORARIO_PADRAO, type DescontoCupom } from '../../../contratos';
 import { fabricaErro } from '../../../compartilhado/erros/erro-aplicacao';
 import { fabricaErroDeCampo } from '../../../compartilhado/erros/erro-de-campo';
 import { formatarReais } from '../../../compartilhado/formatacao/reais';
 import { dataCivilNoFuso } from '../../../compartilhado/tempo/data-civil';
 
 /**
- * Cupom de desconto da loja (ARQUITETURA-BANCO.md, seção 4.12; RF27 e seção 5.5). Só `valor_fixo`:
- * o `percentual` é PENDENTE DA DÚVIDA E5-1.
+ * Cupom de desconto da loja (ARQUITETURA-BANCO.md, seção 4.12; RF27 e seção 5.5), de valor fixo ou
+ * percentual inteiro (resposta E5-1 (a)).
  */
 export interface Cupom {
   readonly id: string;
   /** Sempre normalizado: maiúsculas e sem espaços nas pontas. */
   readonly codigo: string;
-  readonly desconto: { readonly tipo: 'valor_fixo'; readonly valor: number };
+  readonly desconto: DescontoCupom;
   /** Data civil `AAAA-MM-DD` ou `null` (sem validade). */
   readonly validoAte: string | null;
   readonly subtotalMinimo: number;
@@ -66,12 +66,19 @@ function dataParaLeitura(data: string): string {
   return `${dia}/${mes}/${ano}`;
 }
 
-/** Seção 5.2: o desconto nunca passa do subtotal. */
+/**
+ * Seções 5.2 e 5.5: o desconto incide só sobre o subtotal e nunca passa dele. O percentual
+ * arredonda para baixo ao centavo (E5-1 (a)).
+ */
 export function calcularDesconto(
   desconto: Cupom['desconto'],
   subtotal: number,
 ): number {
-  return Math.min(desconto.valor, subtotal);
+  const bruto =
+    desconto.tipo === 'percentual'
+      ? Math.floor((subtotal * desconto.valor) / 100)
+      : desconto.valor;
+  return Math.min(bruto, subtotal);
 }
 
 /** Linha 4 da seção 11.28; também a recusa da reserva que não coube no limite (seção 11.29). */

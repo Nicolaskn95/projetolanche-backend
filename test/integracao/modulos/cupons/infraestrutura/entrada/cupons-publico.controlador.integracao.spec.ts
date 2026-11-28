@@ -82,6 +82,39 @@ describe('rota pública de validação de cupom (aplicação inteira, contra o M
     });
   });
 
+  it('E5-1: cupom percentual válido devolve o desconto arredondado para baixo', async () => {
+    await criar(ana, {
+      subtotalMinimo: 0,
+      desconto: { tipo: 'percentual', valor: 15 },
+    });
+
+    const resposta = await validar('lanche-ana', {
+      codigo: 'BEMVINDO',
+      subtotal: 3333,
+      whatsapp: null,
+    });
+
+    expect(cupomValidadoSchema.parse(resposta.body).desconto).toBe(499);
+  });
+
+  it('E5-1: cupom percentual abaixo do mínimo continua recusado com o mesmo motivo', async () => {
+    await criar(ana, { desconto: { tipo: 'percentual', valor: 15 } });
+
+    const erro = erroDa(
+      await validar('lanche-ana', {
+        codigo: 'BEMVINDO',
+        subtotal: 2000,
+        whatsapp: null,
+      }),
+      422,
+      'CUPOM_INVALIDO',
+    );
+
+    expect(erro.mensagem).toBe(
+      'Este cupom vale para pedidos a partir de R$ 30,00. Faltam R$ 10,00.',
+    );
+  });
+
   it('seção 5.2: o desconto não passa do subtotal', async () => {
     await criar(ana, { subtotalMinimo: 0 });
 

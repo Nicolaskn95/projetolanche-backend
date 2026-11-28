@@ -7,7 +7,7 @@ export const COLECAO_CUPONS = 'cupons';
 export interface DocumentoCupom {
   tenantId: Types.ObjectId;
   codigo: string;
-  tipo: 'valor_fixo';
+  tipo: 'valor_fixo' | 'percentual';
   valor: number;
   /** Data civil `AAAA-MM-DD` (exceção à regra de datas, seção 4.12). */
   validoAte: string | null;
@@ -24,7 +24,7 @@ export const cuponsEsquema = new Schema<DocumentoCupom>(
   {
     tenantId: { type: Schema.Types.ObjectId, required: true },
     codigo: { type: String, required: true },
-    tipo: { type: String, required: true, enum: ['valor_fixo'] },
+    tipo: { type: String, required: true, enum: ['valor_fixo', 'percentual'] },
     valor: { type: Number, required: true },
     validoAte: { type: String, default: null },
     subtotalMinimo: { type: Number, required: true },

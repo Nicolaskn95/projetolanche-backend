@@ -121,6 +121,28 @@ describe('rotas de cupons do painel (aplicação inteira, contra o MongoDB de te
       });
     });
 
+    it('E5-1: cria, lista e troca o cupom percentual de e para valor fixo', async () => {
+      const percentual = { tipo: 'percentual', valor: 15 };
+      const criado = await criar(ana, { ...BEMVINDO, desconto: percentual });
+
+      expect(criado).toMatchObject({ desconto: percentual });
+      expect(await listar(ana)).toEqual([criado]);
+
+      const fixo = { tipo: 'valor_fixo', valor: 700 };
+      const editado = await chamar('put', `/${criado.id}`, ana, {
+        ...BEMVINDO,
+        desconto: fixo,
+      });
+      expect(editado.body).toMatchObject({ desconto: fixo });
+
+      const volta = await chamar('put', `/${criado.id}`, ana, {
+        ...BEMVINDO,
+        desconto: percentual,
+      });
+      expect(volta.body).toMatchObject({ desconto: percentual });
+      expect(await listar(beto)).toEqual([]);
+    });
+
     it('aceita sem validade nem limite e sem mínimo', async () => {
       const criado = await criar(ana, {
         ...BEMVINDO,
@@ -159,9 +181,19 @@ describe('rotas de cupons do painel (aplicação inteira, contra o MongoDB de te
       ['código com acento', { ...BEMVINDO, codigo: 'promoção' }, 'codigo'],
       ['código com espaço', { ...BEMVINDO, codigo: 'ab cd' }, 'codigo'],
       [
-        'tipo percentual',
-        { ...BEMVINDO, desconto: { tipo: 'percentual', valor: 10 } },
-        'desconto.tipo',
+        'percentual 0',
+        { ...BEMVINDO, desconto: { tipo: 'percentual', valor: 0 } },
+        'desconto.valor',
+      ],
+      [
+        'percentual 101',
+        { ...BEMVINDO, desconto: { tipo: 'percentual', valor: 101 } },
+        'desconto.valor',
+      ],
+      [
+        'percentual 12,5',
+        { ...BEMVINDO, desconto: { tipo: 'percentual', valor: 12.5 } },
+        'desconto.valor',
       ],
       [
         'valor 0',

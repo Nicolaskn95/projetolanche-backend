@@ -5,8 +5,8 @@
  * O cliente é criado ou atualizado com cada pedido desde a etapa 2 (ARQUITETURA.md, seção 11.10). Aqui o lojista,
  * controlador dos dados (RNF09), passa a ver a lista e o histórico de cada cliente. Nada daqui é público.
  *
- * O faturamento, a quantidade de pedidos e o ticket médio do RF13 são PENDENTES DAS DÚVIDAS E5-2, E5-3 e E5-4
- * (ARQUITETURA.md, seção 12.9) e ainda não têm contrato (seção 11.31).
+ * O faturamento, a quantidade de pedidos e o ticket médio do RF13 estão em `faturamento/faturamento.contrato.ts`
+ * (seção 11.31).
  *
  * Regras completas: ARQUITETURA.md, seção 11.30 (arquitetura/contratos-etapa-5.md).
  */
