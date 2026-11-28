@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-/** Códigos de erro das etapas 0 a 5. Novos códigos são acrescentados aqui a cada etapa. */
+/** Códigos de erro das etapas 0 a 6. Novos códigos são acrescentados aqui a cada etapa. */
 export const CODIGOS_ERRO = [
   // Genéricos
   'VALIDACAO',
@@ -63,6 +63,10 @@ export const CODIGOS_ERRO = [
   'CUPOM_CODIGO_DUPLICADO',
   'CUPOM_INVALIDO',
   'CLIENTE_NAO_ENCONTRADO',
+  // Etapa 6 - Super Admin e assinaturas (RF14, RF15, RF31 a RF33, RNF05)
+  'PLANO_NAO_ENCONTRADO',
+  'COBRANCA_ASSINATURA_INDISPONIVEL',
+  'PAINEL_SOMENTE_LEITURA',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -74,12 +78,14 @@ export type CodigoErro = z.infer<typeof codigoErroSchema>;
  * - 400: entrada mal formada (falhou no esquema Zod).
  * - 401: sem sessão válida. `NAO_AUTENTICADO` pede renovação do token de acesso;
  *        `SESSAO_INVALIDA` pede novo login.
- * - 403: sessão válida, mas sem permissão para a rota.
+ * - 403: sessão válida, mas sem permissão para a rota. Etapa 6: `PAINEL_SOMENTE_LEITURA`, alteração no painel
+ *        de loja com o painel somente leitura (RF33); quais rotas o devolvem depende das dúvidas E6-2 e E6-3.
  * - 404: recurso inexistente ou de outra loja (nunca se revela que existe em outra loja).
  * - 409: conflito com o estado atual (unicidade, recurso em uso).
  * - 422: entrada bem formada que viola uma regra de negócio.
  * - 503 (etapa 3): o provedor PIX não respondeu ou falhou; repetir a mesma requisição é seguro.
- *        Etapa 4: idem para a Evolution API (`WHATSAPP_INDISPONIVEL`).
+ *        Etapa 4: idem para a Evolution API (`WHATSAPP_INDISPONIVEL`). Etapa 6: idem para a cobrança da
+ *        assinatura no Mercado Pago (`COBRANCA_ASSINATURA_INDISPONIVEL`).
  */
 export const STATUS_HTTP_POR_CODIGO_ERRO = {
   VALIDACAO: 400,
@@ -126,6 +132,9 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   CUPOM_CODIGO_DUPLICADO: 409,
   CUPOM_INVALIDO: 422,
   CLIENTE_NAO_ENCONTRADO: 404,
+  PLANO_NAO_ENCONTRADO: 404,
+  COBRANCA_ASSINATURA_INDISPONIVEL: 503,
+  PAINEL_SOMENTE_LEITURA: 403,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

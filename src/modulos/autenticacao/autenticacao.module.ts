@@ -23,6 +23,7 @@ import {
 import { LOJAS, type Lojas } from '../lojas/aplicacao/portas/lojas.porta';
 import { LojasModule } from '../lojas/lojas.module';
 import { CadastrarLojista } from './aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
+import { CriarPrimeiroSuperAdmin } from './aplicacao/casos-de-uso/criar-primeiro-super-admin.caso-de-uso';
 import { Entrar } from './aplicacao/casos-de-uso/entrar.caso-de-uso';
 import { RedefinirSenha } from './aplicacao/casos-de-uso/redefinir-senha.caso-de-uso';
 import { RenovarSessao } from './aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
@@ -163,6 +164,12 @@ import {
           hashSenha,
           iniciarSessao,
         ),
+    },
+    {
+      provide: CriarPrimeiroSuperAdmin,
+      inject: [REPOSITORIO_USUARIOS, HASH_SENHA],
+      useFactory: (usuarios: RepositorioUsuarios, hashSenha: HashSenha) =>
+        new CriarPrimeiroSuperAdmin(usuarios, hashSenha),
     },
     {
       provide: Entrar,

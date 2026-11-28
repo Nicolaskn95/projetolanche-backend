@@ -34,6 +34,7 @@ export interface UsuarioSuperAdmin extends DadosUsuario {
 export type Usuario = UsuarioLojista | UsuarioSuperAdmin;
 
 export type UsuarioLojistaNovo = Omit<UsuarioLojista, 'id'>;
+export type UsuarioSuperAdminNovo = Omit<UsuarioSuperAdmin, 'id'>;
 
 /** Usuário como gravado no banco, antes de passar pelas regras do domínio. */
 export interface RegistroUsuario {

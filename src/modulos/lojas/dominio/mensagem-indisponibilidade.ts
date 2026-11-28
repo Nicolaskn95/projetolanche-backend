@@ -18,6 +18,7 @@ const FECHADA = 'A loja está fechada agora.';
 const SEM_HORA_PARA_ACABAR = {
   sem_endereco: 'A loja ainda não está recebendo pedidos.',
   pausada: 'A loja pausou o recebimento de pedidos.',
+  bloqueada: 'Esta loja não está recebendo pedidos no momento.',
 } as const;
 
 function mensagemFechada(proximaAberturaEm: Date | null): string {

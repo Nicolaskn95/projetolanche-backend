@@ -4,11 +4,17 @@ import type {
   Usuario,
   UsuarioLojista,
   UsuarioLojistaNovo,
+  UsuarioSuperAdmin,
+  UsuarioSuperAdminNovo,
 } from '../../dominio/usuario';
 
 export interface RepositorioUsuarios {
   /** Grava o lojista novo. E-mail já usado: erro EMAIL_JA_CADASTRADO. */
   inserirLojista(usuario: UsuarioLojistaNovo): Promise<UsuarioLojista>;
+  /** Grava o Super Admin, sem tenantId. E-mail já usado: erro EMAIL_JA_CADASTRADO. */
+  inserirSuperAdmin(usuario: UsuarioSuperAdminNovo): Promise<UsuarioSuperAdmin>;
+  /** Sem tenantId de propósito: o Super Admin não pertence a nenhuma loja (4.3). */
+  existeSuperAdmin(): Promise<boolean>;
   /**
    * Sem tenantId de propósito (exceção da ARQUITETURA-BANCO.md, 4.3): o login é só por
    * e-mail e senha, sem informar a loja, e o e-mail é único em toda a plataforma.

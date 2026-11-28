@@ -12,6 +12,8 @@ import {
   type Usuario,
   type UsuarioLojista,
   type UsuarioLojistaNovo,
+  type UsuarioSuperAdmin,
+  type UsuarioSuperAdminNovo,
 } from '../../dominio/usuario';
 import type { DocumentoUsuario } from './usuarios.esquema';
 
@@ -31,6 +33,21 @@ export class RepositorioUsuariosMongodb
     } catch (erro) {
       throw traduzirChaveDuplicada(erro, { email: emailJaCadastrado });
     }
+  }
+
+  async inserirSuperAdmin(
+    usuario: UsuarioSuperAdminNovo,
+  ): Promise<UsuarioSuperAdmin> {
+    try {
+      const [criado] = await this.modelo.create([usuario]);
+      return { ...usuario, id: criado.id };
+    } catch (erro) {
+      throw traduzirChaveDuplicada(erro, { email: emailJaCadastrado });
+    }
+  }
+
+  async existeSuperAdmin(): Promise<boolean> {
+    return (await this.modelo.exists({ papel: 'super_admin' })) !== null;
   }
 
   async buscarPorEmail(email: EmailNormalizado): Promise<Usuario | null> {

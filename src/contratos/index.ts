@@ -16,6 +16,9 @@
  *   `whatsapp:atualizado` ao tempo real (RF30)
  * - Etapa 5: cupons (RF27; percentual pela resposta E5-1), cupom-publico (RF18), clientes (RF13), faturamento
  *   (RF13, respostas E5-2 a E5-4); cupom acrescentado à criação do pedido (RF18)
+ * - Etapa 6: planos (RF31), assinatura (RF15, RF32, RF33, RNF05 (b)), lojas-admin (RF14, RF15); motivo `bloqueada`
+ *   acrescentado ao cardápio público (RF14, RF33). Métricas (RF34), criação de conta pelo Super Admin (RF14) e PIX
+ *   da plataforma (seção 1.1) entram na segunda versão, com as respostas das dúvidas E6-9 a E6-11
  */
 
 // Base comum
@@ -55,3 +58,8 @@ export * from './cupons/cupons.contrato';
 export * from './cupons/cupom-publico.contrato';
 export * from './clientes/clientes.contrato';
 export * from './faturamento/faturamento.contrato';
+
+// Etapa 6
+export * from './assinaturas/planos.contrato';
+export * from './assinaturas/assinatura.contrato';
+export * from './administracao/lojas-admin.contrato';

@@ -2,6 +2,7 @@
  * Etapa 1 - RF01 (navegação no cardápio) e RF02 (personalização do item), leitura pública por slug.
  * Etapa 2 - RF20 (loja indisponível) e RF25 (pedido mínimo e tempos), acrescentados à loja.
  * Etapa 3 - RF06 e RF29 (PIX disponível), acrescentado à loja.
+ * Etapa 6 - RF14 e RF33: motivo de indisponibilidade `bloqueada` (cardápio visível, checkout desabilitado).
  *
  * O cliente final não tem login. A loja é identificada apenas pelo slug da URL (RNF03, RNF08).
  * Uma única chamada devolve tudo o que a página do cardápio precisa: dados e tema da loja,
@@ -30,14 +31,18 @@ import {
 
 /**
  * Por que a loja não recebe pedidos agora (RF20):
+ * - `bloqueada` (etapa 6): loja bloqueada pelo Super Admin (RF14) ou pela falta de pagamento depois da tolerância
+ *   (RF33). O cardápio continua visível e só o checkout fica desabilitado (respostas das dúvidas 13 (a) e 14 (a),
+ *   ARQUITETURA.md, seção 12.2). Quando cada loja passa a `bloqueada` depende das dúvidas E6-1 e E6-7 (seção
+ *   12.10); até as fatias B48 e B50, nenhuma loja recebe este motivo. O cliente não vê a causa do bloqueio.
  * - `sem_endereco`: a loja ainda não tem endereço cadastrado (resposta da dúvida E2-9, ARQUITETURA.md,
  *   seção 12.4); vale até o lojista preencher os dados da loja, inclusive para lojas antigas.
  * - `pausada`: pausa manual (RF24).
  * - `fechada`: fora do horário (RF23).
- * Quando mais de um vale, a ordem acima decide: `sem_endereco` vence `pausada`, que vence `fechada`.
- * `bloqueada` (RF14) e a inadimplência (RF33) entram na etapa 6 (dúvidas 3, 13 e 14 da seção 12.2).
+ * Quando mais de um vale, a ordem acima decide: `bloqueada` vence `sem_endereco`, que vence `pausada`, que vence
+ * `fechada`.
  */
-export const MOTIVOS_INDISPONIBILIDADE = ['sem_endereco', 'pausada', 'fechada'] as const;
+export const MOTIVOS_INDISPONIBILIDADE = ['bloqueada', 'sem_endereco', 'pausada', 'fechada'] as const;
 export const motivoIndisponibilidadeSchema = z.enum(MOTIVOS_INDISPONIBILIDADE);
 export type MotivoIndisponibilidade = z.infer<typeof motivoIndisponibilidadeSchema>;
 
@@ -70,8 +75,8 @@ export const lojaPublicaSchema = z.object({
   motivoIndisponibilidade: motivoIndisponibilidadeSchema.nullable(),
   /**
    * Etapa 2 (RF20): início da próxima faixa de horário, nos próximos 7 dias, quando o motivo é `fechada`.
-   * `null` quando a loja está recebendo, quando o motivo é `sem_endereco` ou `pausada` (não têm hora para
-   * acabar) ou quando não tem nenhuma faixa de horário.
+   * `null` quando a loja está recebendo, quando o motivo é `bloqueada`, `sem_endereco` ou `pausada` (não têm hora
+   * para acabar) ou quando não tem nenhuma faixa de horário.
    */
   proximaAberturaEm: dataHoraSchema.nullable(),
   /** Etapa 2 (RF25): mínimo do subtotal, em centavos. Zero = sem mínimo. */

@@ -7,6 +7,8 @@ import {
   type Usuario,
   type UsuarioLojista,
   type UsuarioLojistaNovo,
+  type UsuarioSuperAdmin,
+  type UsuarioSuperAdminNovo,
 } from '../../src/modulos/autenticacao/dominio/usuario';
 import { proximoId } from './ids';
 
@@ -25,6 +27,24 @@ export class RepositorioUsuariosMemoria implements RepositorioUsuarios {
     const criado = { ...usuario, id: proximoId() };
     this.usuarios.push(criado);
     return Promise.resolve(criado);
+  }
+
+  inserirSuperAdmin(
+    usuario: UsuarioSuperAdminNovo,
+  ): Promise<UsuarioSuperAdmin> {
+    this.aoGravar();
+    if (this.usuarios.some((existente) => existente.email === usuario.email)) {
+      return Promise.reject(emailJaCadastrado());
+    }
+    const criado = { ...usuario, id: proximoId() };
+    this.usuarios.push(criado);
+    return Promise.resolve(criado);
+  }
+
+  existeSuperAdmin(): Promise<boolean> {
+    return Promise.resolve(
+      this.usuarios.some((usuario) => usuario.papel === 'super_admin'),
+    );
   }
 
   buscarPorEmail(email: EmailNormalizado): Promise<Usuario | null> {

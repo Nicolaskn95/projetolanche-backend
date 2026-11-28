@@ -88,6 +88,36 @@ describe('RepositorioUsuariosMongodb (MongoDB de teste)', () => {
     });
   });
 
+  it('RF14: existeSuperAdmin só é verdadeiro com um super_admin gravado, e ele não tem tenantId', async () => {
+    expect(await repositorio.existeSuperAdmin()).toBe(false);
+    await repositorio.inserirLojista(lojista);
+    expect(await repositorio.existeSuperAdmin()).toBe(false);
+
+    const criado = await repositorio.inserirSuperAdmin({
+      papel: 'super_admin',
+      nome: 'Super Admin',
+      email: normalizarEmail('dono@plataforma.com'),
+      senhaHash: '$argon2id$hash',
+    });
+
+    expect(await repositorio.existeSuperAdmin()).toBe(true);
+    expect((await modelo.findById(criado.id).lean())?.tenantId).toBeUndefined();
+  });
+
+  it('inserirSuperAdmin com e-mail de lojista: EMAIL_JA_CADASTRADO', async () => {
+    await repositorio.inserirLojista(lojista);
+
+    await expect(
+      repositorio.inserirSuperAdmin({
+        papel: 'super_admin',
+        nome: 'Super Admin',
+        email: lojista.email,
+        senhaHash: 'h',
+      }),
+    ).rejects.toMatchObject({ codigo: 'EMAIL_JA_CADASTRADO' });
+    expect(await modelo.countDocuments()).toBe(1);
+  });
+
   it('devolve null ao e-mail sem conta', async () => {
     expect(
       await repositorio.buscarPorEmail(normalizarEmail('ninguem@exemplo.com')),

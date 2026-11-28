@@ -141,6 +141,7 @@ export const rotaCadastrarLojista = {
   acesso: 'publico',
   descricao:
     'Cria a loja (situação teste, horários vazios, cor padrão) e o usuário lojista de uma vez, de forma atômica, ' +
+    'e, a partir da etapa 6, também a assinatura em teste grátis (RF32, seção 11.35), ' +
     'e já devolve a sessão iniciada, gravando o cookie de renovação. ' +
     'Slug reservado ou fora do formato é VALIDACAO; slug já usado por outra loja é SLUG_INDISPONIVEL. ' +
     'Sujeita a limite de requisições por IP.',

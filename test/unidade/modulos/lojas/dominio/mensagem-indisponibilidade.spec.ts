@@ -39,6 +39,16 @@ describe('mensagemIndisponibilidade (LOJA_INDISPONIVEL, ARQUITETURA.md, seção 
     ).toBe('A loja pausou o recebimento de pedidos.');
   });
 
+  it('RF14: loja bloqueada, sem dizer a causa ao cliente', () => {
+    expect(
+      mensagemIndisponibilidade({
+        recebendoPedidos: false,
+        motivoIndisponibilidade: 'bloqueada',
+        proximaAberturaEm: null,
+      }),
+    ).toBe('Esta loja não está recebendo pedidos no momento.');
+  });
+
   it('RF20: fechada, com o dia e a hora da próxima abertura no fuso da loja', () => {
     expect(fechadaAte('2026-11-20T21:00:00.000Z')).toBe(
       'A loja está fechada agora. Abre sexta às 18:00.',
