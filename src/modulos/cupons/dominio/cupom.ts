@@ -74,11 +74,10 @@ export function calcularDesconto(
   desconto: Cupom['desconto'],
   subtotal: number,
 ): number {
-  const bruto =
-    desconto.tipo === 'percentual'
-      ? Math.floor((subtotal * desconto.valor) / 100)
-      : desconto.valor;
-  return Math.min(bruto, subtotal);
+  if (desconto.tipo === 'percentual') {
+    return Math.min(Math.floor((subtotal * desconto.valor) / 100), subtotal);
+  }
+  return Math.min(desconto.valor, subtotal);
 }
 
 /** Linha 4 da seção 11.28; também a recusa da reserva que não coube no limite (seção 11.29). */
