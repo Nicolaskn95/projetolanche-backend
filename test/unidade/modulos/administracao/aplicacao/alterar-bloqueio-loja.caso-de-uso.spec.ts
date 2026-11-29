@@ -145,9 +145,10 @@ describe('AlterarBloqueioLoja (RF14, E6-1 (a), E6-2 (a))', () => {
     await alterar.executar(ANA, false, 'admin-1');
 
     expect(registro.infos).toEqual([
-      expect.stringContaining(`bloqueou a loja ${ANA}`),
-      expect.stringContaining(`desbloqueou a loja ${ANA}`),
+      expect.stringContaining('Super Admin bloqueou a loja.'),
+      expect.stringContaining('Super Admin desbloqueou a loja.'),
     ]);
+    expect(registro.infos.join(' ')).toContain(`"tenantId":"${ANA}"`);
     expect(registro.infos.join(' ')).toContain('admin-1');
     expect(registro.infos.join(' ')).not.toContain('ana@example.com');
   });

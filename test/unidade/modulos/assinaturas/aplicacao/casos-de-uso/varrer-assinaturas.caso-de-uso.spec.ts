@@ -19,7 +19,7 @@ const idDe = (n: number) => n.toString(16).padStart(24, '0');
 describe('VarrerAssinaturas (RF32, seção 11.37)', () => {
   let lojas: SituacaoLojaMemoria;
   let assinaturas: RepositorioAssinaturasMemoria;
-  let erros: string[];
+  let erros: unknown[];
   let varrer: VarrerAssinaturas;
   let reavaliadas: TenantId[];
   let falhaAoReavaliar: TenantId | null;
@@ -96,7 +96,11 @@ describe('VarrerAssinaturas (RF32, seção 11.37)', () => {
     expect(await varrer.executar()).toBe(1);
     expect(assinaturas.assinaturas.map((a) => a.tenantId)).toEqual([idDe(2)]);
     expect(erros).toEqual([
-      `Falha ao criar a assinatura da loja ${idDe(1)}: banco fora`,
+      {
+        mensagem: 'Falha ao criar a assinatura da loja.',
+        tenantId: idDe(1),
+        erro: expect.objectContaining({ mensagem: 'banco fora' }) as unknown,
+      },
     ]);
   });
 
@@ -157,7 +161,11 @@ describe('VarrerAssinaturas (RF32, seção 11.37)', () => {
 
       expect(reavaliadas).toEqual([idDe(2)]);
       expect(erros).toEqual([
-        `Falha ao reavaliar a loja ${idDe(1)}: banco fora`,
+        {
+          mensagem: 'Falha ao reavaliar a loja.',
+          tenantId: idDe(1),
+          erro: expect.objectContaining({ mensagem: 'banco fora' }) as unknown,
+        },
       ]);
     });
   });

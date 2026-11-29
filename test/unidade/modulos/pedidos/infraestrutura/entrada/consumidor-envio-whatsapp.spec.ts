@@ -106,10 +106,11 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
     await expect(processar()).resolves.toBeUndefined();
 
     expect(registro.infos).toEqual([
-      expect.stringContaining(
-        'Mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada: WhatsApp sem conexão.',
-      ),
+      expect.stringContaining('Mensagem não enviada: WhatsApp sem conexão.'),
     ]);
+    expect(registro.infos[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
   });
 
   it('número sem WhatsApp termina sem erro, com log de aviso', async () => {
@@ -118,10 +119,11 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
     await expect(processar()).resolves.toBeUndefined();
 
     expect(registro.avisos).toEqual([
-      expect.stringContaining(
-        'Mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada: número sem WhatsApp.',
-      ),
+      expect.stringContaining('Mensagem não enviada: número sem WhatsApp.'),
     ]);
+    expect(registro.avisos[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
   });
 
   it('RNF04: Evolution API fora lança, para o BullMQ repetir o job', async () => {
@@ -155,9 +157,12 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
 
       expect(registro.erros).toEqual([
         expect.stringContaining(
-          'Mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada após todas as tentativas.',
+          'Mensagem não enviada após todas as tentativas.',
         ),
       ]);
+      expect(registro.erros[0]).toContain(
+        `"tenantId":"${ANA}","numeroPedido":12`,
+      );
     });
 
     it('falha inesperada na última tentativa: log com a loja e o id do pedido, sem a mensagem do erro', () => {
@@ -165,9 +170,11 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
 
       expect(registro.erros).toEqual([
         expect.stringContaining(
-          'Mensagem do pedido ped-1 da loja aaaaaaaaaaaaaaaaaaaaaaaa não enviada após todas as tentativas.',
+          'Mensagem não enviada após todas as tentativas.',
         ),
       ]);
+      expect(registro.erros[0]).toContain(`"tenantId":"${ANA}"`);
+      expect(registro.erros[0]).not.toContain('numeroPedido');
     });
 
     it('sem número de tentativas nas opções, a primeira falha já é a última', () => {

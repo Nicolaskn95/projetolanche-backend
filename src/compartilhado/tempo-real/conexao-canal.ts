@@ -1,11 +1,10 @@
-import { inspect } from 'node:util';
-
 import { Logger } from '@nestjs/common';
 import type { ZodType } from 'zod';
 
 import type { RespostaErro } from '../../contratos';
 import { converterErro } from '../erros/converter-erro';
 import type { Relogio } from '../tempo/relogio.porta';
+import { registrarErro } from '../observabilidade/registrar-erro';
 
 /** Conexão autenticada: a sala em que entra e, se tiver, o instante em que o servidor a encerra. */
 export interface ConexaoAceita {
@@ -83,6 +82,7 @@ function encerrarNo(
  */
 export function erroDeConexao(erro: unknown): Error & { data: RespostaErro } {
   const { corpo } = converterErro(erro);
-  if (corpo.codigo === 'ERRO_INTERNO') registro.error(inspect(erro));
+  if (corpo.codigo === 'ERRO_INTERNO')
+    registrarErro(registro, 'Erro inesperado no canal em tempo real.', erro);
   return Object.assign(new Error(corpo.codigo), { data: corpo });
 }

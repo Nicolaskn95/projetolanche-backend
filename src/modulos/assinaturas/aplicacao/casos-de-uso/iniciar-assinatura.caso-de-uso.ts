@@ -19,10 +19,15 @@ import {
 import type { EmailLojista } from '../portas/email-lojista.porta';
 import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
 import type { RepositorioPlanos } from '../portas/repositorio-planos.porta';
+import {
+  comCampos,
+  type MensagemEstruturada,
+} from '../../../../compartilhado/observabilidade/campos-registro';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
 
 interface Registro {
-  log(mensagem: string): void;
-  error(mensagem: string): void;
+  log(mensagem: string | MensagemEstruturada): void;
+  error(mensagem: string | MensagemEstruturada): void;
 }
 
 /** Falha de comunicação com o Mercado Pago vira COBRANCA_ASSINATURA_INDISPONIVEL; o resto sobe. */
@@ -93,7 +98,9 @@ export class IniciarAssinatura {
       throw cobrancaAssinaturaIndisponivel();
     }
     this.registro.log(
-      `Assinatura do plano ${plano.id} criada no Mercado Pago para a loja ${tenantId}.`,
+      comCampos(`Assinatura do plano ${plano.id} criada no Mercado Pago.`, {
+        tenantId,
+      }),
     );
     return { urlPagamento: criada.urlPagamento };
   }
@@ -103,8 +110,11 @@ export class IniciarAssinatura {
     try {
       await this.cobranca.cancelarAssinatura(idExterno);
     } catch (erro) {
-      this.registro.error(
-        `Falha ao cancelar a assinatura ${idExterno} da loja ${tenantId}, criada por uma requisição repetida: ${(erro as Error).message}`,
+      registrarErro(
+        this.registro,
+        `Falha ao cancelar a assinatura ${idExterno}, criada por uma requisição repetida.`,
+        erro,
+        { tenantId },
       );
     }
   }

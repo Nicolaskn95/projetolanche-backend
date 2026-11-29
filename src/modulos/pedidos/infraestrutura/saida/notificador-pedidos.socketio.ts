@@ -1,5 +1,3 @@
-import { inspect } from 'node:util';
-
 import { Logger } from '@nestjs/common';
 
 import {
@@ -19,6 +17,7 @@ import { pedidoPainelDe } from '../../aplicacao/pedido-painel';
 import { pedidoPublicoDe } from '../../aplicacao/pedido-publico';
 import type { PagamentoPixDoPedido } from '../../dominio/pagamento-do-pedido';
 import type { Pedido } from '../../dominio/pedido';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
 
 const registro = new Logger('NotificadorPedidos');
 
@@ -89,8 +88,10 @@ export class NotificadorPedidosSocketio implements NotificadorPedidos {
     try {
       this.emissor.emitir(evento.canal, sala, evento.nome, carga);
     } catch (erro) {
-      registro.error(
-        `Falha ao avisar ${evento.nome} em ${evento.canal}: ${inspect(erro)}`,
+      registrarErro(
+        registro,
+        `Falha ao avisar ${evento.nome} em ${evento.canal}.`,
+        erro,
       );
     }
   }

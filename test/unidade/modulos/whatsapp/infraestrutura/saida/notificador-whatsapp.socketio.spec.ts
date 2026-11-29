@@ -89,7 +89,9 @@ describe('NotificadorWhatsappSocketio (RF30, RNF13; seção 11.23)', () => {
     expect(() =>
       notificador.conexaoAtualizada(ANA, CONEXAO, '2@qr-secreto'),
     ).not.toThrow();
-    expect(registro.erros).toEqual([expect.stringContaining(`loja ${ANA}`)]);
+    expect(registro.erros).toEqual([
+      expect.stringContaining(`"tenantId":"${ANA}"`),
+    ]);
     expect(registro.erros[0]).toContain('whatsapp:atualizado');
     expect(registro.erros[0]).not.toContain('2@qr-secreto');
     expect(registro.erros[0]).not.toContain('5511987654321');

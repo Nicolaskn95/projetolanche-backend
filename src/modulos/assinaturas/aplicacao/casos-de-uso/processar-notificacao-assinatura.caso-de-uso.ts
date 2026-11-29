@@ -8,10 +8,14 @@ import type {
 import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
 import type { RepositorioCobrancasAssinatura } from '../portas/repositorio-cobrancas-assinatura.porta';
 import type { Reavaliacao } from './reavaliar-situacao-loja.caso-de-uso';
+import {
+  comCampos,
+  type MensagemEstruturada,
+} from '../../../../compartilhado/observabilidade/campos-registro';
 
 interface Registro {
-  warn(mensagem: string): void;
-  error(mensagem: string): void;
+  warn(mensagem: string | MensagemEstruturada): void;
+  error(mensagem: string | MensagemEstruturada): void;
 }
 
 /**
@@ -77,7 +81,10 @@ export class ProcessarNotificacaoAssinatura {
     });
     if (cobranca.valor !== gravada.valorMensal) {
       this.registro.error(
-        `Mensalidade da loja ${tenantId} aprovada com valor diferente do assinado (assinado ${gravada.valorMensal}, aprovado ${cobranca.valor}).`,
+        comCampos(
+          `Mensalidade aprovada com valor diferente do assinado (assinado ${gravada.valorMensal}, aprovado ${cobranca.valor}).`,
+          { tenantId },
+        ),
       );
     }
     await this.avancarVencimento(tenantId, cobranca);
@@ -93,7 +100,10 @@ export class ProcessarNotificacaoAssinatura {
     const novo = novoVencimento(cobradaEm, proxima);
     if (!novo.pelaProximaCobranca) {
       this.registro.warn(
-        `Assinatura da loja ${tenantId} sem próxima cobrança posterior à paga: vencimento pela data da cobrança + 1 mês.`,
+        comCampos(
+          'Assinatura sem próxima cobrança posterior à paga: vencimento pela data da cobrança + 1 mês.',
+          { tenantId },
+        ),
       );
     }
     await this.assinaturas.avancarVencimento(tenantId, novo.vencimentoEm);

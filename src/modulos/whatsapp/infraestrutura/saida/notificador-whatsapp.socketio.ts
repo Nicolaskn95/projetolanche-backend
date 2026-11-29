@@ -1,5 +1,3 @@
-import { inspect } from 'node:util';
-
 import { Logger } from '@nestjs/common';
 
 import { eventoWhatsappAtualizado } from '../../../../contratos';
@@ -9,6 +7,7 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { WhatsappLoja } from '../../../lojas/dominio/whatsapp-loja';
 import { conexaoWhatsappDe } from '../../aplicacao/conexao-whatsapp';
 import type { NotificadorWhatsapp } from '../../aplicacao/portas/notificador-whatsapp.porta';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
 
 const registro = new Logger('NotificadorWhatsapp');
 
@@ -33,8 +32,11 @@ export class NotificadorWhatsappSocketio implements NotificadorWhatsapp {
         { conexao: conexaoWhatsappDe(conexao), codigoQr },
       );
     } catch (erro) {
-      registro.error(
-        `Falha ao avisar ${eventoWhatsappAtualizado.nome} em ${eventoWhatsappAtualizado.canal} da loja ${tenantId}: ${inspect(erro)}`,
+      registrarErro(
+        registro,
+        `Falha ao avisar ${eventoWhatsappAtualizado.nome} em ${eventoWhatsappAtualizado.canal}.`,
+        erro,
+        { tenantId },
       );
     }
   }

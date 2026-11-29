@@ -7,9 +7,11 @@ import type { ContasLojistaParaAdministracao } from '../../../autenticacao/aplic
 import type { LojistasDaLojaConsulta } from '../../../autenticacao/aplicacao/portas/lojistas-da-loja.porta';
 import type { LojasParaAdministracao } from '../../../lojas/aplicacao/portas/lojas-para-administracao.porta';
 import { montarLojaAdmin } from '../montar-loja-admin';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
+import { type MensagemEstruturada } from '../../../../compartilhado/observabilidade/campos-registro';
 
 interface Registro {
-  error(mensagem: string): void;
+  error(mensagem: string | MensagemEstruturada): void;
 }
 
 /**
@@ -32,11 +34,16 @@ export class CriarContaLojista {
     superAdminId: string,
   ): Promise<LojaAdmin> {
     const { tenantId, usuarioId } = await this.contas.criarSemSenha(entrada);
-    await this.contas.enviarLinkDefinirSenha(usuarioId).catch(() => {
-      this.registro.error(
-        `Falha ao enviar o link de definir a senha da conta criada (sub ${superAdminId}, tenantId ${tenantId}).`,
-      );
-    });
+    await this.contas
+      .enviarLinkDefinirSenha(usuarioId)
+      .catch((erro: unknown) => {
+        registrarErro(
+          this.registro,
+          'Falha ao enviar o link de definir a senha da conta criada.',
+          erro,
+          { superAdminId, tenantId },
+        );
+      });
     const loja = (await this.lojas.obter(tenantId))!;
     const [lojistas, [assinatura]] = await Promise.all([
       this.lojistas.listarPorLojas([tenantId]),

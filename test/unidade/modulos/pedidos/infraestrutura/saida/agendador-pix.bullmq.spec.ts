@@ -71,10 +71,11 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
       agendador.agendarExpiracao(ANA, 'pag-1', VALIDADE, 12),
     ).resolves.toBeUndefined();
     expect(registro.erros).toEqual([
-      expect.stringContaining(
-        'Falha ao agendar a expiração do PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa: Redis fora',
-      ),
+      expect.stringContaining('Falha ao agendar a expiração do PIX.'),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
   });
 
   it('RNF02: a fila lenta não segura a resposta além do tempo limite curto', async () => {
@@ -125,10 +126,11 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
       agendador.agendarEstorno(ANA, 'pag-1', 12),
     ).resolves.toBeUndefined();
     expect(registro.erros).toEqual([
-      expect.stringContaining(
-        'Falha ao agendar o estorno do PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa: Redis fora',
-      ),
+      expect.stringContaining('Falha ao agendar o estorno do PIX.'),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
   });
 
   it('E3-7 b: a reconsulta é o job notificacao-pagamento na fila webhooks-pix, com o jobId do pagamento e 5 tentativas a partir de 10 s', async () => {
@@ -157,9 +159,10 @@ describe('AgendadorPixBullmq (fila expiracao-pix, seção 11.20)', () => {
       agendador.agendarReconsulta(ANA, 'mercado_pago', '555', 'pag-1', 12),
     ).resolves.toBeUndefined();
     expect(registro.erros).toEqual([
-      expect.stringContaining(
-        `Falha ao agendar a reconsulta do PIX do pedido 12 da loja ${ANA}: Redis fora`,
-      ),
+      expect.stringContaining(`Falha ao agendar a reconsulta do PIX.`),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
   });
 });

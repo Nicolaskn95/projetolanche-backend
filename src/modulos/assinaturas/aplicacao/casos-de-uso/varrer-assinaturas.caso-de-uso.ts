@@ -3,6 +3,8 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { ConsultaSituacaoLoja } from '../../../lojas/aplicacao/portas/situacao-loja.porta';
 import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
 import type { Reavaliacao } from './reavaliar-situacao-loja.caso-de-uso';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
+import { type MensagemEstruturada } from '../../../../compartilhado/observabilidade/campos-registro';
 
 /** Lojas lidas por página: a varredura não carrega todas de uma vez. */
 export const LOJAS_POR_PAGINA = 200;
@@ -11,7 +13,7 @@ export const LOJAS_POR_PAGINA = 200;
 const JANELA_FIM_TESTE_MS = 24 * 60 * 60 * 1000;
 
 interface Registro {
-  error(mensagem: string): void;
+  error(mensagem: string | MensagemEstruturada): void;
 }
 
 /**
@@ -60,8 +62,11 @@ export class VarrerAssinaturas {
     try {
       return await this.assinaturas.criarEmTeste(tenantId, criadoEm);
     } catch (erro) {
-      this.registro.error(
-        `Falha ao criar a assinatura da loja ${tenantId}: ${(erro as Error).message}`,
+      registrarErro(
+        this.registro,
+        'Falha ao criar a assinatura da loja.',
+        erro,
+        { tenantId },
       );
       return false;
     }
@@ -88,9 +93,9 @@ export class VarrerAssinaturas {
     try {
       await this.reavaliar.executar(tenantId);
     } catch (erro) {
-      this.registro.error(
-        `Falha ao reavaliar a loja ${tenantId}: ${(erro as Error).message}`,
-      );
+      registrarErro(this.registro, 'Falha ao reavaliar a loja.', erro, {
+        tenantId,
+      });
     }
   }
 }

@@ -19,6 +19,8 @@ import {
   EstornarPagamentoPix,
   type ResultadoEstornoPix,
 } from '../../aplicacao/casos-de-uso/estornar-pagamento-pix.caso-de-uso';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
+import { comCampos } from '../../../../compartilhado/observabilidade/campos-registro';
 
 /** Espera pela conexão com o Redis no desligamento. */
 const LIMITE_CONEXAO_MS = 1000;
@@ -35,7 +37,10 @@ export interface DadosEstorno {
 function registrarFalhaDoEstorno(resultado: ResultadoEstornoPix): void {
   if (resultado.tipo !== 'falhou') return;
   registro.error(
-    `Estorno do PIX do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} não realizado: o lojista deve devolver o valor pela conta dele no provedor.`,
+    comCampos(
+      'Estorno do PIX não realizado: o lojista deve devolver o valor pela conta dele no provedor.',
+      { tenantId: resultado.tenantId, numeroPedido: resultado.numeroPedido },
+    ),
   );
 }
 
@@ -67,18 +72,27 @@ export class ConsumidorEstornosPix
   @OnWorkerEvent('failed')
   async aoFalhar(
     job: Job<DadosEstorno> | undefined,
-    _erro: Error,
+    erroDoJob: Error,
   ): Promise<void> {
     if (job === undefined) return;
     if (!ehUltimaTentativa(job.attemptsMade, job.opts.attempts ?? 1)) return;
+    registrarErro(
+      registro,
+      'Estorno do PIX falhou em todas as tentativas.',
+      erroDoJob,
+      { tenantId: job.data.tenantId, fila: job.queueName, job: job.name },
+    );
     try {
       const { tenantId, pagamentoId } = job.data;
       registrarFalhaDoEstorno(
         await this.estornar.registrarFalha(tenantId, pagamentoId),
       );
     } catch (erro) {
-      registro.error(
-        `Falha ao marcar o estorno como não realizado: ${(erro as Error).message}`,
+      registrarErro(
+        registro,
+        'Falha ao marcar o estorno como não realizado.',
+        erro,
+        { tenantId: job.data.tenantId, fila: job.queueName, job: job.name },
       );
     }
   }

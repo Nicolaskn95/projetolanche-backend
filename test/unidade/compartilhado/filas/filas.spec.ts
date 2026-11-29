@@ -118,14 +118,14 @@ describe('filas do WhatsApp (seção 11.26)', () => {
 
   it('agendarVarredura: agenda o job repetido e registra erro assíncrono sem lançar', async () => {
     const chamadas: unknown[] = [];
-    const erros: string[] = [];
+    const erros: unknown[] = [];
     const erro = new Error('Redis fora');
     const agenda = {
       id: 'agenda-1',
       intervaloMs: 60_000,
       nomeJob: 'varrer',
       opcoes: OPCOES_PADRAO_JOB,
-      registro: { error: (msg: string) => erros.push(msg) },
+      registro: { error: (msg: unknown) => erros.push(msg) },
       assunto: 'de teste',
     };
 
@@ -153,7 +153,10 @@ describe('filas do WhatsApp (seção 11.26)', () => {
     );
     await new Promise((resolver) => setImmediate(resolver));
     expect(erros).toEqual([
-      'Falha ao agendar a varredura de teste: Redis fora',
+      {
+        mensagem: 'Falha ao agendar a varredura de teste.',
+        erro: expect.objectContaining({ mensagem: 'Redis fora' }) as unknown,
+      },
     ]);
   });
 });

@@ -57,6 +57,8 @@ describe('ConsumidorEstornosPix (fila estornos-pix, seção 11.19)', () => {
     consumidor.aoFalhar(
       {
         data: DADOS,
+        queueName: 'estornos-pix',
+        name: 'estornar-pagamento',
         attemptsMade: tentativas,
         opts: { attempts: permitidas },
       } as Job<DadosEstorno>,
@@ -76,10 +78,11 @@ describe('ConsumidorEstornosPix (fila estornos-pix, seção 11.19)', () => {
     await processar();
 
     expect(registro.erros).toEqual([
-      expect.stringContaining(
-        'Estorno do PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não realizado',
-      ),
+      expect.stringContaining('Estorno do PIX não realizado'),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
   });
 
   it('RNF02: a falha do caso de uso chega ao BullMQ, para o job ser repetido', async () => {
@@ -103,9 +106,13 @@ describe('ConsumidorEstornosPix (fila estornos-pix, seção 11.19)', () => {
       expect(falhas).toEqual([[ANA, 'pag-1']]);
       expect(registro.erros).toEqual([
         expect.stringContaining(
-          'Estorno do PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa não realizado',
+          'Estorno do PIX falhou em todas as tentativas.',
         ),
+        expect.stringContaining('Estorno do PIX não realizado'),
       ]);
+      expect(registro.erros[1]).toContain(
+        `"tenantId":"${ANA}","numeroPedido":12`,
+      );
     });
 
     it('sem número de tentativas nas opções, a primeira falha já é a última', async () => {
@@ -114,7 +121,10 @@ describe('ConsumidorEstornosPix (fila estornos-pix, seção 11.19)', () => {
       await falhar(1);
 
       expect(falhas).toEqual([[ANA, 'pag-1']]);
-      expect(registro.erros).toEqual([]);
+      expect(registro.erros).toHaveLength(1);
+      expect(registro.erros[0]).toContain(
+        '"fila":"estornos-pix","job":"estornar-pagamento"',
+      );
     });
 
     it('sem número de tentativas nas opções, antes de qualquer tentativa contada, nada é marcado', async () => {
@@ -143,6 +153,9 @@ describe('ConsumidorEstornosPix (fila estornos-pix, seção 11.19)', () => {
       await falhar(6, 6);
 
       expect(registro.erros).toEqual([
+        expect.stringContaining(
+          'Estorno do PIX falhou em todas as tentativas.',
+        ),
         expect.stringContaining('Falha ao marcar o estorno'),
       ]);
     });

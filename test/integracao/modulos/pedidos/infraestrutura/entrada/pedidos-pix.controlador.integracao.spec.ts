@@ -620,9 +620,11 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       expect(await contar(MODELO_PAGAMENTOS)).toBe(1);
       const loja = await lojas.findOne({ slug: 'lanche-pix-ana' }).orFail();
       expect(log).toHaveBeenCalledWith(
-        expect.stringContaining(
-          `pedido ${pedido.numero} da loja ${loja._id.toHexString()}: Redis fora`,
-        ),
+        expect.objectContaining({
+          mensagem: 'Falha ao agendar a expiração do PIX.',
+          tenantId: loja._id.toHexString(),
+          numeroPedido: pedido.numero,
+        }) as unknown,
       );
     });
   });

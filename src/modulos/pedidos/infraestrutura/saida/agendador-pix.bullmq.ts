@@ -28,8 +28,15 @@ import {
 import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { AgendadorPix } from '../../aplicacao/portas/agendador-pix.porta';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
 
 const registro = new Logger('AgendadorPix');
+
+interface AlvoAgendamento {
+  descricao: string;
+  tenantId: TenantId;
+  numeroPedido: number;
+}
 
 /**
  * Produtor das filas `expiracao-pix`, `estornos-pix` e `webhooks-pix` (seção 11.20): o job com o
@@ -61,7 +68,7 @@ export class AgendadorPixBullmq implements AgendadorPix {
         jobId: idJobExpiracao(pagamentoId),
         delay: atrasoAte(expiraEm, this.relogio.agora()),
       },
-      `a expiração do PIX do pedido ${numeroPedido} da loja ${tenantId}`,
+      { descricao: 'a expiração do PIX', tenantId, numeroPedido },
     );
   }
 
@@ -75,7 +82,7 @@ export class AgendadorPixBullmq implements AgendadorPix {
       JOBS_ESTORNOS_PIX.estornarPagamento,
       { tenantId, pagamentoId },
       { ...OPCOES_JOB_ESTORNOS_PIX, jobId: idJobEstorno(pagamentoId) },
-      `o estorno do PIX do pedido ${numeroPedido} da loja ${tenantId}`,
+      { descricao: 'o estorno do PIX', tenantId, numeroPedido },
     );
   }
 
@@ -91,7 +98,7 @@ export class AgendadorPixBullmq implements AgendadorPix {
       JOBS_WEBHOOKS_PIX.notificacaoPagamento,
       { provedor, idExterno },
       { ...OPCOES_PADRAO_JOB, jobId: idJobReconsulta(pagamentoId) },
-      `a reconsulta do PIX do pedido ${numeroPedido} da loja ${tenantId}`,
+      { descricao: 'a reconsulta do PIX', tenantId, numeroPedido },
     );
   }
 
@@ -100,7 +107,7 @@ export class AgendadorPixBullmq implements AgendadorPix {
     nome: string,
     dados: object,
     opcoes: JobsOptions,
-    descricao: string,
+    alvo: AlvoAgendamento,
   ): Promise<void> {
     try {
       await comTempoLimite(
@@ -108,9 +115,12 @@ export class AgendadorPixBullmq implements AgendadorPix {
         TEMPO_LIMITE_CURTO_MS,
       );
     } catch (erro) {
-      registro.error(
-        `Falha ao agendar ${descricao}: ${(erro as Error).message}`,
-      );
+      registrarErro(registro, `Falha ao agendar ${alvo.descricao}.`, erro, {
+        tenantId: alvo.tenantId,
+        numeroPedido: alvo.numeroPedido,
+        fila: fila.name,
+        job: nome,
+      });
     }
   }
 }

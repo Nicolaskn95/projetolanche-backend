@@ -22,6 +22,8 @@ import {
   EnviarMensagemStatus,
   type ResultadoMensagemStatus,
 } from '../../aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
+import { comCampos } from '../../../../compartilhado/observabilidade/campos-registro';
 
 /** Espera pela conexão com o Redis no desligamento. */
 const LIMITE_CONEXAO_MS = 1000;
@@ -56,11 +58,20 @@ function registrarResultado(
   tenantId: TenantId,
   { decisao, numeroPedido }: ResultadoMensagemStatus,
 ): void {
-  const pedido = `do pedido ${numeroPedido} da loja ${tenantId}`;
   if (decisao === 'informar') {
-    registro.log(`Mensagem ${pedido} não enviada: WhatsApp sem conexão.`);
+    registro.log(
+      comCampos('Mensagem não enviada: WhatsApp sem conexão.', {
+        tenantId,
+        numeroPedido,
+      }),
+    );
   } else if (decisao === 'avisar') {
-    registro.warn(`Mensagem ${pedido} não enviada: número sem WhatsApp.`);
+    registro.warn(
+      comCampos('Mensagem não enviada: número sem WhatsApp.', {
+        tenantId,
+        numeroPedido,
+      }),
+    );
   } else if (decisao === 'repetir') {
     throw new EnvioIndisponivel(tenantId, numeroPedido);
   }
@@ -115,11 +126,18 @@ export class ConsumidorEnvioWhatsapp
   ): void {
     if (job === undefined) return;
     if (!ehUltimaTentativa(job.attemptsMade, job.opts.attempts ?? 1)) return;
-    const { tenantId, pedidoId } = job.data;
-    const numero =
-      erro instanceof EnvioIndisponivel ? erro.numeroPedido : pedidoId;
-    registro.error(
-      `Mensagem do pedido ${numero} da loja ${tenantId} não enviada após todas as tentativas.`,
+    registrarErro(
+      registro,
+      'Mensagem não enviada após todas as tentativas.',
+      erro,
+      {
+        tenantId: job.data.tenantId,
+        ...(erro instanceof EnvioIndisponivel && {
+          numeroPedido: erro.numeroPedido,
+        }),
+        fila: job.queueName,
+        job: job.name,
+      },
     );
   }
 

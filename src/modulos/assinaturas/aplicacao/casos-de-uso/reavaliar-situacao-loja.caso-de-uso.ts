@@ -11,9 +11,11 @@ import {
 } from '../../dominio/situacao-da-loja';
 import type { FilaAvisosAssinatura } from '../portas/fila-avisos-assinatura.porta';
 import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
+import { type MensagemEstruturada } from '../../../../compartilhado/observabilidade/campos-registro';
 
 interface Registro {
-  error(mensagem: string): void;
+  error(mensagem: string | MensagemEstruturada): void;
 }
 
 /** O que os outros casos de uso chamam depois de gravar a assinatura (seção 11.37). */
@@ -82,8 +84,11 @@ export class ReavaliarSituacaoLoja implements Reavaliacao {
     try {
       await this.filaAvisos.enfileirar(tenantId, aviso);
     } catch (erro) {
-      this.registro.error(
-        `Falha ao enfileirar o aviso de vencimento da loja ${tenantId}: ${(erro as Error).message}`,
+      registrarErro(
+        this.registro,
+        'Falha ao enfileirar o aviso de vencimento da loja.',
+        erro,
+        { tenantId },
       );
       await this.assinaturas.trocarAviso(tenantId, {
         ...troca,

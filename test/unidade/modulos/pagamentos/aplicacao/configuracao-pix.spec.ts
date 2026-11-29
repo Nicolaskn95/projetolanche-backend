@@ -44,7 +44,7 @@ describe('definição de PIX da plataforma (seção 11.40, E6-11 (a))', () => {
     await salvar.executar({ ativo: false, provedor: 'mercado_pago' }, 'sa-42');
 
     expect(registro.infos).toEqual([
-      'PIX da plataforma: ativo false, provedor mercado_pago (sub sa-42).',
+      '{"superAdminId":"sa-42","mensagem":"PIX da plataforma: ativo false, provedor mercado_pago."}',
     ]);
   });
 });

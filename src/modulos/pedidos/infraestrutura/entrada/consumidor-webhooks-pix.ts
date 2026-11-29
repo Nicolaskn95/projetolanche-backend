@@ -16,6 +16,7 @@ import {
   ProcessarNotificacaoPagamentoPix,
   type ResultadoNotificacao,
 } from '../../aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
+import { comCampos } from '../../../../compartilhado/observabilidade/campos-registro';
 
 /** Espera pela conexão com o Redis no desligamento. */
 const LIMITE_CONEXAO_MS = 1000;
@@ -33,11 +34,17 @@ function registrar(
     );
   } else if (resultado.tipo === 'sem_credenciais') {
     registro.error(
-      `Pagamento do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} não consultado: loja sem conexão ou com as credenciais recusadas.`,
+      comCampos(
+        'Pagamento não consultado: loja sem conexão ou com as credenciais recusadas.',
+        { tenantId: resultado.tenantId, numeroPedido: resultado.numeroPedido },
+      ),
     );
   } else if (resultado.tipo === 'valor_divergente') {
     registro.error(
-      `Pagamento do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} não confirmado: o provedor aprovou um valor diferente do cobrado (cobrado ${resultado.valorCobrado}, recebido ${resultado.valorRecebido}).`,
+      comCampos(
+        `Pagamento não confirmado: o provedor aprovou um valor diferente do cobrado (cobrado ${resultado.valorCobrado}, recebido ${resultado.valorRecebido}).`,
+        { tenantId: resultado.tenantId, numeroPedido: resultado.numeroPedido },
+      ),
     );
   } else if (
     resultado.tipo === 'estorno_agendado' &&
@@ -45,7 +52,10 @@ function registrar(
   ) {
     const d = resultado.divergencia;
     registro.error(
-      `Pagamento do pedido ${d.numeroPedido} da loja ${d.tenantId} aprovado com valor diferente do cobrado (cobrado ${d.valorCobrado}, recebido ${d.valorRecebido}): estorno inteiro agendado.`,
+      comCampos(
+        `Pagamento aprovado com valor diferente do cobrado (cobrado ${d.valorCobrado}, recebido ${d.valorRecebido}): estorno inteiro agendado.`,
+        { tenantId: d.tenantId, numeroPedido: d.numeroPedido },
+      ),
     );
   }
 }

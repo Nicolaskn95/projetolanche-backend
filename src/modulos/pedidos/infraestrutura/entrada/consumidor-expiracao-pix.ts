@@ -15,6 +15,7 @@ import {
   type ResultadoExpiracao,
 } from '../../aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from '../../aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
+import { comCampos } from '../../../../compartilhado/observabilidade/campos-registro';
 
 const registro = new Logger('ConsumidorExpiracaoPix');
 
@@ -38,13 +39,19 @@ function registrarExpiracao(resultado: ResultadoExpiracao): void {
   if (resultado.tipo !== 'expirado') return;
   if (resultado.semConsulta) {
     registro.warn(
-      `PIX do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} expirado sem conferir o pagamento: provedor fora ou loja sem credenciais.`,
+      comCampos(
+        'PIX expirado sem conferir o pagamento: provedor fora ou loja sem credenciais.',
+        { tenantId: resultado.tenantId, numeroPedido: resultado.numeroPedido },
+      ),
     );
   }
   if (resultado.valorDivergente !== undefined) {
     const { valorCobrado, valorRecebido } = resultado.valorDivergente;
     registro.error(
-      `PIX do pedido ${resultado.numeroPedido} da loja ${resultado.tenantId} expirado: o provedor aprovou um valor diferente do cobrado (cobrado ${valorCobrado}, recebido ${valorRecebido}); reconsulta agendada para estornar.`,
+      comCampos(
+        `PIX expirado: o provedor aprovou um valor diferente do cobrado (cobrado ${valorCobrado}, recebido ${valorRecebido}); reconsulta agendada para estornar.`,
+        { tenantId: resultado.tenantId, numeroPedido: resultado.numeroPedido },
+      ),
     );
   }
 }

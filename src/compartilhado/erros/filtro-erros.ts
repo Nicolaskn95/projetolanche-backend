@@ -1,5 +1,3 @@
-import { inspect } from 'node:util';
-
 import {
   Catch,
   Logger,
@@ -9,6 +7,7 @@ import {
 import type { Response } from 'express';
 
 import { converterErro } from './converter-erro';
+import { registrarErro } from '../observabilidade/registrar-erro';
 
 /** Filtro global: todo erro vira uma resposta no formato respostaErroSchema. */
 @Catch()
@@ -18,7 +17,7 @@ export class FiltroErros implements ExceptionFilter {
   catch(erro: unknown, host: ArgumentsHost): void {
     const { status, corpo } = converterErro(erro);
     if (corpo.codigo === 'ERRO_INTERNO') {
-      this.registro.error(inspect(erro));
+      registrarErro(this.registro, 'Erro inesperado na requisição.', erro);
     }
     host.switchToHttp().getResponse<Response>().status(status).json(corpo);
   }

@@ -137,9 +137,12 @@ describe('ConsumidorExpiracaoPix (fila expiracao-pix, seção 11.20)', () => {
 
     expect(registro.erros).toEqual([
       expect.stringContaining(
-        'PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa expirado: o provedor aprovou um valor diferente do cobrado (cobrado 3500, recebido 1)',
+        'PIX expirado: o provedor aprovou um valor diferente do cobrado (cobrado 3500, recebido 1)',
       ),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
     expect(registro.avisos).toEqual([]);
   });
 
@@ -155,10 +158,11 @@ describe('ConsumidorExpiracaoPix (fila expiracao-pix, seção 11.20)', () => {
     await processar('expirar-pagamento', DADOS);
 
     expect(registro.avisos).toEqual([
-      expect.stringContaining(
-        'PIX do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa expirado sem conferir o pagamento',
-      ),
+      expect.stringContaining('PIX expirado sem conferir o pagamento'),
     ]);
+    expect(registro.avisos[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
   });
 
   it('RNF02: a falha do caso de uso chega ao BullMQ, para o job ser repetido', async () => {

@@ -109,8 +109,13 @@ describe('CriarContaLojista (RF14, E6-9 (a))', () => {
 
     expect(loja.id).toBe(TENANT);
     expect(registro.erros).toEqual([
-      `Falha ao enviar o link de definir a senha da conta criada (sub admin-1, tenantId ${TENANT}).`,
+      expect.stringContaining(
+        'Falha ao enviar o link de definir a senha da conta criada.',
+      ),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"superAdminId":"admin-1","tenantId":"${TENANT}"`,
+    );
     expect(registro.erros.join()).not.toContain('example.com');
   });
 

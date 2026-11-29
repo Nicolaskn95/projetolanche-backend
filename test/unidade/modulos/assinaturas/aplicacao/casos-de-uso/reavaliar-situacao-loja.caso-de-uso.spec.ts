@@ -156,8 +156,12 @@ describe('ReavaliarSituacaoLoja (seção 11.37, RF33, E6-8 (a), E6-12 (b))', () 
     await reavaliar.executar(ana);
 
     expect(registro.erros).toEqual([
-      `Falha ao enfileirar o aviso de vencimento da loja ${ana}: redis fora`,
+      expect.stringContaining(
+        'Falha ao enfileirar o aviso de vencimento da loja.',
+      ),
     ]);
+    expect(registro.erros[0]).toContain(`"tenantId":"${ana}"`);
+    expect(registro.erros[0]).toContain('redis fora');
     expect(assinatura().avisoVencimentoEm).toBeNull();
 
     falhaFila = null;

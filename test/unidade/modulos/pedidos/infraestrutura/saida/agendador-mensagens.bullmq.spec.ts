@@ -74,10 +74,12 @@ describe('AgendadorMensagensBullmq (fila envio-whatsapp, seção 11.24)', () => 
       agendador.agendarMensagemEntregador(ANA, 'ped-1', 12),
     ).resolves.toBeUndefined();
     expect(registro.erros).toEqual([
-      expect.stringContaining(
-        'Falha ao agendar a mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa: Redis fora',
-      ),
+      expect.stringContaining('Falha ao agendar a mensagem do pedido.'),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
+    expect(registro.erros[0]).toContain('Redis fora');
   });
 
   it('RNF04: a fila fora não lança; o log leva a loja e o número do pedido', async () => {
@@ -87,10 +89,12 @@ describe('AgendadorMensagensBullmq (fila envio-whatsapp, seção 11.24)', () => 
       agendador.agendarMensagemStatus(ANA, 'ped-1', 'novo', 12),
     ).resolves.toBeUndefined();
     expect(registro.erros).toEqual([
-      expect.stringContaining(
-        'Falha ao agendar a mensagem do pedido 12 da loja aaaaaaaaaaaaaaaaaaaaaaaa: Redis fora',
-      ),
+      expect.stringContaining('Falha ao agendar a mensagem do pedido.'),
     ]);
+    expect(registro.erros[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
+    expect(registro.erros[0]).toContain('Redis fora');
   });
 
   it('RNF04: a fila lenta não segura a resposta além de 1 s', async () => {

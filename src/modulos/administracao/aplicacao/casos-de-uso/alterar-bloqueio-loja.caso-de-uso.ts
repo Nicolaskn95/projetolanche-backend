@@ -6,9 +6,13 @@ import type { LojistasDaLojaConsulta } from '../../../autenticacao/aplicacao/por
 import type { LojasParaAdministracao } from '../../../lojas/aplicacao/portas/lojas-para-administracao.porta';
 import type { ConsultaSituacaoLoja } from '../../../lojas/aplicacao/portas/situacao-loja.porta';
 import { montarLojaAdmin } from '../montar-loja-admin';
+import {
+  comCampos,
+  type MensagemEstruturada,
+} from '../../../../compartilhado/observabilidade/campos-registro';
 
 interface Registro {
-  log(mensagem: string): void;
+  log(mensagem: string | MensagemEstruturada): void;
 }
 
 /**
@@ -36,7 +40,13 @@ export class AlterarBloqueioLoja {
     }
     await this.assinaturas.reavaliar(tenantId);
     this.registro.log(
-      `Super Admin ${superAdminId} ${bloqueada ? 'bloqueou' : 'desbloqueou'} a loja ${tenantId}.`,
+      comCampos(
+        `Super Admin ${bloqueada ? 'bloqueou' : 'desbloqueou'} a loja.`,
+        {
+          superAdminId,
+          tenantId,
+        },
+      ),
     );
     const loja = (await this.lojas.obter(tenantId))!;
     const [lojistas, [assinatura]] = await Promise.all([

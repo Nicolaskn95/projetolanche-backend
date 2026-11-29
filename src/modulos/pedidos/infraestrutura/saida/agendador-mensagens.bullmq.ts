@@ -16,6 +16,7 @@ import {
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { StatusPedido } from '../../../../contratos';
 import type { AgendadorMensagens } from '../../aplicacao/portas/agendador-mensagens.porta';
+import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
 
 const registro = new Logger('AgendadorMensagens');
 
@@ -68,9 +69,12 @@ export class AgendadorMensagensBullmq implements AgendadorMensagens {
         TEMPO_LIMITE_CURTO_MS,
       );
     } catch (erro) {
-      registro.error(
-        `Falha ao agendar a mensagem do pedido ${numeroPedido} da loja ${dados.tenantId}: ${(erro as Error).message}`,
-      );
+      registrarErro(registro, 'Falha ao agendar a mensagem do pedido.', erro, {
+        tenantId: dados.tenantId,
+        numeroPedido,
+        fila: FILA_ENVIO_WHATSAPP,
+        job: nome,
+      });
     }
   }
 }

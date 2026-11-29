@@ -3,9 +3,13 @@ import type {
   SalvarConfiguracaoPixEntrada,
 } from '../../../../contratos';
 import type { RepositorioConfiguracaoPix } from '../portas/repositorio-configuracao-pix.porta';
+import {
+  comCampos,
+  type MensagemEstruturada,
+} from '../../../../compartilhado/observabilidade/campos-registro';
 
 interface Registro {
-  log(mensagem: string): void;
+  log(mensagem: string | MensagemEstruturada): void;
 }
 
 /**
@@ -25,7 +29,10 @@ export class SalvarConfiguracaoPix {
     const configuracao = { ativo: entrada.ativo, provedor: entrada.provedor };
     await this.repositorio.salvar(configuracao);
     this.registro.log(
-      `PIX da plataforma: ativo ${String(configuracao.ativo)}, provedor ${configuracao.provedor} (sub ${superAdminId}).`,
+      comCampos(
+        `PIX da plataforma: ativo ${String(configuracao.ativo)}, provedor ${configuracao.provedor}.`,
+        { superAdminId },
+      ),
     );
     return configuracao;
   }

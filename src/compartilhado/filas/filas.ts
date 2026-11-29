@@ -1,4 +1,5 @@
 import type { DefaultJobOptions } from 'bullmq';
+import { registrarErro } from '../observabilidade/registrar-erro';
 
 /**
  * Nomes das filas do BullMQ e dos seus jobs, em um único lugar (ARQUITETURA.md, seção 7.3).
@@ -157,7 +158,7 @@ export interface VarreduraRepetida {
   readonly intervaloMs: number;
   readonly nomeJob: string;
   readonly opcoes: DefaultJobOptions;
-  readonly registro: { error(mensagem: string): void };
+  readonly registro: Parameters<typeof registrarErro>[0];
   readonly assunto: string;
 }
 
@@ -181,9 +182,7 @@ export function agendarVarredura(
       { name: nomeJob, opts: opcoes },
     )
     .catch((erro: Error) => {
-      registro.error(
-        `Falha ao agendar a varredura ${assunto}: ${erro.message}`,
-      );
+      registrarErro(registro, `Falha ao agendar a varredura ${assunto}.`, erro);
     });
 }
 
