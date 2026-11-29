@@ -1,0 +1,48 @@
+# Cria o GitHub Release quando uma tag de versão (v*) é enviada.
+# As notas são o trecho daquela versão no CHANGELOG.md (Keep a Changelog: "## [0.N.0] - AAAA-MM-DD").
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extrair as notas da versão do CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          versao="${TAG#v}"
+          if [ ! -f CHANGELOG.md ]; then
+            echo "::error::CHANGELOG.md não encontrado na raiz do repositório."
+            exit 1
+          fi
+          # Copia as linhas entre "## [versao]" e o próximo "## [", sem as referências de link do fim.
+          awk -v versao="$versao" '
+            index($0, "## [" versao "]") == 1 { dentro = 1; next }
+            dentro && /^## \[/ { exit }
+            dentro && !/^\[[^]]+\]: / { print }
+          ' CHANGELOG.md > notas.md
+          if ! grep -qF "## [$versao]" CHANGELOG.md; then
+            echo "::error::A versão $versao (tag $TAG) não tem seção \"## [$versao]\" no CHANGELOG.md."
+            exit 1
+          fi
+          if ! grep -q '[^[:space:]]' notas.md; then
+            echo "::error::A seção \"## [$versao]\" do CHANGELOG.md está vazia."
+            exit 1
+          fi
+          cat notas.md
+
+      - name: Criar o GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file notas.md --verify-tag

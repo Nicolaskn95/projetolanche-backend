@@ -1,0 +1,103 @@
+# Integração contínua do back-end: lint, testes de unidade, build e testes de integração.
+#
+# Os testes de integração usam MongoDB (conjunto de réplicas rs0 na 27018), Redis, MinIO
+# (bucket com leitura pública) e Mailpit. Eles sobem pelo próprio docker-compose.yml, nas mesmas
+# imagens e versões, e não como "services" do job: os services do GitHub Actions não aceitam
+# "command", e o MongoDB precisa de "--replSet" e o MinIO de "server /data".
+# Evolution API, Mercado Pago, WhatsApp e ViaCEP não sobem: os testes usam simulações locais.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    env:
+      # Valores de exemplo do .env.exemplo; nenhum é segredo nem aponta para serviço externo real.
+      NODE_ENV: test
+      PORTA: "3001"
+      URL_FRONTEND: http://localhost:3000
+      QUANTIDADE_PROXIES_CONFIAVEIS: "0"
+      MONGODB_URL: mongodb://localhost:27018/projetolanche?replicaSet=rs0
+      MONGODB_URL_TESTE: mongodb://localhost:27018/projetolanche_teste?replicaSet=rs0
+      REDIS_URL: redis://localhost:6379
+      REDIS_URL_TESTE: redis://localhost:6379/1
+      JWT_SEGREDO: segredo-de-ci-sem-valor-real
+      JWT_VALIDADE_SEGUNDOS: "900"
+      SESSAO_VALIDADE_DIAS: "30"
+      COOKIE_DOMINIO: ""
+      COOKIE_SEGURO: "false"
+      ARMAZENAMENTO_CHAVE_ACESSO: projetolanche
+      ARMAZENAMENTO_CHAVE_SECRETA: projetolanche-local
+      ARMAZENAMENTO_BUCKET: projetolanche
+      ARMAZENAMENTO_ENDPOINT: http://localhost:9000
+      ARMAZENAMENTO_REGIAO: auto
+      ARMAZENAMENTO_ESTILO_CAMINHO: "true"
+      ARMAZENAMENTO_URL_PUBLICA: http://localhost:9000/projetolanche
+      SMTP_HOST: localhost
+      SMTP_PORTA: "1025"
+      SMTP_USUARIO: ""
+      SMTP_SENHA: ""
+      SMTP_SEGURO: "false"
+      EMAIL_REMETENTE: nao-responda@projetolanche.local
+      VIACEP_URL: http://127.0.0.1:1/ws
+      URL_API_PUBLICA: http://localhost:3001
+      CRIPTOGRAFIA_CHAVE_CREDENCIAIS: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      MERCADO_PAGO_ID_CLIENTE: id-de-exemplo
+      MERCADO_PAGO_SEGREDO_CLIENTE: segredo-de-exemplo
+      MERCADO_PAGO_SEGREDO_WEBHOOK: segredo-webhook-de-exemplo
+      MERCADO_PAGO_URL_API: http://127.0.0.1:1
+      MERCADO_PAGO_URL_AUTORIZACAO: http://127.0.0.1:1/authorization
+      MERCADO_PAGO_EMAIL_PAGADOR: pagador@projetolanche.local
+      MERCADO_PAGO_NOME_PAGADOR: ""
+      MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO: token-assinatura-de-exemplo
+      MERCADO_PAGO_ASSINATURA_SEGREDO_WEBHOOK: segredo-webhook-assinatura-de-exemplo
+      EVOLUTION_URL: http://127.0.0.1:1
+      EVOLUTION_CHAVE_API: chave-local-evolution
+      EVOLUTION_URL_RETORNO: http://localhost:3001
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Subir MongoDB, Redis, MinIO e Mailpit (docker-compose.yml)
+        run: |
+          docker compose up -d --wait mongodb redis minio mailpit
+          # Cria o bucket e libera a leitura pública, como no ambiente local.
+          docker compose run --rm minio-inicializacao
+          # O healthcheck inicia o conjunto de réplicas; espera o nó virar primário.
+          for _ in $(seq 1 30); do
+            if docker compose exec -T mongodb mongosh --port 27018 --quiet \
+                --eval "quit(db.hello().isWritablePrimary ? 0 : 1)"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::O MongoDB não virou primário do conjunto de réplicas rs0."
+          exit 1
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Testes de unidade
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Testes de integração
+        run: npm run test:integracao
+
+      - name: Logs dos serviços
+        if: failure()
+        run: docker compose logs --no-color
