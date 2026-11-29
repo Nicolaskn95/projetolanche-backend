@@ -3,6 +3,7 @@ import { ErroAplicacao } from '../../../../../src/compartilhado/erros/erro-aplic
 import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
 import { ConcluirConexaoProvedorPix } from '../../../../../src/modulos/pagamentos/aplicacao/casos-de-uso/concluir-conexao-provedor-pix.caso-de-uso';
 import { IniciarConexaoProvedorPix } from '../../../../../src/modulos/pagamentos/aplicacao/casos-de-uso/iniciar-conexao-provedor-pix.caso-de-uso';
+import type { ConfiguracaoPixParaCheckout } from '../../../../../src/modulos/pagamentos/aplicacao/portas/configuracao-pix-para-checkout.porta';
 import {
   CodigoRecusado,
   ProvedorIndisponivel,
@@ -30,6 +31,8 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
   let sorteados: string[];
   let iniciar: IniciarConexaoProvedorPix;
   let concluir: ConcluirConexaoProvedorPix;
+  let configuracao: ConfiguracaoPixParaCheckout;
+  let plataformaLigada: boolean;
 
   const estadoDaUrl = (url: string) => new URL(url).searchParams.get('state')!;
   const erroDe = (promessa: Promise<unknown>) =>
@@ -39,6 +42,11 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
     );
 
   beforeEach(() => {
+    plataformaLigada = true;
+    configuracao = {
+      obter: () =>
+        Promise.resolve({ ativo: plataformaLigada, provedor: 'mercado_pago' }),
+    };
     estados = new RepositorioEstadosConexaoPixMemoria();
     lojas = new RepositorioLojasMemoria();
     lojas.lojas = [ANA, BETO].map((id) => ({ id }) as never);
@@ -54,6 +62,7 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
       provedor,
       relogio,
       URL_RETORNO,
+      configuracao,
     );
     concluir = new ConcluirConexaoProvedorPix(
       estados,
@@ -62,6 +71,7 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
       cifrador,
       relogio,
       URL_RETORNO,
+      configuracao,
     );
   });
 
@@ -84,6 +94,32 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
           expiraEm: new Date(relogio.agora().getTime() + 10 * MINUTO),
         },
       ]);
+    });
+  });
+
+  describe('com o PIX da plataforma desligado (E6-11 (a))', () => {
+    it('iniciar responde PIX_DESATIVADO_PLATAFORMA sem gravar estado', async () => {
+      plataformaLigada = false;
+
+      const erro = await erroDe(iniciar.executar(ANA));
+
+      expect(erro).toBeInstanceOf(ErroAplicacao);
+      expect((erro as ErroAplicacao).codigo).toBe('PIX_DESATIVADO_PLATAFORMA');
+      expect(estados.estados).toEqual([]);
+    });
+
+    it('concluir responde PIX_DESATIVADO_PLATAFORMA sem chamar o provedor, sem consumir o estado e sem gravar', async () => {
+      const estado = estadoDaUrl((await iniciar.executar(ANA)).urlAutorizacao);
+      plataformaLigada = false;
+
+      const erro = await erroDe(
+        concluir.executar(ANA, { codigo: 'cod', estado }),
+      );
+
+      expect((erro as ErroAplicacao).codigo).toBe('PIX_DESATIVADO_PLATAFORMA');
+      expect(provedor.codigosTrocados).toEqual([]);
+      expect(estados.estados).toHaveLength(1);
+      expect(await lojas.obter(ANA)).toBeNull();
     });
   });
 

@@ -1,3 +1,4 @@
+import { CriptografiaModule } from '../../../../../src/compartilhado/criptografia/criptografia.module';
 import type { TestingModule } from '@nestjs/testing';
 
 import {
@@ -41,7 +42,7 @@ describe('CardapioParaPedido (MongoDB de teste, RNF14)', () => {
   let grupos: RepositorioGruposOpcoes;
 
   beforeAll(async () => {
-    modulo = await compilarComBanco(CardapioModule);
+    modulo = await compilarComBanco(CriptografiaModule, CardapioModule);
     porta = modulo.get(CARDAPIO_PARA_PEDIDO, { strict: false });
     produtos = modulo.get(REPOSITORIO_PRODUTOS, { strict: false });
     categorias = modulo.get(REPOSITORIO_CATEGORIAS, { strict: false });

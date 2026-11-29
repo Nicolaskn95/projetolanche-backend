@@ -60,6 +60,10 @@ import {
   PAGAMENTOS_PIX,
   type PagamentosPix,
 } from '../pagamentos/aplicacao/portas/pagamentos-pix.porta';
+import {
+  CONFIGURACAO_PIX_PARA_CHECKOUT,
+  type ConfiguracaoPixParaCheckout,
+} from '../pagamentos/aplicacao/portas/configuracao-pix-para-checkout.porta';
 import { PagamentosModule } from '../pagamentos/pagamentos.module';
 import {
   ENVIO_WHATSAPP,
@@ -246,6 +250,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         AGENDADOR_MENSAGENS,
         CUPONS_PARA_PEDIDO,
         RELOGIO,
+        CONFIGURACAO_PIX_PARA_CHECKOUT,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -260,6 +265,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         mensagens: AgendadorMensagens,
         cupons: CuponsParaPedido,
         relogio: Relogio,
+        configuracaoPix: ConfiguracaoPixParaCheckout,
       ) =>
         new CriarPedido(
           resolucao,
@@ -274,6 +280,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           mensagens,
           cupons,
           relogio,
+          configuracaoPix,
         ),
     },
     {

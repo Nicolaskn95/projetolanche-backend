@@ -14,6 +14,11 @@ import {
   LOJAS_PUBLICAS,
   type LojasPublicas,
 } from '../lojas/aplicacao/portas/lojas-publicas.porta';
+import {
+  CONFIGURACAO_PIX_PARA_CHECKOUT,
+  type ConfiguracaoPixParaCheckout,
+} from '../pagamentos/aplicacao/portas/configuracao-pix-para-checkout.porta';
+import { PagamentosModule } from '../pagamentos/pagamentos.module';
 import { LojasModule } from '../lojas/lojas.module';
 import { ObterCardapioPublico } from './aplicacao/casos-de-uso/obter-cardapio-publico.caso-de-uso';
 import { CardapioPublicoControlador } from './infraestrutura/entrada/cardapio-publico.controlador';
@@ -72,6 +77,7 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
     ]),
     ImagensModule,
     LojasModule,
+    PagamentosModule,
   ],
   controllers: [
     CardapioControlador,
@@ -162,6 +168,7 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
         REPOSITORIO_GRUPOS_OPCOES,
         REPOSITORIO_PRODUTOS,
         GravacaoImagens,
+        CONFIGURACAO_PIX_PARA_CHECKOUT,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -170,6 +177,7 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
         grupos: RepositorioGruposOpcoes,
         produtos: RepositorioProdutos,
         imagens: GravacaoImagens,
+        configuracaoPix: ConfiguracaoPixParaCheckout,
       ) =>
         new ObterCardapioPublico(
           resolucao,
@@ -178,6 +186,7 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
           grupos,
           produtos,
           imagens,
+          configuracaoPix,
         ),
     },
     {

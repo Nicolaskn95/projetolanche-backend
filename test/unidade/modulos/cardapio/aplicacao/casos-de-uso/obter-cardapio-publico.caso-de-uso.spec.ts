@@ -7,7 +7,10 @@ import { gravacaoImagensEmMemoria } from '../../../../../apoio/gravacao-imagens.
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import { RepositorioCategoriasMemoria } from '../../../../../apoio/repositorio-categorias.memoria';
 import { RepositorioGruposOpcoesMemoria } from '../../../../../apoio/repositorio-grupos-opcoes.memoria';
-import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
+import {
+  CONEXAO_PIX_DE_TESTE,
+  RepositorioLojasMemoria,
+} from '../../../../../apoio/repositorio-lojas.memoria';
 import { RepositorioProdutosMemoria } from '../../../../../apoio/repositorio-produtos.memoria';
 
 describe('ObterCardapioPublico (cardápio do cliente final pelo slug, RF01)', () => {
@@ -16,8 +19,10 @@ describe('ObterCardapioPublico (cardápio do cliente final pelo slug, RF01)', ()
   let grupos: RepositorioGruposOpcoesMemoria;
   let produtos: RepositorioProdutosMemoria;
   let cardapio: ObterCardapioPublico;
+  let plataformaLigada: boolean;
 
   beforeEach(() => {
+    plataformaLigada = true;
     lojas = new RepositorioLojasMemoria();
     categorias = new RepositorioCategoriasMemoria();
     grupos = new RepositorioGruposOpcoesMemoria();
@@ -35,6 +40,13 @@ describe('ObterCardapioPublico (cardápio do cliente final pelo slug, RF01)', ()
       grupos,
       produtos,
       gravacao,
+      {
+        obter: () =>
+          Promise.resolve({
+            ativo: plataformaLigada,
+            provedor: 'mercado_pago',
+          }),
+      },
     );
   });
 
@@ -65,6 +77,17 @@ describe('ObterCardapioPublico (cardápio do cliente final pelo slug, RF01)', ()
     });
     return loja;
   }
+
+  it('E6-11 (a): lê a definição de PIX a cada chamada; desligar tira o PIX da loja conectada e religar o devolve', async () => {
+    const ana = await lojaComCardapio('ana');
+    lojas.conectarPix(ana.id, CONEXAO_PIX_DE_TESTE);
+
+    expect((await cardapio.obter('ana')).loja.pixDisponivel).toBe(true);
+    plataformaLigada = false;
+    expect((await cardapio.obter('ana')).loja.pixDisponivel).toBe(false);
+    plataformaLigada = true;
+    expect((await cardapio.obter('ana')).loja.pixDisponivel).toBe(true);
+  });
 
   it('traz a loja do slug e só o cardápio dela', async () => {
     await lojaComCardapio('ana');

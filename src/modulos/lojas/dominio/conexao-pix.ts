@@ -1,4 +1,8 @@
-import type { ProvedorPix, SituacaoConexaoPix } from '../../../contratos';
+import type {
+  ConfiguracaoPixPlataforma,
+  ProvedorPix,
+  SituacaoConexaoPix,
+} from '../../../contratos';
 
 /**
  * Conexão OAuth da loja com o provedor PIX (RF29; ARQUITETURA-BANCO.md, 4.2). Os tokens ficam
@@ -27,7 +31,17 @@ export function situacaoConexaoPix(
   return conexao.credenciaisRecusadasEm === null ? 'conectado' : 'reconectar';
 }
 
-/** O PIX só aparece no checkout com a loja `conectado` (RF06, RF29). */
-export function pixDisponivel(conexao: ConexaoPix | null): boolean {
-  return situacaoConexaoPix(conexao) === 'conectado';
+/**
+ * O PIX só aparece no checkout com o PIX ligado na plataforma, a loja `conectado` (RF06, RF29) e
+ * conectada ao provedor da plataforma (seção 11.40, E6-11 (a)).
+ */
+export function pixDisponivel(
+  conexao: ConexaoPix | null,
+  configuracao: ConfiguracaoPixPlataforma,
+): boolean {
+  return (
+    configuracao.ativo &&
+    situacaoConexaoPix(conexao) === 'conectado' &&
+    conexao?.provedor === configuracao.provedor
+  );
 }

@@ -24,6 +24,12 @@ export const pixIndisponivel = fabricaErroDeCampo(
   'Escolha outra forma de pagamento.',
 );
 
+/** Iniciar ou concluir a conexão com o PIX da plataforma desligado (E6-11 (a); seção 11.40). */
+export const pixDesativadoPlataforma = fabricaErro(
+  'PIX_DESATIVADO_PLATAFORMA',
+  'PIX desativado pela plataforma.',
+);
+
 /** Desconexão com pedido PIX aguardando pagamento (E3-6 (b); seção 11.15, "Desconexão", passo 1). */
 export const pedidosPixAguardandoPagamento = fabricaErro(
   'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO',

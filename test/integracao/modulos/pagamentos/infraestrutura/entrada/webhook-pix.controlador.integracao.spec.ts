@@ -43,6 +43,7 @@ import {
   type RepositorioPagamentos,
 } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/repositorio-pagamentos.porta';
 import type { PagamentoPixNovo } from '../../../../../../src/modulos/pagamentos/dominio/pagamento-pix';
+import { MODELO_CONFIGURACOES_PLATAFORMA } from '../../../../../../src/modulos/pagamentos/infraestrutura/saida/configuracoes-plataforma.esquema';
 import {
   MODELO_PAGAMENTOS,
   type DocumentoPagamento,
@@ -266,6 +267,7 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
   beforeEach(async () => {
     await pedidos().deleteMany({});
     await pagamentos().deleteMany({});
+    await modelo<object>(MODELO_CONFIGURACOES_PLATAFORMA).deleteMany({});
     await filaEstornos.obliterate({ force: true });
     // O consumidor desta mesma aplicação leva o job de estorno assim que ele entra (e, sem
     // removeOnFail, o remove ao concluir): com a fila pausada o job fica à espera e o count é fixo.
@@ -285,6 +287,7 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
   });
 
   afterAll(async () => {
+    await modelo<object>(MODELO_CONFIGURACOES_PLATAFORMA).deleteMany({});
     await filaEstornos.obliterate({ force: true });
     await app.close();
     await simulado.fechar();
@@ -427,6 +430,20 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
           }) as unknown,
         }),
       ]);
+    });
+
+    it('E6-11 (a): com o PIX da plataforma desligado, pagar o PIX criado antes muda o pedido para Novo como antes', async () => {
+      const cobranca = await semear(ana);
+      await modelo<object>(MODELO_CONFIGURACOES_PLATAFORMA).updateOne(
+        { chave: 'pix' },
+        { $set: { ativo: false, provedor: 'mercado_pago' } },
+        { upsert: true },
+      );
+
+      expect((await notificar()).status).toBe(200);
+      await esperar(async () => (await pedidoDe(cobranca)).status === 'novo');
+
+      expect((await pedidoDe(cobranca)).status).toBe('novo');
     });
 
     it('seção 5.4: o painel recebe pedido:recebido e o acompanhamento recebe pedido:atualizado com status novo e pix nulo, uma vez cada', async () => {

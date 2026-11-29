@@ -1,5 +1,5 @@
 import { BullModule } from '@nestjs/bullmq';
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
@@ -15,6 +15,22 @@ import {
   UNIDADE_TRABALHO,
   type UnidadeTrabalho,
 } from '../../compartilhado/banco/unidade-trabalho.porta';
+import {
+  configuracoesPlataformaEsquema,
+  MODELO_CONFIGURACOES_PLATAFORMA,
+} from './infraestrutura/saida/configuracoes-plataforma.esquema';
+import { RepositorioConfiguracaoPixMongodb } from './infraestrutura/saida/repositorio-configuracao-pix.mongodb';
+import { ConfiguracaoPixAdminControlador } from './infraestrutura/entrada/configuracao-pix-admin.controlador';
+import { ObterConfiguracaoPix } from './aplicacao/casos-de-uso/obter-configuracao-pix.caso-de-uso';
+import { SalvarConfiguracaoPix } from './aplicacao/casos-de-uso/salvar-configuracao-pix.caso-de-uso';
+import {
+  CONFIGURACAO_PIX_PARA_CHECKOUT,
+  type ConfiguracaoPixParaCheckout,
+} from './aplicacao/portas/configuracao-pix-para-checkout.porta';
+import {
+  REPOSITORIO_CONFIGURACAO_PIX,
+  type RepositorioConfiguracaoPix,
+} from './aplicacao/portas/repositorio-configuracao-pix.porta';
 import { FILA_WEBHOOKS_PIX } from '../../compartilhado/filas/filas';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import {
@@ -84,11 +100,19 @@ const urlRetorno = (configuracao: Configuracao) =>
         schema: estadosConexaoPixEsquema,
       },
       { name: MODELO_PAGAMENTOS, schema: pagamentosEsquema },
+      {
+        name: MODELO_CONFIGURACOES_PLATAFORMA,
+        schema: configuracoesPlataformaEsquema,
+      },
     ]),
     LojasModule,
     BullModule.registerQueue({ name: FILA_WEBHOOKS_PIX }),
   ],
-  controllers: [ProvedorPixControlador, WebhookPixControlador],
+  controllers: [
+    ProvedorPixControlador,
+    WebhookPixControlador,
+    ConfiguracaoPixAdminControlador,
+  ],
   providers: [
     { provide: FILA_NOTIFICACOES_PIX, useClass: FilaNotificacoesPixBullmq },
     {
@@ -108,6 +132,30 @@ const urlRetorno = (configuracao: Configuracao) =>
       MODELO_ESTADOS_CONEXAO_PIX,
       RepositorioEstadosConexaoPixMongodb,
     ),
+    provedorRepositorio(
+      REPOSITORIO_CONFIGURACAO_PIX,
+      MODELO_CONFIGURACOES_PLATAFORMA,
+      RepositorioConfiguracaoPixMongodb,
+    ),
+    {
+      provide: ObterConfiguracaoPix,
+      inject: [REPOSITORIO_CONFIGURACAO_PIX],
+      useFactory: (repositorio: RepositorioConfiguracaoPix) =>
+        new ObterConfiguracaoPix(repositorio),
+    },
+    {
+      provide: CONFIGURACAO_PIX_PARA_CHECKOUT,
+      useExisting: ObterConfiguracaoPix,
+    },
+    {
+      provide: SalvarConfiguracaoPix,
+      inject: [REPOSITORIO_CONFIGURACAO_PIX],
+      useFactory: (repositorio: RepositorioConfiguracaoPix) =>
+        new SalvarConfiguracaoPix(
+          repositorio,
+          new Logger('ConfiguracaoPixPlataforma'),
+        ),
+    },
     provedorRepositorio(
       REPOSITORIO_PAGAMENTOS,
       MODELO_PAGAMENTOS,
@@ -136,6 +184,7 @@ const urlRetorno = (configuracao: Configuracao) =>
         PROVEDOR_PIX,
         RELOGIO,
         CONFIGURACAO,
+        CONFIGURACAO_PIX_PARA_CHECKOUT,
       ],
       useFactory: (
         estados: RepositorioEstadosConexaoPix,
@@ -143,6 +192,7 @@ const urlRetorno = (configuracao: Configuracao) =>
         provedor: ProvedorPix,
         relogio: Relogio,
         configuracao: Configuracao,
+        configuracaoPix: ConfiguracaoPixParaCheckout,
       ) =>
         new IniciarConexaoProvedorPix(
           estados,
@@ -150,6 +200,7 @@ const urlRetorno = (configuracao: Configuracao) =>
           provedor,
           relogio,
           urlRetorno(configuracao),
+          configuracaoPix,
         ),
     },
     {
@@ -161,6 +212,7 @@ const urlRetorno = (configuracao: Configuracao) =>
         CIFRADOR,
         RELOGIO,
         CONFIGURACAO,
+        CONFIGURACAO_PIX_PARA_CHECKOUT,
       ],
       useFactory: (
         estados: RepositorioEstadosConexaoPix,
@@ -169,6 +221,7 @@ const urlRetorno = (configuracao: Configuracao) =>
         cifrador: Cifrador,
         relogio: Relogio,
         configuracao: Configuracao,
+        configuracaoPix: ConfiguracaoPixParaCheckout,
       ) =>
         new ConcluirConexaoProvedorPix(
           estados,
@@ -177,6 +230,7 @@ const urlRetorno = (configuracao: Configuracao) =>
           cifrador,
           relogio,
           urlRetorno(configuracao),
+          configuracaoPix,
         ),
     },
     {
@@ -214,6 +268,11 @@ const urlRetorno = (configuracao: Configuracao) =>
         ),
     },
   ],
-  exports: [PROVEDOR_PIX, ServicoCredenciaisPix, PAGAMENTOS_PIX],
+  exports: [
+    PROVEDOR_PIX,
+    ServicoCredenciaisPix,
+    PAGAMENTOS_PIX,
+    CONFIGURACAO_PIX_PARA_CHECKOUT,
+  ],
 })
 export class PagamentosModule {}

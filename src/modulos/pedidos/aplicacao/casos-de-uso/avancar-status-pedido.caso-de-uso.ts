@@ -21,7 +21,7 @@ import type { MudancaNoPainel } from '../mudanca-no-painel';
  */
 export class AvancarStatusPedido {
   constructor(
-    private readonly lojas: LojasParaPedido,
+    private readonly lojas: Pick<LojasParaPedido, 'obter'>,
     private readonly mudanca: MudancaNoPainel,
     private readonly entregadores: EntregadoresParaPedido,
   ) {}

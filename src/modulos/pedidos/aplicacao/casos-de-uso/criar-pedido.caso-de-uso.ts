@@ -5,6 +5,7 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { CardapioParaPedido } from '../../../cardapio/aplicacao/portas/cardapio-para-pedido.porta';
 import type { CuponsParaPedido } from '../../../cupons/aplicacao/portas/cupons-para-pedido.porta';
 import type { ZonasEntrega } from '../../../entregas/aplicacao/portas/zonas-entrega.porta';
+import type { ConfiguracaoPixParaCheckout } from '../../../pagamentos/aplicacao/portas/configuracao-pix-para-checkout.porta';
 import type { LojasParaPedido } from '../../../lojas/aplicacao/portas/lojas-para-pedido.porta';
 import type { PagamentosPix } from '../../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
 import {
@@ -63,6 +64,7 @@ export class CriarPedido {
     private readonly mensagens: AgendadorMensagens,
     private readonly cupons: Pick<CuponsParaPedido, 'avaliar'>,
     private readonly relogio: Relogio,
+    private readonly configuracaoPix: ConfiguracaoPixParaCheckout,
   ) {}
 
   async executar(
@@ -204,8 +206,9 @@ export class CriarPedido {
     tenantId: TenantId,
     { entrega, itens }: CriarPedidoEntrada,
   ): Promise<ContextoDaCriacao> {
-    const [loja, zona, produtos] = await Promise.all([
+    const [loja, pixDisponivel, zona, produtos] = await Promise.all([
       this.lojas.obter(tenantId),
+      this.pixDisponivelDaLoja(tenantId),
       entrega.tipo === 'delivery'
         ? this.zonas.buscarPorLugar(
             tenantId,
@@ -218,6 +221,14 @@ export class CriarPedido {
         itens.map(({ produtoId }) => produtoId),
       ),
     ]);
-    return { ...loja, zona, produtos };
+    return { ...loja, pixDisponivel, zona, produtos };
+  }
+
+  /** Definição de PIX da plataforma lida a cada pedido, sem cache: desligar vale na hora (seção 11.40). */
+  private async pixDisponivelDaLoja(tenantId: TenantId): Promise<boolean> {
+    return this.lojas.pixDisponivel(
+      tenantId,
+      await this.configuracaoPix.obter(),
+    );
   }
 }

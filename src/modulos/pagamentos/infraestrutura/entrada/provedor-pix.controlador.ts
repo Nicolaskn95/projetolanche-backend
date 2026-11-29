@@ -4,8 +4,10 @@ import {
   rotaConcluirConexaoProvedorPix,
   rotaDesconectarProvedorPix,
   rotaIniciarConexaoProvedorPix,
+  rotaObterPixPlataforma,
   rotaObterProvedorPix,
   type ConcluirConexaoProvedorPixEntrada,
+  type ConfiguracaoPixPlataforma,
   type ConexaoProvedorPix,
   type InicioConexaoProvedorPix,
 } from '../../../../contratos';
@@ -16,6 +18,7 @@ import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
 import { ConcluirConexaoProvedorPix } from '../../aplicacao/casos-de-uso/concluir-conexao-provedor-pix.caso-de-uso';
 import { DesconectarProvedorPix } from '../../aplicacao/casos-de-uso/desconectar-provedor-pix.caso-de-uso';
 import { IniciarConexaoProvedorPix } from '../../aplicacao/casos-de-uso/iniciar-conexao-provedor-pix.caso-de-uso';
+import { ObterConfiguracaoPix } from '../../aplicacao/casos-de-uso/obter-configuracao-pix.caso-de-uso';
 import { ObterProvedorPix } from '../../aplicacao/casos-de-uso/obter-provedor-pix.caso-de-uso';
 
 /**
@@ -29,11 +32,18 @@ export class ProvedorPixControlador {
     private readonly iniciarConexao: IniciarConexaoProvedorPix,
     private readonly concluirConexao: ConcluirConexaoProvedorPix,
     private readonly desconectarProvedor: DesconectarProvedorPix,
+    private readonly configuracaoPix: ObterConfiguracaoPix,
   ) {}
 
   @Rota(rotaObterProvedorPix)
   obter(@TenantAtual() tenantId: TenantId): Promise<ConexaoProvedorPix> {
     return this.obterProvedor.executar(tenantId);
+  }
+
+  /** A definição de PIX da plataforma é a mesma para todas as lojas: não usa o `tenantId` (E6-11 (a)). */
+  @Rota(rotaObterPixPlataforma)
+  obterPlataforma(): Promise<ConfiguracaoPixPlataforma> {
+    return this.configuracaoPix.obter();
   }
 
   @Rota(rotaIniciarConexaoProvedorPix)

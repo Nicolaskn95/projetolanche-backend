@@ -37,6 +37,7 @@ import { VarrerPagamentosPix } from '../../../../../../src/modulos/pedidos/aplic
 import { MODELO_CATEGORIAS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/categorias.esquema';
 import { MODELO_PRODUTOS } from '../../../../../../src/modulos/cardapio/infraestrutura/saida/produtos.esquema';
 import { MODELO_CLIENTES } from '../../../../../../src/modulos/clientes/infraestrutura/saida/clientes.esquema';
+import { MODELO_CONFIGURACOES_PLATAFORMA } from '../../../../../../src/modulos/pagamentos/infraestrutura/saida/configuracoes-plataforma.esquema';
 import { MODELO_LOJAS } from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
 import {
   CONEXAO_PIX_LOJA,
@@ -208,6 +209,16 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
     return pedidoPublicoSchema.parse(resposta.body);
   }
 
+  const configuracoesDaPlataforma = () =>
+    modelo<object>(MODELO_CONFIGURACOES_PLATAFORMA);
+  const gravarPixDaPlataforma = (ativo: boolean) =>
+    configuracoesDaPlataforma().updateOne(
+      { chave: 'pix' },
+      { $set: { ativo, provedor: 'mercado_pago', atualizadoEm: new Date() } },
+      { upsert: true },
+    );
+  const desligarPixDaPlataforma = () => gravarPixDaPlataforma(false);
+
   async function nadaGravado(): Promise<void> {
     expect(await contar(MODELO_PEDIDOS)).toBe(0);
     expect(await contar(MODELO_CLIENTES)).toBe(0);
@@ -282,6 +293,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
       await modelo(nome).deleteMany({});
     }
     await pagamentos.deleteMany({});
+    await configuracoesDaPlataforma().deleteMany({});
     await fila.obliterate({ force: true });
     await conectar('lanche-pix-ana');
     simulado.limpar();
@@ -298,6 +310,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
   });
 
   afterAll(async () => {
+    await configuracoesDaPlataforma().deleteMany({});
     await fila.obliterate({ force: true });
     await app.close();
     await simulado.fechar();
@@ -452,6 +465,46 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         `${corpo.chaveIdempotencia}-4000`,
         `${corpo.chaveIdempotencia}-6000`,
       ]);
+    });
+  });
+
+  describe('E6-11 (a): PIX desligado pelo Super Admin', () => {
+    const pixNoCardapio = async () =>
+      cardapioPublicoSchema.parse(
+        (
+          await request(app.getHttpServer())
+            .get('/api/publico/lojas/lanche-pix-ana/cardapio')
+            .expect(200)
+        ).body,
+      ).loja.pixDisponivel;
+
+    it('a loja conectada responde PIX_INDISPONIVEL sem chamar o provedor nem gravar; a conexão fica; Dinheiro segue aceito; religar volta sem nova conexão', async () => {
+      const conexao = await conexaoDe('lanche-pix-ana');
+      expect(await pixNoCardapio()).toBe(true);
+      await desligarPixDaPlataforma();
+
+      expect(await pixNoCardapio()).toBe(false);
+      erroDa(await enviar(entrada()), 409, 'PIX_INDISPONIVEL');
+      expect(cobrancasRecebidas()).toEqual([]);
+      await nadaGravado();
+      expect(await conexaoDe('lanche-pix-ana')).toEqual(conexao);
+      const dinheiro = await criado(
+        entrada({ pagamento: { forma: 'dinheiro', trocoPara: null } }),
+      );
+      expect(dinheiro.status).toBe('novo');
+
+      await gravarPixDaPlataforma(true);
+
+      expect(await pixNoCardapio()).toBe(true);
+      expect((await criado(entrada())).status).toBe('aguardando_pagamento');
+    });
+
+    it('o pedido PIX repetido com a mesma chave devolve o pedido criado antes, mesmo desligado', async () => {
+      const corpo = entrada();
+      const primeiro = await criado(corpo);
+      await desligarPixDaPlataforma();
+
+      expect(await criado(corpo)).toEqual(primeiro);
     });
   });
 
@@ -859,6 +912,20 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         async () => (await pagamentoGravado())?.situacao === 'estorno_falhou',
       );
       expect((await pagamentoGravado())?.situacao).toBe('estorno_falhou');
+      expect(estornosRecebidos()).toHaveLength(1);
+    });
+
+    it('E6-11 (a): com o PIX da plataforma desligado, recusar o pedido PIX pago pede o estorno como antes', async () => {
+      const id = await pago();
+      await desligarPixDaPlataforma();
+      simulado.responder('POST', ESTORNO, { status: 201, corpo: {} });
+
+      expect((await encerrar('recusa', id)).status).toBe(200);
+
+      await aguardar(
+        async () => (await pagamentoGravado())?.situacao === 'estornado',
+      );
+      expect((await pagamentoGravado())?.situacao).toBe('estornado');
       expect(estornosRecebidos()).toHaveLength(1);
     });
 

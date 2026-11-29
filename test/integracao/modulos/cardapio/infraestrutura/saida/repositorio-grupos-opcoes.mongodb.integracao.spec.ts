@@ -1,3 +1,4 @@
+import { CriptografiaModule } from '../../../../../../src/compartilhado/criptografia/criptografia.module';
 import { getModelToken } from '@nestjs/mongoose';
 import type { TestingModule } from '@nestjs/testing';
 import type { Model } from 'mongoose';
@@ -39,7 +40,7 @@ describe('RepositorioGruposOpcoesMongodb (MongoDB de teste)', () => {
   let modelo: Model<DocumentoGrupoOpcoes>;
 
   beforeAll(async () => {
-    modulo = await compilarComBanco(CardapioModule);
+    modulo = await compilarComBanco(CriptografiaModule, CardapioModule);
     repositorio = modulo.get(REPOSITORIO_GRUPOS_OPCOES, { strict: false });
     modelo = modulo.get(getModelToken(MODELO_GRUPOS_OPCOES), { strict: false });
   });

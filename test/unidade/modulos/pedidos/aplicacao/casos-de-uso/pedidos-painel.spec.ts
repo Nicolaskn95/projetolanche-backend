@@ -94,13 +94,12 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       nome: 'Lanche Ana',
       slug: 'ana',
       indisponibilidade: null,
-      pixDisponivel: false,
       pedidoMinimo: 0,
       tempoEstimadoEntregaMinutos: 50,
       tempoEstimadoRetiradaMinutos: 20,
     };
     lojasConsultadas = [];
-    const lojas: LojasParaPedido = {
+    const lojas: Pick<LojasParaPedido, 'obter'> = {
       obter: (tenantId) => {
         lojasConsultadas.push(tenantId);
         return Promise.resolve(loja);

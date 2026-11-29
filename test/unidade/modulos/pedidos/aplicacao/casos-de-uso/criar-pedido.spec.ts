@@ -15,6 +15,7 @@ import type {
   LojaParaPedido,
   LojasParaPedido,
 } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
+import type { ConfiguracaoPixParaCheckout } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/configuracao-pix-para-checkout.porta';
 import { ChaveIdempotenciaJaUsada } from '../../../../../../src/modulos/pedidos/aplicacao/portas/repositorio-pedidos.porta';
 import { CriarPedido } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { GravacaoPedido } from '../../../../../../src/modulos/pedidos/aplicacao/gravacao-pedido';
@@ -71,7 +72,6 @@ const RECEBENDO: LojaParaPedido = {
   nome: 'Lanche Ana',
   slug: 'ana',
   indisponibilidade: null,
-  pixDisponivel: false,
   pedidoMinimo: 0,
   tempoEstimadoEntregaMinutos: null,
   tempoEstimadoRetiradaMinutos: null,
@@ -107,6 +107,9 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   let ana: TenantId;
   let beto: TenantId;
   let loja: LojaParaPedido;
+  let pixDaLoja: boolean;
+  let plataformaLigada: boolean;
+  let configuracaoPix: ConfiguracaoPixParaCheckout;
   let lojasConsultadas: TenantId[];
   let produtosDaLoja: Map<TenantId, ProdutoParaPedido[]>;
   let produtosPedidos: (readonly string[])[];
@@ -133,12 +136,20 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     ana = resolucao.cadastrar('ana', 'aaaaaaaaaaaaaaaaaaaaaaaa');
     beto = resolucao.cadastrar('beto', 'bbbbbbbbbbbbbbbbbbbbbbbb');
     loja = RECEBENDO;
+    pixDaLoja = false;
+    plataformaLigada = true;
     lojasConsultadas = [];
     const lojas: LojasParaPedido = {
       obter: (tenantId) => {
         lojasConsultadas.push(tenantId);
         return Promise.resolve(loja);
       },
+      pixDisponivel: (_tenantId, configuracaoPix) =>
+        Promise.resolve(pixDaLoja && configuracaoPix.ativo),
+    };
+    configuracaoPix = {
+      obter: () =>
+        Promise.resolve({ ativo: plataformaLigada, provedor: 'mercado_pago' }),
     };
     produtosDaLoja = new Map([[ana, [LANCHE]]]);
     produtosPedidos = [];
@@ -202,6 +213,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         mensagens,
         cupons.servico,
         relogio,
+        configuracaoPix,
       );
     criar = criarCom(notificador);
   });
@@ -721,7 +733,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     }
 
     beforeEach(() => {
-      loja = { ...RECEBENDO, pixDisponivel: true };
+      pixDaLoja = true;
       conectar();
       provedor.aoCobrar = (cobranca) =>
         Promise.resolve({
@@ -845,6 +857,21 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         'pagamento true',
         'agendamento false',
       ]);
+    });
+
+    it('E6-11 (a): com o PIX da plataforma desligado, a loja conectada responde PIX_INDISPONIVEL, sem cobrar nem gravar; Dinheiro segue aceito', async () => {
+      plataformaLigada = false;
+
+      const erro = await erroDe(criar.executar('ana', entrada(PIX)));
+
+      expect(erro.codigo).toBe('PIX_INDISPONIVEL');
+      expect(provedor.cobrancas).toEqual([]);
+      expect(pedidos.pedidos).toEqual([]);
+      const dinheiro = await criar.executar(
+        'ana',
+        entrada({ chaveIdempotencia: 'outra-chave' }),
+      );
+      expect(dinheiro.status).toBe('novo');
     });
 
     it('seção 11.15: a loja desconectou entre a cobrança e a transação: PIX_INDISPONIVEL e a unidade desfeita', async () => {

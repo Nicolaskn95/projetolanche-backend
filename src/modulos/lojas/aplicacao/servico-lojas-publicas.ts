@@ -1,4 +1,7 @@
-import type { LojaPublica } from '../../../contratos';
+import type {
+  ConfiguracaoPixPlataforma,
+  LojaPublica,
+} from '../../../contratos';
 import type { UrlsImagens } from '../../../compartilhado/imagens/gravacao-imagens';
 import type { Relogio } from '../../../compartilhado/tempo/relogio.porta';
 import {
@@ -41,7 +44,10 @@ export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
     return existente(await this.repositorio.buscarPorSlug(slug)).id;
   }
 
-  async obter(tenantId: TenantId): Promise<LojaPublica> {
+  async obter(
+    tenantId: TenantId,
+    configuracaoPix: ConfiguracaoPixPlataforma,
+  ): Promise<LojaPublica> {
     const loja = existente(await this.repositorio.buscarPorId(tenantId));
     const agora = this.relogio.agora();
     const disponibilidade = disponibilidadeParaPedidos(loja, agora);
@@ -51,7 +57,7 @@ export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
       ...disponibilidade,
       proximaAberturaEm: emTextoIso(disponibilidade.proximaAberturaEm),
       ...regrasPedidoDe(loja),
-      pixDisponivel: pixDisponivel(loja.provedorPix),
+      pixDisponivel: pixDisponivel(loja.provedorPix, configuracaoPix),
     };
   }
 }

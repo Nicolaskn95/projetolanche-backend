@@ -10,10 +10,12 @@ import type { ConexaoPix } from '../../../lojas/dominio/conexao-pix';
 import {
   conexaoPixRecusada,
   estadoConexaoInvalido,
+  pixDesativadoPlataforma,
   provedorPixIndisponivel,
 } from '../../dominio/erros-pagamentos';
 import { cifrarTokens } from '../credenciais-cifradas';
 import { conexaoProvedorPixDe } from '../conexao-provedor-pix';
+import type { ConfiguracaoPixParaCheckout } from '../portas/configuracao-pix-para-checkout.porta';
 import {
   CodigoRecusado,
   ProvedorIndisponivel,
@@ -25,7 +27,8 @@ import type { RepositorioEstadosConexaoPix } from '../portas/repositorio-estados
 /**
  * Conclui a conexão OAuth (RF29, seção 11.15). O estado é consumido antes de falar com o
  * provedor: se a troca do código falha, o lojista recomeça. A conexão nova substitui a anterior
- * e limpa `credenciaisRecusadasEm`.
+ * e limpa `credenciaisRecusadasEm`. Com o PIX da plataforma desligado, recusa antes de consumir o
+ * estado e sem chamar o provedor (E6-11 (a)).
  */
 export class ConcluirConexaoProvedorPix {
   constructor(
@@ -35,12 +38,16 @@ export class ConcluirConexaoProvedorPix {
     private readonly cifrador: Cifrador,
     private readonly relogio: Relogio,
     private readonly urlRetorno: string,
+    private readonly configuracaoPix: ConfiguracaoPixParaCheckout,
   ) {}
 
   async executar(
     tenantId: TenantId,
     { codigo, estado }: ConcluirConexaoProvedorPixEntrada,
   ): Promise<ConexaoProvedorPix> {
+    if (!(await this.configuracaoPix.obter()).ativo) {
+      throw pixDesativadoPlataforma();
+    }
     const agora = this.relogio.agora();
     if (!(await this.estados.consumir(tenantId, estado, agora))) {
       throw estadoConexaoInvalido();

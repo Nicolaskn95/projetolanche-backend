@@ -1,4 +1,7 @@
-import type { LojaPublica } from '../../../../contratos';
+import type {
+  ConfiguracaoPixPlataforma,
+  LojaPublica,
+} from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 
 /**
@@ -7,8 +10,14 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
  * calculadas no instante atual, mais o pedido mínimo e os tempos estimados (RF25).
  */
 export interface LojasPublicas {
-  /** Loja inexistente: LOJA_NAO_ENCONTRADA. */
-  obter(tenantId: TenantId): Promise<LojaPublica>;
+  /**
+   * Loja inexistente: LOJA_NAO_ENCONTRADA. `pixDisponivel` vem da definição de PIX da plataforma,
+   * lida por quem chama (seção 11.40).
+   */
+  obter(
+    tenantId: TenantId,
+    configuracaoPix: ConfiguracaoPixPlataforma,
+  ): Promise<LojaPublica>;
 }
 
 export const LOJAS_PUBLICAS = Symbol('LOJAS_PUBLICAS');

@@ -1,3 +1,4 @@
+import type { ConfiguracaoPixPlataforma } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { Loja } from '../../dominio/loja';
 
@@ -16,8 +17,6 @@ export interface LojaParaPedido extends Pick<
 > {
   /** Mensagem de LOJA_INDISPONIVEL (RF20, RF24, E2-9); `null` quando a loja recebe pedidos. */
   readonly indisponibilidade: string | null;
-  /** A loja está com o provedor PIX conectado (RF06, RF29). */
-  readonly pixDisponivel: boolean;
 }
 
 /**
@@ -27,6 +26,14 @@ export interface LojaParaPedido extends Pick<
 export interface LojasParaPedido {
   /** Loja inexistente: LOJA_NAO_ENCONTRADA. */
   obter(tenantId: TenantId): Promise<LojaParaPedido>;
+  /**
+   * PIX no checkout: ligado na plataforma e a loja conectada ao provedor dela (RF06, RF29; seção
+   * 11.40). Loja inexistente: LOJA_NAO_ENCONTRADA.
+   */
+  pixDisponivel(
+    tenantId: TenantId,
+    configuracaoPix: ConfiguracaoPixPlataforma,
+  ): Promise<boolean>;
 }
 
 export const LOJAS_PARA_PEDIDO = Symbol('LOJAS_PARA_PEDIDO');

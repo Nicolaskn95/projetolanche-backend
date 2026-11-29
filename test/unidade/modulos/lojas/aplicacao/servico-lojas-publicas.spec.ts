@@ -19,6 +19,10 @@ import {
   RepositorioLojasMemoria,
 } from '../../../../apoio/repositorio-lojas.memoria';
 
+const LIGADO = { ativo: true, provedor: 'mercado_pago' } as const;
+
+const DESLIGADO = { ativo: false, provedor: 'mercado_pago' } as const;
+
 const ENDERECO: EnderecoLoja = {
   cep: '01310100',
   logradouro: 'Avenida Paulista',
@@ -83,7 +87,7 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
     });
     await repositorio.substituirLogo(ana.id, `${ana.id}/logo/x.webp`);
 
-    const loja = await servico.obter(ana.id);
+    const loja = await servico.obter(ana.id, LIGADO);
 
     expect(lojaPublicaSchema.parse(loja)).toEqual(loja);
     expect(loja).toEqual({
@@ -120,7 +124,15 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
     const id = (await cadastrar('ana')).id;
     repositorio.conectarPix(id, conexao);
 
-    expect((await servico.obter(id)).pixDisponivel).toBe(esperado);
+    expect((await servico.obter(id, LIGADO)).pixDisponivel).toBe(esperado);
+  });
+
+  it('E6-11 (a): com o PIX da plataforma desligado, a loja conectada traz pixDisponivel false; religar volta a true', async () => {
+    const id = (await cadastrar('ana')).id;
+    repositorio.conectarPix(id, CONEXAO_PIX_DE_TESTE);
+
+    expect((await servico.obter(id, DESLIGADO)).pixDisponivel).toBe(false);
+    expect((await servico.obter(id, LIGADO)).pixDisponivel).toBe(true);
   });
 
   it('RF25: traz o pedido mínimo e os tempos estimados gravados pelo lojista', async () => {
@@ -131,7 +143,7 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       tempoEstimadoRetiradaMinutos: 20,
     });
 
-    expect(await servico.obter(ana.id)).toMatchObject({
+    expect(await servico.obter(ana.id, LIGADO)).toMatchObject({
       pedidoMinimo: 3000,
       tempoEstimadoEntregaMinutos: 45,
       tempoEstimadoRetiradaMinutos: 20,
@@ -140,7 +152,9 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
 
   describe('disponibilidade para pedidos (RF20, RF24), pelo relógio', () => {
     const disponibilidade = async (tenantId: TenantId) => {
-      const loja = lojaPublicaSchema.parse(await servico.obter(tenantId));
+      const loja = lojaPublicaSchema.parse(
+        await servico.obter(tenantId, LIGADO),
+      );
       return {
         aberta: loja.aberta,
         recebendoPedidos: loja.recebendoPedidos,
@@ -208,16 +222,18 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       },
     });
 
-    expect((await servico.obter(ana.id)).aberta).toBe(true);
+    expect((await servico.obter(ana.id, LIGADO)).aberta).toBe(true);
 
     relogio.avancar(DOMINGO_0H.getTime() - SABADO_19H30.getTime());
 
-    expect((await servico.obter(ana.id)).aberta).toBe(false);
+    expect((await servico.obter(ana.id, LIGADO)).aberta).toBe(false);
   });
 
   it('responde LOJA_NAO_ENCONTRADA para tenantId sem loja', async () => {
     expect(
-      await codigoDoErro(servico.obter(tenantIdDe('ffffffffffffffffffffffff'))),
+      await codigoDoErro(
+        servico.obter(tenantIdDe('ffffffffffffffffffffffff'), LIGADO),
+      ),
     ).toBe('LOJA_NAO_ENCONTRADA');
   });
 });

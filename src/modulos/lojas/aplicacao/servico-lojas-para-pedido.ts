@@ -1,3 +1,4 @@
+import type { ConfiguracaoPixPlataforma } from '../../../contratos';
 import type { Relogio } from '../../../compartilhado/tempo/relogio.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import { pixDisponivel } from '../dominio/conexao-pix';
@@ -29,8 +30,15 @@ export class ServicoLojasParaPedido implements LojasParaPedido {
       indisponibilidade: mensagemIndisponibilidade(
         disponibilidadeParaPedidos(loja, this.relogio.agora()),
       ),
-      pixDisponivel: pixDisponivel(loja.provedorPix),
       ...regrasPedidoDe(loja),
     };
+  }
+
+  async pixDisponivel(
+    tenantId: TenantId,
+    configuracaoPix: ConfiguracaoPixPlataforma,
+  ): Promise<boolean> {
+    const loja = existente(await this.repositorio.buscarPorId(tenantId));
+    return pixDisponivel(loja.provedorPix, configuracaoPix);
   }
 }

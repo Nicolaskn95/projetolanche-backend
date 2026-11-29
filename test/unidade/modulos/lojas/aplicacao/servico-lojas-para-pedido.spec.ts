@@ -9,6 +9,9 @@ import {
 } from '../../../../apoio/repositorio-lojas.memoria';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
 
+const LIGADO = { ativo: true, provedor: 'mercado_pago' } as const;
+const DESLIGADO = { ativo: false, provedor: 'mercado_pago' } as const;
+
 const ENDERECO: EnderecoLoja = {
   cep: '01310100',
   logradouro: 'Avenida Paulista',
@@ -57,7 +60,6 @@ describe('ServicoLojasParaPedido (porta LojasParaPedido; ARQUITETURA-BACKEND.md,
       nome: 'Lanche Ana',
       slug: 'ana',
       indisponibilidade: null,
-      pixDisponivel: false,
       pedidoMinimo: 3000,
       tempoEstimadoEntregaMinutos: 40,
       tempoEstimadoRetiradaMinutos: 15,
@@ -107,7 +109,15 @@ describe('ServicoLojasParaPedido (porta LojasParaPedido; ARQUITETURA-BACKEND.md,
     const id = await lojaAberta();
     repositorio.conectarPix(id, conexao);
 
-    expect((await servico.obter(id)).pixDisponivel).toBe(esperado);
+    expect(await servico.pixDisponivel(id, LIGADO)).toBe(esperado);
+  });
+
+  it('E6-11 (a): com o PIX da plataforma desligado, a loja conectada não oferece PIX', async () => {
+    const id = await lojaAberta();
+    repositorio.conectarPix(id, CONEXAO_PIX_DE_TESTE);
+
+    expect(await servico.pixDisponivel(id, DESLIGADO)).toBe(false);
+    expect(await servico.pixDisponivel(id, LIGADO)).toBe(true);
   });
 
   it('loja que não existe mais: LOJA_NAO_ENCONTRADA', async () => {
