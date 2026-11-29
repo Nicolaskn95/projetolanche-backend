@@ -7,13 +7,19 @@ import type { RepositorioAssinaturas } from './portas/repositorio-assinaturas.po
 import type { RepositorioPlanos } from './portas/repositorio-planos.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import type { Assinatura } from '../dominio/assinatura';
+import type { Reavaliacao } from './casos-de-uso/reavaliar-situacao-loja.caso-de-uso';
 
 /** A assinatura de cada loja da lista do Super Admin (RF14, RF15), sem uma consulta por loja. */
 export class ServicoAssinaturasParaAdministracao implements AssinaturasParaAdministracao {
   constructor(
     private readonly assinaturas: RepositorioAssinaturas,
     private readonly planos: RepositorioPlanos,
+    private readonly situacao: Reavaliacao,
   ) {}
+
+  reavaliar(tenantId: TenantId): Promise<void> {
+    return this.situacao.executar(tenantId);
+  }
 
   async listarPorLojas(
     lojas: readonly LojaDaAssinatura[],
