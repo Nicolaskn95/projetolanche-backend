@@ -132,11 +132,9 @@ describe('POST /api/admin/lojas (aplicação inteira, MongoDB, Redis e Mailpit d
     const [email] = await emailsPara(EMAIL);
     expect(email.assunto).toBe('Sua conta foi criada');
     expect(email.texto).toContain('Lanche da Bia');
-    const gravados = await tokens.find().lean();
-    expect(gravados).toHaveLength(1);
-    expect(gravados[0].tokenHash).toBe(
-      createHash('sha256').update(token).digest('hex'),
-    );
+    // Só o token deste e-mail: outras suítes gravam na mesma coleção.
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    expect(await tokens.countDocuments({ tokenHash })).toBe(1);
     expect((await entrar('senha-nova-456')).status).toBe(401);
     expect((await entrar(token)).status).toBe(401);
     expect((await redefinir(token)).status).toBe(204);
