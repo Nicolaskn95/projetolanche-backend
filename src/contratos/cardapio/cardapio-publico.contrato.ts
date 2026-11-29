@@ -33,8 +33,8 @@ import {
  * Por que a loja não recebe pedidos agora (RF20):
  * - `bloqueada` (etapa 6): loja bloqueada pelo Super Admin (RF14) ou pela falta de pagamento depois da tolerância
  *   (RF33). O cardápio continua visível e só o checkout fica desabilitado (respostas das dúvidas 13 (a) e 14 (a),
- *   ARQUITETURA.md, seção 12.2). Quando cada loja passa a `bloqueada` depende das dúvidas E6-1 e E6-7 (seção
- *   12.10); até as fatias B48 e B50, nenhuma loja recebe este motivo. O cliente não vê a causa do bloqueio.
+ *   ARQUITETURA.md, seção 12.2). Vale quando `lojas.situacao` é `bloqueada` (respostas E6-1 (a) e E6-7 (a),
+ *   seção 12.10; a `inadimplente` dos 3 dias de tolerância continua recebendo pedidos). O cliente não vê a causa.
  * - `sem_endereco`: a loja ainda não tem endereço cadastrado (resposta da dúvida E2-9, ARQUITETURA.md,
  *   seção 12.4); vale até o lojista preencher os dados da loja, inclusive para lojas antigas.
  * - `pausada`: pausa manual (RF24).
@@ -87,7 +87,9 @@ export const lojaPublicaSchema = z.object({
   tempoEstimadoRetiradaMinutos: tempoEstimadoMinutosSchema.nullable(),
   /**
    * Etapa 3 (RF06, RF29): `true` quando a loja tem o provedor PIX conectado (situação `conectado`); só então o
-   * checkout oferece PIX Online. Dinheiro e Cartão na Entrega são sempre oferecidos (E3-3).
+   * checkout oferece PIX Online. Dinheiro e Cartão na Entrega são sempre oferecidos (E3-3). Etapa 6 (E6-11 (a)):
+   * também exige o PIX da plataforma ligado e a conexão da loja no provedor escolhido pelo Super Admin
+   * (`configuracao-pix.contrato.ts`).
    */
   pixDisponivel: z.boolean(),
 });

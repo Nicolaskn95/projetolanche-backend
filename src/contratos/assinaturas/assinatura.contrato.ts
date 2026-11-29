@@ -3,14 +3,15 @@
  * confirmada por webhook; entidade Assinatura da seção 6: plano, situação, fim do teste, próxima cobrança,
  * identificador no Mercado Pago).
  *
- * Situação da loja (entidade Tenant da seção 6): `teste`, `ativa`, `inadimplente` ou `bloqueada`. Quando a loja
- * passa de uma situação a outra depende das dúvidas E6-1, E6-4 e E6-7 (ARQUITETURA.md, seção 12.10). Até a fatia
- * B48, toda loja fica `teste`.
+ * Situação da loja (entidade Tenant da seção 6): `teste`, `ativa`, `inadimplente` ou `bloqueada`, pelas respostas
+ * E6-1 (a), E6-4 (a) e E6-7 (a) (ARQUITETURA.md, seções 11.37 e 12.10): `teste` até o fim do teste grátis;
+ * `ativa` com a mensalidade paga; `inadimplente` nos 3 dias de tolerância depois da data da cobrança sem pagamento
+ * aprovado (a loja opera normalmente, com o aviso); `bloqueada` depois da tolerância ou pelo Super Admin. O
+ * instante exato em que a loja passa a sem pagamento depende da dúvida E6-12 (seção 12.10).
  *
- * Primeira versão (abertura da etapa 6): `rotaIniciarAssinatura` está aqui com a forma da entrada e da saída, mas a
- * regra (data da primeira cobrança, assinar de novo, trocar de plano) depende das dúvidas E6-4 e E6-6; a lista de
- * `erros` pode ganhar um código na segunda versão. Campos para o aviso de inadimplência no painel (RF33) entram na
- * segunda versão, com as respostas E6-1 e E6-7.
+ * Segunda versão (respostas de 29/11): `assinaturaLojaSchema` ganha `vencimentoEm`, `bloqueioEm` e
+ * `bloqueadaPeloSuperAdmin` (aviso do RF33 no painel); `rotaIniciarAssinatura` ganha a regra das respostas E6-4 (a)
+ * e E6-6 (a) e o erro ASSINATURA_JA_AUTORIZADA.
  *
  * Regras completas: ARQUITETURA.md, seções 11.35 a 11.37 (arquitetura/contratos-etapa-6.md).
  */
@@ -108,7 +109,10 @@ export const planoAssinaturaSchema = z.object({
   id: idSchema,
   /** Nome atual do plano. */
   nome: z.string(),
-  /** Mensalidade cobrada desta loja, gravada na assinatura ao assinar (seção 4.14; efeito da E6-5). */
+  /**
+   * Mensalidade cobrada desta loja, gravada na assinatura ao assinar (seção 4.14). Editar o valor do plano ou
+   * desativá-lo depois não muda este valor (resposta E6-5 (a)).
+   */
   valorMensal: centavosSchema,
 });
 export type PlanoAssinatura = z.infer<typeof planoAssinaturaSchema>;
@@ -124,6 +128,23 @@ export const assinaturaLojaSchema = z.object({
   plano: planoAssinaturaSchema.nullable(),
   /** Data da próxima mensalidade (seção 6: "próxima cobrança"); `null` quando não há cobrança prevista. */
   proximaCobrancaEm: dataHoraSchema.nullable(),
+  /**
+   * Segunda versão (RF33, respostas E6-4 (a) e E6-7 (a)). Data da cobrança que a loja tem de pagar a seguir: o fim
+   * do teste até o primeiro pagamento aprovado; depois de cada pagamento aprovado, a próxima cobrança lida no
+   * Mercado Pago (seção 11.36). Só avança com pagamento aprovado. Igual a `fimTeste` quando a loja nunca pagou.
+   */
+  vencimentoEm: dataHoraSchema,
+  /**
+   * Segunda versão (RF33: "Após 3 dias de tolerância"; E6-7 (a)): `vencimentoEm` + `DIAS_TOLERANCIA_INADIMPLENCIA`
+   * dias. Sem pagamento aprovado até este instante, a loja fica `bloqueada`. É a data que o aviso mostra.
+   */
+  bloqueioEm: dataHoraSchema,
+  /**
+   * Segunda versão (RF14, respostas E6-1 (a) e E6-2 (a)). Bloqueio pelo Super Admin, guardado à parte da falta de
+   * pagamento: com `true`, `situacaoLoja` é `bloqueada` qualquer que seja o pagamento, e pagar não desbloqueia.
+   * Decide o texto do aviso no painel.
+   */
+  bloqueadaPeloSuperAdmin: z.boolean(),
 });
 export type AssinaturaLoja = z.infer<typeof assinaturaLojaSchema>;
 
@@ -146,8 +167,9 @@ export const rotaObterAssinatura = {
   acesso: 'lojista',
   descricao:
     'Devolve a situação da loja e da assinatura dela (RF15, RF32): fim do teste grátis, plano, valor e próxima ' +
-    'cobrança. Loja anterior à etapa 6 sem assinatura gravada recebe a assinatura em teste com o fim do teste ' +
-    'contado da criação da loja (seção 4.14).',
+    'cobrança; a partir da segunda versão, também a data da cobrança a pagar, a do bloqueio e o bloqueio pelo ' +
+    'Super Admin (RF33, RF14). Loja anterior à etapa 6 sem assinatura gravada recebe a assinatura em teste com o ' +
+    'fim do teste contado da criação da loja (seção 4.14). Responde também com o painel somente leitura.',
   entrada: {},
   saida: { status: 200, corpo: assinaturaLojaSchema },
   erros: [...ERROS_ROTA_AUTENTICADA],
@@ -163,7 +185,7 @@ export const rotaListarPlanosAssinatura = {
   erros: [...ERROS_ROTA_AUTENTICADA],
 } as const satisfies DefinicaoRota;
 
-/** Regra pendente das dúvidas E6-4 e E6-6 (seção 12.10): só é implementada nas fatias B47 e F43. */
+/** Respostas do dono às dúvidas E6-4 (a), E6-5 (a) e E6-6 (a) (ARQUITETURA.md, seções 11.36 e 12.10). */
 export const rotaIniciarAssinatura = {
   metodo: 'POST',
   caminho: '/api/painel/assinatura',
@@ -171,15 +193,19 @@ export const rotaIniciarAssinatura = {
   descricao:
     'Assina um plano ativo (RF32): cria a assinatura com cobrança mensal automática no Mercado Pago, na conta do ' +
     'SaaS (RNF05 (b)), e devolve a página do Mercado Pago em que o lojista autoriza a cobrança. A assinatura só ' +
-    'vale depois da confirmação por webhook. Plano inexistente ou inativo: PLANO_NAO_ENCONTRADO. Mercado Pago fora ' +
-    'do ar: COBRANCA_ASSINATURA_INDISPONIVEL (repetir é seguro). Data da primeira cobrança, assinar de novo e ' +
-    'trocar de plano: dúvidas E6-4 e E6-6 (seção 12.10).',
+    'vale depois da confirmação por webhook. Pode ser chamada a qualquer momento, inclusive no teste grátis e com ' +
+    'o painel somente leitura (E6-4 (a)): antes do fim do teste, a primeira cobrança é no fim do teste; depois, na ' +
+    'hora; as seguintes, a cada mês da primeira. Com assinatura `autorizada`: ASSINATURA_JA_AUTORIZADA (sem troca ' +
+    'de plano, E6-6 (a)); com `aguardando_autorizacao` ou `pausada`, a anterior é cancelada no Mercado Pago e ' +
+    'substituída. Plano inexistente ou inativo: PLANO_NAO_ENCONTRADO. Mercado Pago fora do ar: ' +
+    'COBRANCA_ASSINATURA_INDISPONIVEL, sem mudar nada (repetir é seguro).',
   entrada: { corpo: iniciarAssinaturaEntradaSchema },
   saida: { status: 200, corpo: inicioAssinaturaSchema },
   erros: [
     ...ERROS_ROTA_AUTENTICADA,
     'VALIDACAO',
     'PLANO_NAO_ENCONTRADO',
+    'ASSINATURA_JA_AUTORIZADA',
     'COBRANCA_ASSINATURA_INDISPONIVEL',
   ],
 } as const satisfies DefinicaoRota;

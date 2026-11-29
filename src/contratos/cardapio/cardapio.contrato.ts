@@ -19,7 +19,7 @@ import { z } from 'zod';
 
 import { CAMPO_ARQUIVO_IMAGEM } from '../comum/imagens';
 import { centavosSchema, idSchema } from '../comum/primitivos';
-import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import { ERROS_ROTA_ALTERACAO_PAINEL, ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 
 // ---------------------------------------------------------------------------
@@ -290,7 +290,7 @@ export const rotaCriarCategoria = {
   descricao: 'Cria uma categoria ativa, no fim da lista.',
   entrada: { corpo: salvarCategoriaEntradaSchema },
   saida: { status: 201, corpo: categoriaSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAtualizarCategoria = {
@@ -300,7 +300,7 @@ export const rotaAtualizarCategoria = {
   descricao: 'Altera o nome da categoria.',
   entrada: { parametros: parametrosCategoriaSchema, corpo: salvarCategoriaEntradaSchema },
   saida: { status: 200, corpo: categoriaSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'CATEGORIA_NAO_ENCONTRADA'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'CATEGORIA_NAO_ENCONTRADA'],
 } as const satisfies DefinicaoRota;
 
 export const rotaDefinirCategoriaAtiva = {
@@ -311,7 +311,7 @@ export const rotaDefinirCategoriaAtiva = {
     'Ativa ou pausa a categoria. Categoria pausada e seus produtos somem do cardápio público.',
   entrada: { parametros: parametrosCategoriaSchema, corpo: definirCategoriaAtivaEntradaSchema },
   saida: { status: 200, corpo: categoriaSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'CATEGORIA_NAO_ENCONTRADA'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'CATEGORIA_NAO_ENCONTRADA'],
 } as const satisfies DefinicaoRota;
 
 export const rotaExcluirCategoria = {
@@ -324,7 +324,7 @@ export const rotaExcluirCategoria = {
   entrada: { parametros: parametrosCategoriaSchema },
   saida: { status: 204 },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'CATEGORIA_NAO_ENCONTRADA',
     'CATEGORIA_COM_PRODUTOS',
@@ -339,7 +339,7 @@ export const rotaOrdenarCategorias = {
     'Reordena as categorias. `ids` deve conter todas as categorias da loja, na nova ordem.',
   entrada: { corpo: ordenarEntradaSchema },
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'ORDEM_INVALIDA'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'ORDEM_INVALIDA'],
 } as const satisfies DefinicaoRota;
 
 // ---------------------------------------------------------------------------
@@ -357,7 +357,7 @@ export const rotaCriarProduto = {
   entrada: { corpo: salvarProdutoEntradaSchema },
   saida: { status: 201, corpo: produtoSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'CATEGORIA_NAO_ENCONTRADA',
     'GRUPO_OPCOES_NAO_ENCONTRADO',
@@ -374,7 +374,7 @@ export const rotaAtualizarProduto = {
   entrada: { parametros: parametrosProdutoSchema, corpo: salvarProdutoEntradaSchema },
   saida: { status: 200, corpo: produtoSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'PRODUTO_NAO_ENCONTRADO',
     'CATEGORIA_NAO_ENCONTRADA',
@@ -390,7 +390,7 @@ export const rotaDefinirProdutoEsgotado = {
     'Marca ou desmarca o produto como esgotado. O cardápio público reflete a mudança em até 5 segundos (RF08).',
   entrada: { parametros: parametrosProdutoSchema, corpo: definirProdutoEsgotadoEntradaSchema },
   saida: { status: 200, corpo: produtoSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'PRODUTO_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'PRODUTO_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaExcluirProduto = {
@@ -400,7 +400,7 @@ export const rotaExcluirProduto = {
   descricao: 'Exclui o produto e remove a foto dele do armazenamento.',
   entrada: { parametros: parametrosProdutoSchema },
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'PRODUTO_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'PRODUTO_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaOrdenarProdutos = {
@@ -412,7 +412,7 @@ export const rotaOrdenarProdutos = {
   entrada: { parametros: parametrosCategoriaSchema, corpo: ordenarEntradaSchema },
   saida: { status: 204 },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'CATEGORIA_NAO_ENCONTRADA',
     'ORDEM_INVALIDA',
@@ -429,7 +429,7 @@ export const rotaEnviarFotoProduto = {
   entrada: { parametros: parametrosProdutoSchema, arquivo: { campo: CAMPO_ARQUIVO_IMAGEM } },
   saida: { status: 200, corpo: produtoSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'PRODUTO_NAO_ENCONTRADO',
     'IMAGEM_MUITO_GRANDE',
@@ -445,7 +445,7 @@ export const rotaRemoverFotoProduto = {
     'Remove a foto do produto e o arquivo do armazenamento. Responde 204 mesmo que o produto não tenha foto.',
   entrada: { parametros: parametrosProdutoSchema },
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'PRODUTO_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'PRODUTO_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;
 
 // ---------------------------------------------------------------------------
@@ -461,7 +461,7 @@ export const rotaCriarGrupoOpcoes = {
     'incluído em `gruposOpcoesIds` do produto.',
   entrada: { corpo: criarGrupoOpcoesEntradaSchema },
   saida: { status: 201, corpo: grupoOpcoesSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAtualizarGrupoOpcoes = {
@@ -475,7 +475,7 @@ export const rotaAtualizarGrupoOpcoes = {
   entrada: { parametros: parametrosGrupoOpcoesSchema, corpo: atualizarGrupoOpcoesEntradaSchema },
   saida: { status: 200, corpo: grupoOpcoesSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'GRUPO_OPCOES_NAO_ENCONTRADO',
     'OPCAO_NAO_ENCONTRADA',
@@ -490,7 +490,7 @@ export const rotaDefinirOpcaoEsgotada = {
   entrada: { parametros: parametrosOpcaoSchema, corpo: definirOpcaoEsgotadaEntradaSchema },
   saida: { status: 200, corpo: grupoOpcoesSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'GRUPO_OPCOES_NAO_ENCONTRADO',
     'OPCAO_NAO_ENCONTRADA',
@@ -506,5 +506,5 @@ export const rotaExcluirGrupoOpcoes = {
     '(suposição registrada em ARQUITETURA.md). Use `quantidadeProdutos` para avisar o lojista antes.',
   entrada: { parametros: parametrosGrupoOpcoesSchema },
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'GRUPO_OPCOES_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'GRUPO_OPCOES_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;

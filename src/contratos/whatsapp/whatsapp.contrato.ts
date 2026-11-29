@@ -12,7 +12,7 @@
 import { z } from 'zod';
 
 import { dataHoraSchema } from '../comum/primitivos';
-import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import { ERROS_ROTA_ALTERACAO_PAINEL, ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 import { confirmacaoWebhookSchema } from '../pagamentos/pagamentos.contrato';
 
@@ -113,7 +113,7 @@ export const rotaIniciarConexaoWhatsapp = {
     'WHATSAPP_INDISPONIVEL quando a Evolution API não responde; repetir é seguro.',
   entrada: {},
   saida: { status: 200, corpo: inicioConexaoWhatsappSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'WHATSAPP_INDISPONIVEL'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'WHATSAPP_INDISPONIVEL'],
 } as const satisfies DefinicaoRota;
 
 // ---------------------------------------------------------------------------

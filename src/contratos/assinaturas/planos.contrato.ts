@@ -5,8 +5,8 @@
  * O plano pertence à plataforma e não tem `tenantId` (RNF01, seção 6). Os planos que o lojista pode assinar estão em
  * `assinatura.contrato.ts` (`rotaListarPlanosAssinatura`).
  *
- * O efeito de editar o valor ou desativar um plano nas assinaturas que já existem depende da dúvida E6-5
- * (ARQUITETURA.md, seção 12.10). Estas rotas não mudam com a resposta: só a descrição de `rotaEditarPlano`.
+ * Resposta E6-5 (a) (ARQUITETURA.md, seção 12.10): editar o valor ou desativar um plano só muda as assinaturas
+ * feitas depois; as que já existem continuam com o valor assinado e continuam valendo com o plano desativado.
  *
  * Regras completas: ARQUITETURA.md, seção 11.34 (arquitetura/contratos-etapa-6.md).
  */
@@ -83,7 +83,7 @@ export const rotaEditarPlano = {
   acesso: 'super_admin',
   descricao:
     'Edita nome e valor mensal de um plano (RF31). Não altera `ativo`. O novo valor vale para as próximas ' +
-    'assinaturas (aceite do RF31); o efeito nas assinaturas que já existem depende da dúvida E6-5 (seção 12.10). ' +
+    'assinaturas (aceite do RF31); as que já existem continuam com o valor assinado (resposta E6-5 (a)). ' +
     'Plano inexistente: PLANO_NAO_ENCONTRADO.',
   entrada: { parametros: parametrosPlanoSchema, corpo: salvarPlanoEntradaSchema },
   saida: { status: 200, corpo: planoSchema },
@@ -96,7 +96,8 @@ export const rotaAlterarAtivoPlano = {
   acesso: 'super_admin',
   descricao:
     'Ativa ou desativa um plano (campo `ativo` da seção 6). Plano inativo sai da lista que o lojista vê para ' +
-    'assinar. Repetir com o mesmo valor responde 200. Plano inexistente: PLANO_NAO_ENCONTRADO.',
+    'assinar; as assinaturas já feitas nele continuam valendo (resposta E6-5 (a)). Repetir com o mesmo valor ' +
+    'responde 200. Plano inexistente: PLANO_NAO_ENCONTRADO.',
   entrada: { parametros: parametrosPlanoSchema, corpo: alterarAtivoPlanoEntradaSchema },
   saida: { status: 200, corpo: planoSchema },
   erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'PLANO_NAO_ENCONTRADO'],

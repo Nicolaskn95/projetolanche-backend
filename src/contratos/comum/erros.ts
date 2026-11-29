@@ -67,6 +67,9 @@ export const CODIGOS_ERRO = [
   'PLANO_NAO_ENCONTRADO',
   'COBRANCA_ASSINATURA_INDISPONIVEL',
   'PAINEL_SOMENTE_LEITURA',
+  // Etapa 6, segunda versão (respostas E6-6 (a) e E6-11 (a), seção 12.10)
+  'ASSINATURA_JA_AUTORIZADA',
+  'PIX_DESATIVADO_PLATAFORMA',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -79,9 +82,12 @@ export type CodigoErro = z.infer<typeof codigoErroSchema>;
  * - 401: sem sessão válida. `NAO_AUTENTICADO` pede renovação do token de acesso;
  *        `SESSAO_INVALIDA` pede novo login.
  * - 403: sessão válida, mas sem permissão para a rota. Etapa 6: `PAINEL_SOMENTE_LEITURA`, alteração no painel
- *        de loja com o painel somente leitura (RF33); quais rotas o devolvem depende das dúvidas E6-2 e E6-3.
+ *        de loja com o painel somente leitura (RF33; RF14 pela E6-2 (a)); as rotas que o devolvem são as que
+ *        listam `ERROS_ROTA_ALTERACAO_PAINEL` (resposta E6-3 (b), `comum/rotas.ts`).
  * - 404: recurso inexistente ou de outra loja (nunca se revela que existe em outra loja).
- * - 409: conflito com o estado atual (unicidade, recurso em uso).
+ * - 409: conflito com o estado atual (unicidade, recurso em uso). Etapa 6: `ASSINATURA_JA_AUTORIZADA` (assinar
+ *        com uma assinatura já autorizada, E6-6 (a)) e `PIX_DESATIVADO_PLATAFORMA` (conectar o PIX com o PIX da
+ *        plataforma desligado pelo Super Admin, E6-11 (a)).
  * - 422: entrada bem formada que viola uma regra de negócio.
  * - 503 (etapa 3): o provedor PIX não respondeu ou falhou; repetir a mesma requisição é seguro.
  *        Etapa 4: idem para a Evolution API (`WHATSAPP_INDISPONIVEL`). Etapa 6: idem para a cobrança da
@@ -135,6 +141,8 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   PLANO_NAO_ENCONTRADO: 404,
   COBRANCA_ASSINATURA_INDISPONIVEL: 503,
   PAINEL_SOMENTE_LEITURA: 403,
+  ASSINATURA_JA_AUTORIZADA: 409,
+  PIX_DESATIVADO_PLATAFORMA: 409,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

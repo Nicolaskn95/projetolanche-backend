@@ -12,7 +12,7 @@
 import { z } from 'zod';
 
 import { centavosSchema, idSchema } from '../comum/primitivos';
-import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import { ERROS_ROTA_ALTERACAO_PAINEL, ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 
 export const zonaEntregaSchema = z.object({
@@ -72,7 +72,7 @@ export const rotaCriarZonaEntrega = {
     'uma taxa única).',
   entrada: { corpo: salvarZonaEntregaEntradaSchema },
   saida: { status: 201, corpo: zonaEntregaSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'ZONA_ENTREGA_DUPLICADA'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'ZONA_ENTREGA_DUPLICADA'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAtualizarZonaEntrega = {
@@ -85,7 +85,7 @@ export const rotaAtualizarZonaEntrega = {
   entrada: { parametros: parametrosZonaEntregaSchema, corpo: salvarZonaEntregaEntradaSchema },
   saida: { status: 200, corpo: zonaEntregaSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'ZONA_ENTREGA_NAO_ENCONTRADA',
     'ZONA_ENTREGA_DUPLICADA',
@@ -100,5 +100,5 @@ export const rotaExcluirZonaEntrega = {
     'Exclui a zona. O bairro passa a ser tratado como fora da área de entrega. Pedidos já criados não mudam.',
   entrada: { parametros: parametrosZonaEntregaSchema },
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'ZONA_ENTREGA_NAO_ENCONTRADA'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'ZONA_ENTREGA_NAO_ENCONTRADA'],
 } as const satisfies DefinicaoRota;

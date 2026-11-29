@@ -17,7 +17,7 @@ import {
   telefoneSchema,
   ufSchema,
 } from '../comum/primitivos';
-import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import { ERROS_ROTA_ALTERACAO_PAINEL, ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 
 // ---------------------------------------------------------------------------
@@ -222,7 +222,7 @@ export const rotaAtualizarDadosLoja = {
     'Substitui nome, telefone e endereço da loja (RF23). O slug não é alterável.',
   entrada: { corpo: atualizarDadosLojaEntradaSchema },
   saida: { status: 200, corpo: lojaPainelSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAtualizarHorariosLoja = {
@@ -235,7 +235,7 @@ export const rotaAtualizarHorariosLoja = {
     '(incluindo sábado para domingo), devolvem HORARIOS_SOBREPOSTOS, com um detalhe por faixa em conflito.',
   entrada: { corpo: atualizarHorariosLojaEntradaSchema },
   saida: { status: 200, corpo: lojaPainelSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'HORARIOS_SOBREPOSTOS'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'HORARIOS_SOBREPOSTOS'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAtualizarCorPrincipal = {
@@ -245,7 +245,7 @@ export const rotaAtualizarCorPrincipal = {
   descricao: 'Define a cor principal do cardápio da loja (RF12).',
   entrada: { corpo: atualizarCorPrincipalEntradaSchema },
   saida: { status: 200, corpo: lojaPainelSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaEnviarLogo = {
@@ -258,7 +258,7 @@ export const rotaEnviarLogo = {
   entrada: { arquivo: { campo: CAMPO_ARQUIVO_IMAGEM } },
   saida: { status: 200, corpo: lojaPainelSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
     'IMAGEM_MUITO_GRANDE',
     'FORMATO_IMAGEM_INVALIDO',
@@ -273,7 +273,7 @@ export const rotaRemoverLogo = {
     'Remove o logo da loja e o arquivo do armazenamento. Responde 204 mesmo que a loja não tenha logo.',
   entrada: {},
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL],
 } as const satisfies DefinicaoRota;
 
 // ---------------------------------------------------------------------------
@@ -289,7 +289,7 @@ export const rotaDefinirLojaPausada = {
     'seguinte já é recusado com LOJA_INDISPONIVEL. Pedidos já recebidos não mudam.',
   entrada: { corpo: definirLojaPausadaEntradaSchema },
   saida: { status: 200, corpo: lojaPainelSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAtualizarRegrasPedido = {
@@ -301,5 +301,5 @@ export const rotaAtualizarRegrasPedido = {
     'Pedidos já criados não mudam.',
   entrada: { corpo: atualizarRegrasPedidoEntradaSchema },
   saida: { status: 200, corpo: lojaPainelSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;

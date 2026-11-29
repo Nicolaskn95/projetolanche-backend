@@ -15,7 +15,7 @@
 import { z } from 'zod';
 
 import { centavosSchema, idSchema } from '../comum/primitivos';
-import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import { ERROS_ROTA_ALTERACAO_PAINEL, ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 
 // ---------------------------------------------------------------------------
@@ -164,7 +164,7 @@ export const rotaCriarCupom = {
     '(campo `codigo`).',
   entrada: { corpo: salvarCupomEntradaSchema },
   saida: { status: 201, corpo: cupomSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'CUPOM_CODIGO_DUPLICADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'CUPOM_CODIGO_DUPLICADO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaEditarCupom = {
@@ -177,7 +177,7 @@ export const rotaEditarCupom = {
     'cupom da loja: CUPOM_CODIGO_DUPLICADO. Cupom inexistente ou de outra loja: CUPOM_NAO_ENCONTRADO.',
   entrada: { parametros: parametrosCupomSchema, corpo: salvarCupomEntradaSchema },
   saida: { status: 200, corpo: cupomSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'CUPOM_NAO_ENCONTRADO', 'CUPOM_CODIGO_DUPLICADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'CUPOM_NAO_ENCONTRADO', 'CUPOM_CODIGO_DUPLICADO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAlterarAtivoCupom = {
@@ -190,7 +190,7 @@ export const rotaAlterarAtivoCupom = {
     'ou de outra loja: CUPOM_NAO_ENCONTRADO.',
   entrada: { parametros: parametrosCupomSchema, corpo: alterarAtivoCupomEntradaSchema },
   saida: { status: 200, corpo: cupomSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'CUPOM_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'CUPOM_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaExcluirCupom = {
@@ -203,5 +203,5 @@ export const rotaExcluirCupom = {
     'inexistente ou de outra loja: CUPOM_NAO_ENCONTRADO.',
   entrada: { parametros: parametrosCupomSchema },
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'CUPOM_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'CUPOM_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;

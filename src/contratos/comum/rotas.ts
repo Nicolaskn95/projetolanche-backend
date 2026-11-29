@@ -66,3 +66,15 @@ export interface DefinicaoRota {
  * mais: o front-end renova, a renovação responde `SESSAO_INVALIDA` e o lojista vai para o login.
  */
 export const ERROS_ROTA_AUTENTICADA = ['NAO_AUTENTICADO', 'ACESSO_NEGADO'] as const;
+
+/**
+ * Etapa 6 (RF33; RF14 pela resposta E6-2 (a); lista pela resposta E6-3 (b), ARQUITETURA.md, seções 11.37 e
+ * 12.10). Erros das rotas do painel que alteram dados e ficam fechadas com o painel somente leitura (loja na
+ * situação `bloqueada`, pela falta de pagamento ou pelo Super Admin): `PAINEL_SOMENTE_LEITURA` (403).
+ *
+ * O back-end aplica a guarda do painel somente leitura a toda rota que lista o código (fatia B52). Ficam fora,
+ * e continuam funcionando com a loja bloqueada: as leituras, assinar a mensalidade (`rotaIniciarAssinatura`) e
+ * mudar o status, recusar e cancelar pedidos (`rotaAvancarStatusPedido`, `rotaRecusarPedido`,
+ * `rotaCancelarPedidoLoja`, inclusive o estorno do PIX). Sair e trocar a senha não são rotas do painel.
+ */
+export const ERROS_ROTA_ALTERACAO_PAINEL = [...ERROS_ROTA_AUTENTICADA, 'PAINEL_SOMENTE_LEITURA'] as const;

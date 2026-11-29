@@ -12,7 +12,7 @@
 import { z } from 'zod';
 
 import { idSchema, telefoneSchema } from '../comum/primitivos';
-import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import { ERROS_ROTA_ALTERACAO_PAINEL, ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 
 export const entregadorSchema = z.object({
@@ -115,7 +115,7 @@ export const rotaCriarEntregador = {
   descricao: 'Cadastra um entregador com nome e WhatsApp (RF28). Nasce ativo.',
   entrada: { corpo: salvarEntregadorEntradaSchema },
   saida: { status: 201, corpo: entregadorSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAlterarAtivoEntregador = {
@@ -127,7 +127,7 @@ export const rotaAlterarAtivoEntregador = {
     'o entregador só deixa de aparecer para novos despachos. Entregador de outra loja: ENTREGADOR_NAO_ENCONTRADO.',
   entrada: { parametros: parametrosEntregadorSchema, corpo: alterarAtivoEntregadorEntradaSchema },
   saida: { status: 200, corpo: entregadorSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'ENTREGADOR_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'ENTREGADOR_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;
 
 /** Resposta do dono à dúvida E4-3: (a) (ARQUITETURA.md, seções 11.25 e 12.8). */
@@ -142,7 +142,7 @@ export const rotaEditarEntregador = {
     'outra loja: ENTREGADOR_NAO_ENCONTRADO.',
   entrada: { parametros: parametrosEntregadorSchema, corpo: salvarEntregadorEntradaSchema },
   saida: { status: 200, corpo: entregadorSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'ENTREGADOR_NAO_ENCONTRADO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'ENTREGADOR_NAO_ENCONTRADO'],
 } as const satisfies DefinicaoRota;
 
 /** Respostas do dono às dúvidas E4-4 e E4-5: (a) nas duas (ARQUITETURA.md, seções 11.25 e 12.8). */

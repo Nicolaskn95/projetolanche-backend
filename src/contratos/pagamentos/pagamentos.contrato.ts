@@ -7,19 +7,28 @@
  * conectado (E3-4 (a)); o lojista conecta a própria conta e o dinheiro cai nela (E3-2 (a), seção 1.1 dos
  * requisitos). Dinheiro e Cartão na Entrega continuam sempre aceitos (E3-3 (a)).
  *
- * Regras completas: ARQUITETURA.md, seções 11.14 a 11.20 (arquitetura/contratos-etapa-3.md).
+ * Etapa 6 (resposta E6-11 (a), ARQUITETURA.md, seção 11.40): o Super Admin liga ou desliga o PIX da plataforma e
+ * escolhe o provedor (`configuracao-pix.contrato.ts`). Com o PIX desligado, iniciar e concluir a conexão
+ * respondem PIX_DESATIVADO_PLATAFORMA; a conexão já feita fica guardada. As rotas de alteração daqui também
+ * ficam fechadas com o painel somente leitura (PAINEL_SOMENTE_LEITURA, resposta E6-3 (b)).
+ *
+ * Regras completas: ARQUITETURA.md, seções 11.14 a 11.20 (arquitetura/contratos-etapa-3.md) e 11.40
+ * (arquitetura/contratos-etapa-6.md).
  */
 import { z } from 'zod';
 
 import { dataHoraSchema } from '../comum/primitivos';
-import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
+import { ERROS_ROTA_ALTERACAO_PAINEL, ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 
 // ---------------------------------------------------------------------------
 // Provedor PIX
 // ---------------------------------------------------------------------------
 
-/** Provedores PIX com adaptador no back-end. A escolha pelo Super Admin entra na etapa 6 (E3-1, E3-4). */
+/**
+ * Provedores PIX com adaptador no back-end. Etapa 6: o Super Admin escolhe um deles para a plataforma inteira
+ * (E3-1 (a), E6-11 (a); `configuracao-pix.contrato.ts`).
+ */
 export const PROVEDORES_PIX = ['mercado_pago'] as const;
 export const provedorPixSchema = z.enum(PROVEDORES_PIX);
 export type ProvedorPix = z.infer<typeof provedorPixSchema>;
@@ -149,10 +158,12 @@ export const rotaIniciarConexaoProvedorPix = {
   descricao:
     'Começa a conexão OAuth com o provedor PIX (RF29). Gera um estado de uso único, ligado à loja da sessão e ' +
     'válido por 10 minutos, e devolve a URL de autorização do provedor, com retorno para ' +
-    '`CAMINHO_RETORNO_CONEXAO_PIX`. Pode ser chamada com a loja já conectada (reconexão).',
+    '`CAMINHO_RETORNO_CONEXAO_PIX`. Pode ser chamada com a loja já conectada (reconexão). Etapa 6: a conexão é ' +
+    'com o provedor escolhido pelo Super Admin; com o PIX da plataforma desligado, PIX_DESATIVADO_PLATAFORMA ' +
+    '(resposta E6-11 (a)).',
   entrada: {},
   saida: { status: 200, corpo: inicioConexaoProvedorPixSchema },
-  erros: [...ERROS_ROTA_AUTENTICADA],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'PIX_DESATIVADO_PLATAFORMA'],
 } as const satisfies DefinicaoRota;
 
 export const rotaConcluirConexaoProvedorPix = {
@@ -164,12 +175,14 @@ export const rotaConcluirConexaoProvedorPix = {
     'precisa ser da loja da sessão, dentro da validade e não usado (ESTADO_CONEXAO_INVALIDO). O back-end troca ' +
     'o código pelas credenciais no provedor (CONEXAO_PIX_RECUSADA quando o provedor recusa o código; ' +
     'PROVEDOR_PIX_INDISPONIVEL quando não responde) e as grava criptografadas (RNF08), substituindo a conexão ' +
-    'anterior. A partir daí o PIX aparece no checkout (RF06).',
+    'anterior. A partir daí o PIX aparece no checkout (RF06). Etapa 6: com o PIX da plataforma desligado depois ' +
+    'do início, PIX_DESATIVADO_PLATAFORMA, sem trocar o código nem gravar nada (resposta E6-11 (a)).',
   entrada: { corpo: concluirConexaoProvedorPixEntradaSchema },
   saida: { status: 200, corpo: conexaoProvedorPixSchema },
   erros: [
-    ...ERROS_ROTA_AUTENTICADA,
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
     'VALIDACAO',
+    'PIX_DESATIVADO_PLATAFORMA',
     'ESTADO_CONEXAO_INVALIDO',
     'CONEXAO_PIX_RECUSADA',
     'PROVEDOR_PIX_INDISPONIVEL',
@@ -189,7 +202,7 @@ export const rotaDesconectarProvedorPix = {
     'desconectada também responde 204.',
   entrada: {},
   saida: { status: 204 },
-  erros: [...ERROS_ROTA_AUTENTICADA, 'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'PEDIDOS_PIX_AGUARDANDO_PAGAMENTO'],
 } as const satisfies DefinicaoRota;
 
 // ---------------------------------------------------------------------------
