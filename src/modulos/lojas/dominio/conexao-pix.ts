@@ -39,9 +39,9 @@ export function pixDisponivel(
   conexao: ConexaoPix | null,
   configuracao: ConfiguracaoPixPlataforma,
 ): boolean {
+  if (!configuracao.ativo || conexao === null) return false;
   return (
-    configuracao.ativo &&
     situacaoConexaoPix(conexao) === 'conectado' &&
-    conexao?.provedor === configuracao.provedor
+    conexao.provedor === configuracao.provedor
   );
 }

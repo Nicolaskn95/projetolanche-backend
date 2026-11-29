@@ -13,6 +13,7 @@ export class ObterConfiguracaoPix implements ConfiguracaoPixParaCheckout {
   constructor(private readonly repositorio: RepositorioConfiguracaoPix) {}
 
   async obter(): Promise<ConfiguracaoPixPlataforma> {
-    return (await this.repositorio.obter()) ?? { ...CONFIGURACAO_PIX_PADRAO };
+    const gravada = await this.repositorio.obter();
+    return gravada === null ? { ...CONFIGURACAO_PIX_PADRAO } : gravada;
   }
 }
