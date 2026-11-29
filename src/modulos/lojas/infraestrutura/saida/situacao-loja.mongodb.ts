@@ -45,6 +45,17 @@ export class SituacaoLojaMongodb
     return atualizouUmDocumento(resultado);
   }
 
+  async gravarBloqueioManual(
+    tenantId: TenantId,
+    bloqueada: boolean,
+  ): Promise<boolean> {
+    const resultado = await this.modelo.updateOne(
+      { _id: tenantId },
+      { $set: { bloqueadaPeloSuperAdmin: bloqueada } },
+    );
+    return resultado.matchedCount === 1;
+  }
+
   async listarParaVarredura(
     depoisDe: TenantId | null,
     limite: number,

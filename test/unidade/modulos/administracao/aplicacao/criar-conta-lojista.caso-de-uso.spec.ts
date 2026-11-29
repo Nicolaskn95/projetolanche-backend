@@ -67,6 +67,9 @@ describe('CriarContaLojista (RF14, E6-9 (a))', () => {
       new ServicoAssinaturasParaAdministracao(
         assinaturas,
         new RepositorioPlanosMemoria(),
+        {
+          executar: () => Promise.resolve(),
+        },
       ),
       registro,
     );

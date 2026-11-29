@@ -33,6 +33,14 @@ export interface ConsultaSituacaoLoja {
     nova: SituacaoLoja,
   ): Promise<boolean>;
   /**
+   * Grava o bloqueio do Super Admin (RF14, E6-1 (a)), sem olhar a situação; repetir o mesmo valor
+   * não muda nada. `false` se a loja não existe.
+   */
+  gravarBloqueioManual(
+    tenantId: TenantId,
+    bloqueada: boolean,
+  ): Promise<boolean>;
+  /**
    * Sem `tenantId`, só para a varredura (seção 4.14): até `limite` lojas, em ordem crescente de
    * identificador, a partir da seguinte a `depoisDe` (`null` = do começo).
    */

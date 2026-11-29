@@ -107,4 +107,38 @@ describe('SituacaoLojaMongodb (MongoDB de teste; RF15, RF32)', () => {
       expect((await situacao.obter(bia.id))?.situacao).toBe('teste');
     });
   });
+
+  describe('gravarBloqueioManual (B50, RF14, E6-1 (a))', () => {
+    it('liga e desliga o bloqueio só da loja pedida, sem mexer na situação, e repetir não muda nada', async () => {
+      const ana = await criar('ana');
+      const bia = await criar('bia');
+
+      expect(await situacao.gravarBloqueioManual(ana.id, true)).toBe(true);
+      expect(await situacao.gravarBloqueioManual(ana.id, true)).toBe(true);
+
+      expect(await situacao.obter(ana.id)).toEqual(
+        expect.objectContaining({
+          situacao: 'teste',
+          bloqueadaPeloSuperAdmin: true,
+        }),
+      );
+      expect((await situacao.obter(bia.id))?.bloqueadaPeloSuperAdmin).toBe(
+        false,
+      );
+
+      await situacao.gravarBloqueioManual(ana.id, false);
+      expect((await situacao.obter(ana.id))?.bloqueadaPeloSuperAdmin).toBe(
+        false,
+      );
+    });
+
+    it('devolve false para loja inexistente', async () => {
+      expect(
+        await situacao.gravarBloqueioManual(
+          'ffffffffffffffffffffffff' as TenantId,
+          true,
+        ),
+      ).toBe(false);
+    });
+  });
 });

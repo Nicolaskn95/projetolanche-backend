@@ -38,6 +38,16 @@ export class SituacaoLojaMemoria implements ConsultaSituacaoLoja {
     return Promise.resolve(true);
   }
 
+  gravarBloqueioManual(
+    tenantId: TenantId,
+    bloqueada: boolean,
+  ): Promise<boolean> {
+    const atual = this.lojas.get(tenantId);
+    if (atual === undefined) return Promise.resolve(false);
+    this.lojas.set(tenantId, { ...atual, bloqueadaPeloSuperAdmin: bloqueada });
+    return Promise.resolve(true);
+  }
+
   listarParaVarredura(
     depoisDe: TenantId | null,
     limite: number,

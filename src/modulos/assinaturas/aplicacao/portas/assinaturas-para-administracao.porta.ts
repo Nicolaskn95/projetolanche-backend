@@ -32,6 +32,11 @@ export interface AssinaturasParaAdministracao {
     lojas: readonly LojaDaAssinatura[],
   ): Promise<AssinaturaParaAdministracao[]>;
   /**
+   * Reavalia a situação da loja agora (`ReavaliarSituacaoLoja`, seção 11.37), para o bloqueio do
+   * Super Admin valer na mesma requisição (B50, RF14).
+   */
+  reavaliar(tenantId: TenantId): Promise<void>;
+  /**
    * Soma, em centavos, do `valorMensal` gravado na assinatura das lojas dadas; sem assinatura ou
    * com `valorMensal` nulo conta 0 (B53, RF34). Não cria assinatura.
    */

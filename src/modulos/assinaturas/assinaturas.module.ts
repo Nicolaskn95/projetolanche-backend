@@ -119,11 +119,17 @@ import { RepositorioCobrancasAssinaturaMongodb } from './infraestrutura/saida/re
     },
     {
       provide: ASSINATURAS_PARA_ADMINISTRACAO,
-      inject: [REPOSITORIO_ASSINATURAS, REPOSITORIO_PLANOS],
+      inject: [
+        REPOSITORIO_ASSINATURAS,
+        REPOSITORIO_PLANOS,
+        ReavaliarSituacaoLoja,
+      ],
       useFactory: (
         assinaturas: RepositorioAssinaturas,
         planos: RepositorioPlanos,
-      ) => new ServicoAssinaturasParaAdministracao(assinaturas, planos),
+        reavaliar: ReavaliarSituacaoLoja,
+      ) =>
+        new ServicoAssinaturasParaAdministracao(assinaturas, planos, reavaliar),
     },
     {
       provide: GerirPlanos,

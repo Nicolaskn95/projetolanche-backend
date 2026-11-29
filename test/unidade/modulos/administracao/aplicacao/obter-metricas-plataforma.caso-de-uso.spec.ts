@@ -52,6 +52,9 @@ describe('ObterMetricasPlataforma (RF34, E6-10 (a))', () => {
       new ServicoAssinaturasParaAdministracao(
         assinaturas,
         new RepositorioPlanosMemoria(),
+        {
+          executar: () => Promise.resolve(),
+        },
       ),
       pedidos,
     );

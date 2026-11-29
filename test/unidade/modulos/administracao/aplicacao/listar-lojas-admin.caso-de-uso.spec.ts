@@ -54,7 +54,9 @@ describe('ListarLojasAdmin (RF14, RF15)', () => {
     listar = new ListarLojasAdmin(
       lojas,
       usuarios,
-      new ServicoAssinaturasParaAdministracao(assinaturas, planos),
+      new ServicoAssinaturasParaAdministracao(assinaturas, planos, {
+        executar: () => Promise.resolve(),
+      }),
     );
   });
 

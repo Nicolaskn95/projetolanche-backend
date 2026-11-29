@@ -24,6 +24,11 @@ import {
   type PedidosParaAdministracao,
 } from '../pedidos/aplicacao/portas/pedidos-para-administracao.porta';
 import { PedidosModule } from '../pedidos/pedidos.module';
+import {
+  SITUACAO_LOJA,
+  type ConsultaSituacaoLoja,
+} from '../lojas/aplicacao/portas/situacao-loja.porta';
+import { AlterarBloqueioLoja } from './aplicacao/casos-de-uso/alterar-bloqueio-loja.caso-de-uso';
 import { ObterMetricasPlataforma } from './aplicacao/casos-de-uso/obter-metricas-plataforma.caso-de-uso';
 import { MetricasAdminControlador } from './infraestrutura/entrada/metricas-admin.controlador';
 import { CriarContaLojista } from './aplicacao/casos-de-uso/criar-conta-lojista.caso-de-uso';
@@ -31,7 +36,7 @@ import { ListarLojasAdmin } from './aplicacao/casos-de-uso/listar-lojas-admin.ca
 import { LojasAdminControlador } from './infraestrutura/entrada/lojas-admin.controlador';
 
 /**
- * Lojas na visão do Super Admin (B49, B51, RF14, RF15) e métricas da plataforma (B53, RF34). Sem coleção própria: lê pelas portas de
+ * Lojas na visão do Super Admin (B49, B50, B51, RF14, RF15) e métricas da plataforma (B53, RF34). Sem coleção própria: lê pelas portas de
  * `lojas`, `autenticacao` e `assinaturas`.
  */
 @Module({
@@ -63,6 +68,28 @@ import { LojasAdminControlador } from './infraestrutura/entrada/lojas-admin.cont
         lojistas: LojistasDaLojaConsulta,
         assinaturas: AssinaturasParaAdministracao,
       ) => new ListarLojasAdmin(lojas, lojistas, assinaturas),
+    },
+    {
+      provide: AlterarBloqueioLoja,
+      inject: [
+        LOJAS_PARA_ADMINISTRACAO,
+        SITUACAO_LOJA,
+        LOJISTAS_DA_LOJA,
+        ASSINATURAS_PARA_ADMINISTRACAO,
+      ],
+      useFactory: (
+        lojas: LojasParaAdministracao,
+        situacao: ConsultaSituacaoLoja,
+        lojistas: LojistasDaLojaConsulta,
+        assinaturas: AssinaturasParaAdministracao,
+      ) =>
+        new AlterarBloqueioLoja(
+          lojas,
+          situacao,
+          lojistas,
+          assinaturas,
+          new Logger('AlterarBloqueioLoja'),
+        ),
     },
     {
       provide: CriarContaLojista,
