@@ -3,6 +3,7 @@ import type { AssinaturaConsultada } from '../../src/modulos/assinaturas/aplicac
 import type {
   PlanoAssinado,
   RepositorioAssinaturas,
+  TrocaAviso,
 } from '../../src/modulos/assinaturas/aplicacao/portas/repositorio-assinaturas.porta';
 import {
   assinaturaEmTeste,
@@ -86,6 +87,46 @@ export class RepositorioAssinaturasMemoria implements RepositorioAssinaturas {
       this.trocar(tenantId, { vencimentoEm });
     }
     return Promise.resolve();
+  }
+
+  trocarAviso(
+    tenantId: TenantId,
+    { vencimentoEm, de, para }: TrocaAviso,
+  ): Promise<boolean> {
+    const atual = this.da(tenantId);
+    const valeA = atual?.vencimentoEm.getTime() === vencimentoEm.getTime();
+    if (!valeA || atual?.avisoVencimentoEm?.getTime() !== de?.getTime()) {
+      return Promise.resolve(false);
+    }
+    this.trocar(tenantId, { avisoVencimentoEm: para });
+    return Promise.resolve(true);
+  }
+
+  /** Em memória toda assinatura já tem `vencimentoEm`; conta as chamadas. */
+  vencimentosCompletados = 0;
+
+  completarVencimentos(): Promise<void> {
+    this.vencimentosCompletados += 1;
+    return Promise.resolve();
+  }
+
+  listarParaReavaliar(
+    agora: Date,
+    fimTesteDesde: Date,
+    depoisDe: TenantId | null,
+    limite: number,
+  ): Promise<readonly TenantId[]> {
+    const ids = this.assinaturas
+      .filter(
+        (a) =>
+          a.vencimentoEm <= agora ||
+          (a.fimTeste >= fimTesteDesde && a.fimTeste <= agora),
+      )
+      .map((a) => a.tenantId)
+      .filter((id) => depoisDe === null || id > depoisDe)
+      .sort()
+      .slice(0, limite);
+    return Promise.resolve(ids);
   }
 
   private da(tenantId: TenantId): Assinatura | undefined {

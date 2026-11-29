@@ -9,6 +9,7 @@ export const FILA_ENVIO_EMAIL = 'envio-email';
 export const JOBS_ENVIO_EMAIL = {
   redefinicaoSenha: 'redefinicao-senha',
   contaCriada: 'conta-criada',
+  avisoAssinatura: 'aviso-assinatura',
 } as const;
 
 export type JobEnvioEmail =
@@ -65,6 +66,25 @@ export const JOBS_WEBHOOKS_ASSINATURA = {
 export const JOBS_VENCIMENTO_ASSINATURAS = {
   varrerAssinaturas: 'varrer-assinaturas',
 } as const;
+
+/**
+ * Dados do job `aviso-assinatura` (seção 11.41): o `tenantId`, o tipo e as datas em ISO 8601, sem o
+ * e-mail do lojista, que o consumidor lê na hora (RNF13).
+ */
+export interface DadosJobAvisoAssinatura {
+  readonly tenantId: string;
+  readonly tipo: 'teste_vencido' | 'mensalidade_nao_paga';
+  readonly vencimentoEm: string;
+  readonly bloqueioEm: string;
+}
+
+/** `jobId` do aviso de vencimento: um por loja e vencimento, sem `:` (seção 11.37). */
+export function idJobAvisoAssinatura(
+  tenantId: string,
+  vencimentoEm: Date,
+): string {
+  return `aviso-assinatura-${tenantId}-${vencimentoEm.getTime()}`;
+}
 
 /** A varredura das assinaturas roda a cada 15 minutos (seção 11.37; suposição da seção 12.1). */
 export const INTERVALO_VARREDURA_ASSINATURAS_MS = 15 * 60_000;

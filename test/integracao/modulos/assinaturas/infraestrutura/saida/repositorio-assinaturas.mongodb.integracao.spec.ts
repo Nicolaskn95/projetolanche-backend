@@ -57,6 +57,7 @@ describe('RepositorioAssinaturasMongodb (MongoDB de teste; RF32, RNF14)', () => 
       proximaCobrancaEm: null,
       idMercadoPago: null,
       vencimentoEm: new Date('2026-11-08T12:00:00.000Z'),
+      avisoVencimentoEm: null,
     });
     expect(await modelo.countDocuments()).toBe(1);
   });
@@ -283,6 +284,119 @@ describe('RepositorioAssinaturasMongodb (MongoDB de teste; RF32, RNF14)', () => 
       await expect(
         cobrancas.registrar({ ...COBRANCA, idCobranca: '' }),
       ).rejects.toThrow();
+    });
+  });
+
+  describe('B48: aviso de vencimento e varredura (seções 4.14 e 11.37)', () => {
+    const FIM_ANA = new Date('2026-11-08T12:00:00.000Z');
+
+    it('trocarAviso grava só com o vencimento e o aviso lidos, e só na loja do tenantId (RNF10, RNF14)', async () => {
+      await repositorio.criarEmTeste(ANA, CRIADA_ANA);
+      await repositorio.criarEmTeste(BIA, CRIADA_BIA);
+      const troca = { vencimentoEm: FIM_ANA, de: null, para: FIM_ANA };
+
+      expect(await repositorio.trocarAviso(ANA, troca)).toBe(true);
+      expect(await repositorio.trocarAviso(ANA, troca)).toBe(false);
+      expect(
+        await repositorio.trocarAviso(ANA, {
+          ...troca,
+          vencimentoEm: new Date('2026-12-08T12:00:00.000Z'),
+          de: FIM_ANA,
+        }),
+      ).toBe(false);
+
+      expect(
+        (await repositorio.obterOuCriar(ANA, CRIADA_ANA)).avisoVencimentoEm,
+      ).toEqual(FIM_ANA);
+      expect(
+        (await repositorio.obterOuCriar(BIA, CRIADA_BIA)).avisoVencimentoEm,
+      ).toBeNull();
+
+      expect(
+        await repositorio.trocarAviso(ANA, {
+          ...troca,
+          de: FIM_ANA,
+          para: null,
+        }),
+      ).toBe(true);
+      expect(
+        (await repositorio.obterOuCriar(ANA, CRIADA_ANA)).avisoVencimentoEm,
+      ).toBeNull();
+    });
+
+    it('completarVencimentos grava vencimentoEm = fimTeste e aviso nulo só nos documentos sem o campo', async () => {
+      await repositorio.criarEmTeste(ANA, CRIADA_ANA);
+      await repositorio.criarEmTeste(BIA, CRIADA_BIA);
+      await modelo.collection.updateOne(
+        { tenantId: new Types.ObjectId(ANA) },
+        { $unset: { vencimentoEm: '', avisoVencimentoEm: '' } },
+      );
+      await repositorio.avancarVencimento(
+        BIA,
+        new Date('2026-12-12T08:00:00.000Z'),
+      );
+
+      await repositorio.completarVencimentos();
+
+      const ana = await modelo.collection.findOne({
+        tenantId: new Types.ObjectId(ANA),
+      });
+      expect(ana).toMatchObject({
+        vencimentoEm: FIM_ANA,
+        avisoVencimentoEm: null,
+      });
+      expect(
+        (await repositorio.obterOuCriar(BIA, CRIADA_BIA)).vencimentoEm,
+      ).toEqual(new Date('2026-12-12T08:00:00.000Z'));
+    });
+
+    it('listarParaReavaliar: vencidas até agora ou com o teste terminado desde o início da janela, em páginas', async () => {
+      const lojas = Array.from({ length: 4 }, (_, n) =>
+        tenantIdDe(`${n + 1}`.repeat(24)),
+      );
+      for (const id of lojas) await repositorio.criarEmTeste(id, CRIADA_ANA);
+      // 1: venceu antes; 2: vence exatamente agora; 3: pagou, teste no início da janela; 4: pagou, teste antes.
+      const agora = new Date('2026-11-20T12:00:00.000Z');
+      const desde = new Date('2026-11-19T12:00:00.000Z');
+      await modelo.updateOne(
+        { tenantId: lojas[1] },
+        { vencimentoEm: agora, fimTeste: agora },
+      );
+      await modelo.updateOne(
+        { tenantId: lojas[2] },
+        { fimTeste: desde, vencimentoEm: new Date('2026-12-19T12:00:00.000Z') },
+      );
+      await modelo.updateOne(
+        { tenantId: lojas[3] },
+        {
+          fimTeste: new Date(desde.getTime() - 1),
+          vencimentoEm: new Date('2026-12-19T12:00:00.000Z'),
+        },
+      );
+
+      const primeira = await repositorio.listarParaReavaliar(
+        agora,
+        desde,
+        null,
+        2,
+      );
+      const segunda = await repositorio.listarParaReavaliar(
+        agora,
+        desde,
+        primeira[1],
+        2,
+      );
+
+      expect(primeira).toEqual([lojas[0], lojas[1]]);
+      expect(segunda).toEqual([lojas[2]]);
+    });
+
+    it('cria os índices da varredura { vencimentoEm: 1 } e { fimTeste: 1 }', async () => {
+      const indices = Object.values(await modelo.collection.indexInformation());
+
+      expect(indices).toEqual(
+        expect.arrayContaining([[['vencimentoEm', 1]], [['fimTeste', 1]]]),
+      );
     });
   });
 });

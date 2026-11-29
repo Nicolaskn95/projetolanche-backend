@@ -3,7 +3,6 @@ import {
   type TenantId,
 } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { ProcessarNotificacaoAssinatura } from '../../../../../../src/modulos/assinaturas/aplicacao/casos-de-uso/processar-notificacao-assinatura.caso-de-uso';
-import { ReavaliarSituacaoLoja } from '../../../../../../src/modulos/assinaturas/aplicacao/casos-de-uso/reavaliar-situacao-loja.caso-de-uso';
 import { ReceberNotificacaoAssinatura } from '../../../../../../src/modulos/assinaturas/aplicacao/casos-de-uso/receber-notificacao-assinatura.caso-de-uso';
 import type {
   CobrancaConsultada,
@@ -96,11 +95,12 @@ describe('ProcessarNotificacaoAssinatura (job notificacao-assinatura; RF32, RNF1
     cobrancas = new RepositorioCobrancasAssinaturaMemoria();
     reavaliadas = [];
     registro = new RegistroFalso();
-    const reavaliar = new ReavaliarSituacaoLoja();
-    jest.spyOn(reavaliar, 'executar').mockImplementation((tenantId) => {
-      reavaliadas.push(tenantId);
-      return Promise.resolve();
-    });
+    const reavaliar = {
+      executar: (tenantId: TenantId) => {
+        reavaliadas.push(tenantId);
+        return Promise.resolve();
+      },
+    };
     processar = new ProcessarNotificacaoAssinatura(
       mp,
       assinaturas,
@@ -295,13 +295,5 @@ describe('ProcessarNotificacaoAssinatura (job notificacao-assinatura; RF32, RNF1
         vencimentoEm: FIM_TESTE,
       });
     });
-  });
-});
-
-describe('ReavaliarSituacaoLoja (B47: sem efeito)', () => {
-  it('resolve sem fazer nada', async () => {
-    await expect(
-      new ReavaliarSituacaoLoja().executar(ANA),
-    ).resolves.toBeUndefined();
   });
 });

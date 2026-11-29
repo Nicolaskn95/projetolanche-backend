@@ -10,7 +10,9 @@ import {
   CONFIGURACAO,
   type Configuracao,
 } from '../../compartilhado/configuracao/configuracao';
+import { ConsumidorEnvioEmail } from '../../compartilhado/email/consumidor-envio-email';
 import { EmailModule } from '../../compartilhado/email/email.module';
+import { MONTAGEM_EMAIL } from '../../compartilhado/email/montagem-email.porta';
 import {
   FILA_EMAIL,
   type FilaEmail,
@@ -39,6 +41,7 @@ import { RenovarSessao } from './aplicacao/casos-de-uso/renovar-sessao.caso-de-u
 import { Sair } from './aplicacao/casos-de-uso/sair.caso-de-uso';
 import { SolicitarRecuperacaoSenha } from './aplicacao/casos-de-uso/solicitar-recuperacao-senha.caso-de-uso';
 import { IniciarSessao } from './aplicacao/iniciar-sessao';
+import { MontagemEmailAutenticacao } from './aplicacao/montagem-email-autenticacao';
 import {
   EMISSOR_TOKEN_ACESSO,
   type EmissorTokenAcesso,
@@ -47,7 +50,10 @@ import {
   HASH_SENHA,
   type HashSenha,
 } from './aplicacao/portas/hash-senha.porta';
-import { LOJISTAS_DA_LOJA } from './aplicacao/portas/lojistas-da-loja.porta';
+import {
+  LOJISTAS_DA_LOJA,
+  type LojistasDaLojaConsulta,
+} from './aplicacao/portas/lojistas-da-loja.porta';
 import {
   REPOSITORIO_SESSOES,
   type RepositorioSessoes,
@@ -113,6 +119,23 @@ import {
       RepositorioTokensRedefinicaoMongodb,
     ),
     { provide: LOJISTAS_DA_LOJA, useExisting: REPOSITORIO_USUARIOS },
+    {
+      provide: MONTAGEM_EMAIL,
+      inject: [LOJISTAS_DA_LOJA, LOJAS, RELOGIO, CONFIGURACAO],
+      useFactory: (
+        lojistas: LojistasDaLojaConsulta,
+        lojas: Lojas,
+        relogio: Relogio,
+        configuracao: Configuracao,
+      ) =>
+        new MontagemEmailAutenticacao(
+          lojistas,
+          lojas,
+          relogio,
+          configuracao.urlFrontend,
+        ),
+    },
+    ConsumidorEnvioEmail,
     { provide: HASH_SENHA, useClass: HashSenhaArgon2 },
     {
       provide: TOKENS_OPACOS,

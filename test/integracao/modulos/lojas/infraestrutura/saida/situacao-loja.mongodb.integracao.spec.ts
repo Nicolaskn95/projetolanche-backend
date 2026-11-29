@@ -90,4 +90,21 @@ describe('SituacaoLojaMongodb (MongoDB de teste; RF15, RF32)', () => {
       { tenantId: criadas[2].id, criadoEm: criadas[2].criadoEm },
     ]);
   });
+
+  describe('gravarSituacao (B48, seção 11.37)', () => {
+    it('grava a nova situação só se a gravada ainda é a lida, e só na loja do tenantId (RNF14)', async () => {
+      const ana = await criar('ana');
+      const bia = await criar('bia');
+
+      expect(
+        await situacao.gravarSituacao(ana.id, 'teste', 'inadimplente'),
+      ).toBe(true);
+      expect(await situacao.gravarSituacao(ana.id, 'teste', 'ativa')).toBe(
+        false,
+      );
+
+      expect((await situacao.obter(ana.id))?.situacao).toBe('inadimplente');
+      expect((await situacao.obter(bia.id))?.situacao).toBe('teste');
+    });
+  });
 });

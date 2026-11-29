@@ -1,6 +1,7 @@
 import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { aceitarChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
+import { filtroMaiorQue } from '../../../../compartilhado/paginacao/filtro-maior-que';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
 import {
   tenantIdDe,
@@ -10,9 +11,11 @@ import type { AssinaturaConsultada } from '../../aplicacao/portas/cobranca-assin
 import type {
   PlanoAssinado,
   RepositorioAssinaturas,
+  TrocaAviso,
 } from '../../aplicacao/portas/repositorio-assinaturas.porta';
 import {
   assinaturaEmTeste,
+  avisoGravado,
   vencimentoGravado,
   type Assinatura,
 } from '../../dominio/assinatura';
@@ -32,13 +35,15 @@ function paraAssinatura(
     proximaCobrancaEm: documento.proximaCobrancaEm,
     idMercadoPago: documento.idMercadoPago,
     vencimentoEm: vencimentoGravado(documento.vencimentoEm, documento.fimTeste),
+    avisoVencimentoEm: avisoGravado(documento.avisoVencimentoEm),
   };
 }
 
 /**
  * Assinaturas das lojas. Todo método recebe o `tenantId` e só enxerga o documento dele (RNF01,
  * RNF14); a criação é um `upsert` com `$setOnInsert`, que o índice único de `tenantId` serializa.
- * Exceção: `obterPorIdMercadoPago`, só para o job do webhook (seção 4.14).
+ * Exceções (seção 4.14): `obterPorIdMercadoPago`, só para o job do webhook; `completarVencimentos`
+ * e `listarParaReavaliar`, só para a varredura.
  */
 export class RepositorioAssinaturasMongodb
   extends RepositorioMongoose<DocumentoAssinatura>
@@ -119,5 +124,45 @@ export class RepositorioAssinaturasMongodb
     vencimentoEm: Date,
   ): Promise<void> {
     await this.modelo.updateOne({ tenantId }, { $max: { vencimentoEm } });
+  }
+
+  async trocarAviso(
+    tenantId: TenantId,
+    { vencimentoEm, de, para }: TrocaAviso,
+  ): Promise<boolean> {
+    const resultado = await this.modelo.updateOne(
+      { tenantId, vencimentoEm, avisoVencimentoEm: de },
+      { $set: { avisoVencimentoEm: para } },
+    );
+    return atualizouUmDocumento(resultado);
+  }
+
+  async completarVencimentos(): Promise<void> {
+    await this.modelo.updateMany(
+      { vencimentoEm: { $exists: false } },
+      [{ $set: { vencimentoEm: '$fimTeste', avisoVencimentoEm: null } }],
+      { updatePipeline: true },
+    );
+  }
+
+  async listarParaReavaliar(
+    agora: Date,
+    fimTesteDesde: Date,
+    depoisDe: TenantId | null,
+    limite: number,
+  ): Promise<readonly TenantId[]> {
+    const documentos = await this.modelo
+      .find({
+        ...filtroMaiorQue('tenantId', depoisDe),
+        $or: [
+          { vencimentoEm: { $lte: agora } },
+          { fimTeste: { $gte: fimTesteDesde, $lte: agora } },
+        ],
+      })
+      .sort({ tenantId: 1 })
+      .limit(limite)
+      .select({ tenantId: 1 })
+      .lean();
+    return documentos.map(({ tenantId }) => tenantIdDe(tenantId.toString()));
   }
 }

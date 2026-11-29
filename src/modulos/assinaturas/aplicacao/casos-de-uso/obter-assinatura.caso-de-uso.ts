@@ -5,6 +5,7 @@ import type { ConsultaSituacaoLoja } from '../../../lojas/aplicacao/portas/situa
 import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
 import type { RepositorioPlanos } from '../portas/repositorio-planos.porta';
 import { bloqueioDe, type Assinatura } from '../../dominio/assinatura';
+import type { Reavaliacao } from './reavaliar-situacao-loja.caso-de-uso';
 
 function isoOuNulo(data: Date | null): string | null {
   return data === null ? null : data.toISOString();
@@ -12,16 +13,19 @@ function isoOuNulo(data: Date | null): string | null {
 
 /**
  * RF15, RF32: a situação da loja e da assinatura dela, no painel. Loja anterior à etapa 6 recebe a
- * assinatura em teste na primeira leitura (seção 4.14).
+ * assinatura em teste na primeira leitura (seção 4.14). Reavalia a loja antes de ler, para o aviso e
+ * o desbloqueio pelo pagamento valerem na hora da leitura (seção 11.35, B48).
  */
 export class ObterAssinatura {
   constructor(
     private readonly lojas: ConsultaSituacaoLoja,
     private readonly assinaturas: RepositorioAssinaturas,
     private readonly planos: RepositorioPlanos,
+    private readonly reavaliar: Reavaliacao,
   ) {}
 
   async executar(tenantId: TenantId): Promise<AssinaturaLoja> {
+    await this.reavaliar.executar(tenantId);
     const loja = await this.lojas.obter(tenantId);
     // Token ainda válido de loja que não existe mais: o front-end renova e vai para o login.
     if (loja === null) throw naoAutenticado();

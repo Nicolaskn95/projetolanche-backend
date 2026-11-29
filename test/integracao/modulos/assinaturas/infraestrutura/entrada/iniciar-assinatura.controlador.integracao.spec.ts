@@ -457,6 +457,43 @@ describe('assinar um plano e cobrança recorrente (B47; aplicação inteira, Mon
       ).toBe(mes3);
     });
 
+    it('aceite do RF33: a cobrança aprovada reativa na hora a loja bloqueada por falta de pagamento; a bloqueada pelo Super Admin avança o vencimento e continua bloqueada (E6-1 (a))', async () => {
+      const passado = new Date(Date.now() - 10 * DIA_MS);
+      const futuro = new Date(Date.now() + 20 * DIA_MS);
+      await assinada('b48-ana', 'pre-a');
+      await assinada('b48-bia', 'pre-b');
+      await assinaturas.updateMany(
+        {},
+        { fimTeste: passado, vencimentoEm: passado },
+      );
+      await lojas.updateOne(
+        { slug: 'lanche-b48-ana' },
+        { situacao: 'bloqueada' },
+      );
+      await lojas.updateOne(
+        { slug: 'lanche-b48-bia' },
+        { situacao: 'bloqueada', bloqueadaPeloSuperAdmin: true },
+      );
+      for (const [cobranca, id] of [
+        ['8001', 'pre-a'],
+        ['8002', 'pre-b'],
+      ]) {
+        responderCobranca(cobranca, id, passado.toISOString());
+        responderAssinatura(id, 'authorized', futuro.toISOString());
+      }
+
+      await processar.executar({ tipo: 'cobranca', idExterno: '8001' });
+      await processar.executar({ tipo: 'cobranca', idExterno: '8002' });
+
+      const situacaoDe = async (slug: string) =>
+        (await lojas.findOne({ slug }).lean())?.situacao;
+      expect(await situacaoDe('lanche-b48-ana')).toBe('ativa');
+      expect(await situacaoDe('lanche-b48-bia')).toBe('bloqueada');
+      expect((await assinaturaDa('lanche-b48-bia')).vencimentoEm).toEqual(
+        futuro,
+      );
+    });
+
     it('RNF10: a mesma cobrança 3 vezes e em paralelo grava uma linha e o mesmo vencimento', async () => {
       const antes = await assinada('ana', 'pre-1');
       const mes2 = new Date(

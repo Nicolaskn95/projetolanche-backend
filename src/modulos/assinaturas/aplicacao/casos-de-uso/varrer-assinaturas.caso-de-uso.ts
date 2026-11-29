@@ -1,28 +1,43 @@
+import type { Relogio } from '../../../../compartilhado/tempo/relogio.porta';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { ConsultaSituacaoLoja } from '../../../lojas/aplicacao/portas/situacao-loja.porta';
-import type { AssinaturasParaCadastro } from '../portas/repositorio-assinaturas.porta';
+import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
+import type { Reavaliacao } from './reavaliar-situacao-loja.caso-de-uso';
 
 /** Lojas lidas por página: a varredura não carrega todas de uma vez. */
 export const LOJAS_POR_PAGINA = 200;
+
+/** Quem terminou o teste nas últimas 24 horas é reavaliado (`teste` → `ativa`; seção 12.1). */
+const JANELA_FIM_TESTE_MS = 24 * 60 * 60 * 1000;
 
 interface Registro {
   error(mensagem: string): void;
 }
 
 /**
- * Job `varrer-assinaturas` (RF32; seções 11.35 e 11.37): cria a assinatura em teste das lojas que
- * ainda não têm, e não mexe nas que têm. Cada loja é um passo independente: o erro de uma vai para
- * o log com o `tenantId` e não impede as outras.
+ * Job `varrer-assinaturas` (RF32, RF33; seções 11.35 e 11.37): 1) cria a assinatura em teste das
+ * lojas que ainda não têm, e não mexe nas que têm; 2) grava o vencimento nos documentos sem ele;
+ * 3) reavalia as lojas que venceram ou terminaram o teste há pouco. Cada loja é um passo
+ * independente: o erro de uma vai para o log com o `tenantId` e não impede as outras.
  */
 export class VarrerAssinaturas {
   constructor(
     private readonly lojas: ConsultaSituacaoLoja,
-    private readonly assinaturas: AssinaturasParaCadastro,
+    private readonly assinaturas: RepositorioAssinaturas,
+    private readonly reavaliar: Reavaliacao,
+    private readonly relogio: Relogio,
     private readonly registro: Registro,
   ) {}
 
   /** Devolve quantas assinaturas criou. */
   async executar(): Promise<number> {
+    const criadas = await this.criarAsQueFaltam();
+    await this.assinaturas.completarVencimentos();
+    await this.reavaliarVencidas();
+    return criadas;
+  }
+
+  private async criarAsQueFaltam(): Promise<number> {
     let criadas = 0;
     let depoisDe: TenantId | null = null;
     for (;;) {
@@ -49,6 +64,33 @@ export class VarrerAssinaturas {
         `Falha ao criar a assinatura da loja ${tenantId}: ${(erro as Error).message}`,
       );
       return false;
+    }
+  }
+
+  private async reavaliarVencidas(): Promise<void> {
+    const agora = this.relogio.agora();
+    const fimTesteDesde = new Date(agora.getTime() - JANELA_FIM_TESTE_MS);
+    let depoisDe: TenantId | null = null;
+    for (;;) {
+      const pagina = await this.assinaturas.listarParaReavaliar(
+        agora,
+        fimTesteDesde,
+        depoisDe,
+        LOJAS_POR_PAGINA,
+      );
+      for (const tenantId of pagina) await this.reavaliarUma(tenantId);
+      if (pagina.length < LOJAS_POR_PAGINA) return;
+      depoisDe = pagina[pagina.length - 1];
+    }
+  }
+
+  private async reavaliarUma(tenantId: TenantId): Promise<void> {
+    try {
+      await this.reavaliar.executar(tenantId);
+    } catch (erro) {
+      this.registro.error(
+        `Falha ao reavaliar a loja ${tenantId}: ${(erro as Error).message}`,
+      );
     }
   }
 }

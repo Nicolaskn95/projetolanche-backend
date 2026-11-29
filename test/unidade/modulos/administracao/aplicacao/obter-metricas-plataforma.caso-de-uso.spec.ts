@@ -35,6 +35,7 @@ describe('ObterMetricasPlataforma (RF34, E6-10 (a))', () => {
       valorMensal,
       proximaCobrancaEm: null,
       idMercadoPago: null,
+      avisoVencimentoEm: null,
       vencimentoEm: criadoEm,
     });
   }

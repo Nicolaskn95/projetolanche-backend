@@ -100,6 +100,7 @@ describe('CadastrarLojista', () => {
         proximaCobrancaEm: null,
         idMercadoPago: null,
         vencimentoEm: new Date('2026-11-21T22:30:00.000Z'),
+        avisoVencimentoEm: null,
       },
     ]);
   });

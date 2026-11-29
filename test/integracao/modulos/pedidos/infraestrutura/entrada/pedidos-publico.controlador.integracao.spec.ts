@@ -22,6 +22,10 @@ import {
   MODELO_CLIENTES,
   type DocumentoCliente,
 } from '../../../../../../src/modulos/clientes/infraestrutura/saida/clientes.esquema';
+import {
+  MODELO_LOJAS,
+  type DocumentoLoja,
+} from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
 import { MODELO_ZONAS_ENTREGA } from '../../../../../../src/modulos/entregas/infraestrutura/saida/zonas-entrega.esquema';
 import {
   NOTIFICADOR_PEDIDOS,
@@ -553,6 +557,32 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
         }).expect(200);
       }
       await nadaGravado();
+    });
+
+    it('RF33, RF14: loja bloqueada responde 409 LOJA_INDISPONIVEL sem dizer a causa; o pedido já criado não muda', async () => {
+      await criado('lanche-ped-ana', entrada());
+      const antes = await pedidos.find().lean();
+      const lojas = modelo<DocumentoLoja>(MODELO_LOJAS);
+      await lojas.updateOne(
+        { slug: 'lanche-ped-ana' },
+        { situacao: 'bloqueada' },
+      );
+      try {
+        const erro = erroDa(
+          await enviar('lanche-ped-ana', entrada()),
+          409,
+          'LOJA_INDISPONIVEL',
+        );
+        expect(erro.mensagem).toBe(
+          'Esta loja não está recebendo pedidos no momento.',
+        );
+      } finally {
+        await lojas.updateOne(
+          { slug: 'lanche-ped-ana' },
+          { situacao: 'teste' },
+        );
+      }
+      expect(await pedidos.find().lean()).toEqual(antes);
     });
 
     it('E2-9: loja sem endereço responde 409 LOJA_INDISPONIVEL', async () => {

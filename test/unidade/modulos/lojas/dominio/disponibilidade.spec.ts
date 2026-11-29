@@ -1,6 +1,7 @@
 import type {
   EnderecoLoja,
   HorariosSemana,
+  SituacaoLoja,
 } from '../../../../../src/contratos';
 import { disponibilidadeParaPedidos } from '../../../../../src/modulos/lojas/dominio/disponibilidade';
 
@@ -31,11 +32,16 @@ const SEXTA_15H = new Date('2026-11-13T15:00:00-03:00');
 const SEXTA_18H = new Date('2026-11-13T18:00:00-03:00');
 
 const loja = (
-  alteracoes: { endereco?: EnderecoLoja | null; pausada?: boolean } = {},
+  alteracoes: {
+    endereco?: EnderecoLoja | null;
+    pausada?: boolean;
+    situacao?: SituacaoLoja;
+  } = {},
 ) => ({
   endereco: ENDERECO,
   pausada: false,
   horarios: SEXTA_18_22,
+  situacao: 'ativa' as SituacaoLoja,
   ...alteracoes,
 });
 
@@ -102,6 +108,36 @@ describe('disponibilidadeParaPedidos (RF20, RF24, E2-9)', () => {
       expect(
         disponibilidadeParaPedidos(loja({ endereco: null, pausada }), instante),
       ).toEqual(SEM_ENDERECO);
+    },
+  );
+
+  it.each([
+    ['aberta e sem pausa', null, false, SEXTA_19H],
+    ['sem endereço', undefined, false, SEXTA_19H],
+    ['pausada e fechada', null, true, SEXTA_15H],
+  ])(
+    'RF33, RF14: loja bloqueada vence os outros motivos (%s): bloqueada, sem próxima abertura',
+    (_, semEndereco, pausada, instante) => {
+      const bloqueada = loja({
+        situacao: 'bloqueada',
+        pausada,
+        ...(semEndereco === undefined ? { endereco: null } : {}),
+      });
+
+      expect(disponibilidadeParaPedidos(bloqueada, instante)).toEqual({
+        recebendoPedidos: false,
+        motivoIndisponibilidade: 'bloqueada',
+        proximaAberturaEm: null,
+      });
+    },
+  );
+
+  it.each(['teste', 'ativa', 'inadimplente'] as const)(
+    'E6-1 (a): loja %s recebe pedidos normalmente',
+    (situacao) => {
+      expect(disponibilidadeParaPedidos(loja({ situacao }), SEXTA_19H)).toEqual(
+        RECEBENDO,
+      );
     },
   );
 });

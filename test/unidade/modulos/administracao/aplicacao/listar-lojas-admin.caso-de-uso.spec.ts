@@ -71,6 +71,7 @@ describe('ListarLojasAdmin (RF14, RF15)', () => {
       valorMensal: 3900,
       proximaCobrancaEm: new Date('2026-12-08T12:00:00.000Z'),
       idMercadoPago: 'mp-1',
+      avisoVencimentoEm: null,
     });
 
     const lista = listaLojasAdminSchema.parse(await listar.executar({}));
@@ -130,6 +131,7 @@ describe('ListarLojasAdmin (RF14, RF15)', () => {
       valorMensal: 3900,
       proximaCobrancaEm: null,
       idMercadoPago: null,
+      avisoVencimentoEm: null,
     });
 
     const { lojas: lista } = await listar.executar({});
@@ -149,6 +151,7 @@ describe('ListarLojasAdmin (RF14, RF15)', () => {
       valorMensal: null,
       proximaCobrancaEm: null,
       idMercadoPago: null,
+      avisoVencimentoEm: null,
     });
 
     const { lojas: lista } = await listar.executar({});

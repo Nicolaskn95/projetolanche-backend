@@ -8,9 +8,11 @@ import {
   type Configuracao,
 } from '../../compartilhado/configuracao/configuracao';
 import {
+  FILA_ENVIO_EMAIL,
   FILA_VENCIMENTO_ASSINATURAS,
   FILA_WEBHOOKS_ASSINATURA,
 } from '../../compartilhado/filas/filas';
+import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import {
   SITUACAO_LOJA,
   type ConsultaSituacaoLoja,
@@ -29,6 +31,10 @@ import {
   COBRANCA_ASSINATURA,
   type CobrancaAssinatura,
 } from './aplicacao/portas/cobranca-assinatura.porta';
+import {
+  FILA_AVISOS_ASSINATURA,
+  type FilaAvisosAssinatura,
+} from './aplicacao/portas/fila-avisos-assinatura.porta';
 import {
   FILA_NOTIFICACOES_ASSINATURA,
   type FilaNotificacoesAssinatura,
@@ -66,6 +72,7 @@ import {
   cobrancasAssinaturaEsquema,
   MODELO_COBRANCAS_ASSINATURA,
 } from './infraestrutura/saida/cobrancas-assinatura.esquema';
+import { FilaAvisosAssinaturaBullmq } from './infraestrutura/saida/fila-avisos-assinatura.bullmq';
 import { FilaNotificacoesAssinaturaBullmq } from './infraestrutura/saida/fila-notificacoes-assinatura.bullmq';
 import { RepositorioCobrancasAssinaturaMongodb } from './infraestrutura/saida/repositorio-cobrancas-assinatura.mongodb';
 
@@ -82,6 +89,7 @@ import { RepositorioCobrancasAssinaturaMongodb } from './infraestrutura/saida/re
     BullModule.registerQueue(
       { name: FILA_VENCIMENTO_ASSINATURAS },
       { name: FILA_WEBHOOKS_ASSINATURA },
+      { name: FILA_ENVIO_EMAIL },
     ),
     MongooseModule.forFeature([
       { name: MODELO_PLANOS, schema: planosEsquema },
@@ -129,25 +137,63 @@ import { RepositorioCobrancasAssinaturaMongodb } from './infraestrutura/saida/re
       useFactory: (repositorio: RepositorioPlanos) =>
         new ListarPlanosDisponiveis(repositorio),
     },
+    { provide: FILA_AVISOS_ASSINATURA, useClass: FilaAvisosAssinaturaBullmq },
+    {
+      provide: ReavaliarSituacaoLoja,
+      inject: [
+        SITUACAO_LOJA,
+        REPOSITORIO_ASSINATURAS,
+        FILA_AVISOS_ASSINATURA,
+        RELOGIO,
+      ],
+      useFactory: (
+        lojas: ConsultaSituacaoLoja,
+        assinaturas: RepositorioAssinaturas,
+        filaAvisos: FilaAvisosAssinatura,
+        relogio: Relogio,
+      ) =>
+        new ReavaliarSituacaoLoja(
+          lojas,
+          assinaturas,
+          filaAvisos,
+          relogio,
+          new Logger('ReavaliarSituacaoLoja'),
+        ),
+    },
     {
       provide: ObterAssinatura,
-      inject: [SITUACAO_LOJA, REPOSITORIO_ASSINATURAS, REPOSITORIO_PLANOS],
+      inject: [
+        SITUACAO_LOJA,
+        REPOSITORIO_ASSINATURAS,
+        REPOSITORIO_PLANOS,
+        ReavaliarSituacaoLoja,
+      ],
       useFactory: (
         lojas: ConsultaSituacaoLoja,
         assinaturas: RepositorioAssinaturas,
         planos: RepositorioPlanos,
-      ) => new ObterAssinatura(lojas, assinaturas, planos),
+        reavaliar: ReavaliarSituacaoLoja,
+      ) => new ObterAssinatura(lojas, assinaturas, planos, reavaliar),
     },
     {
       provide: VarrerAssinaturas,
-      inject: [SITUACAO_LOJA, REPOSITORIO_ASSINATURAS],
+      inject: [
+        SITUACAO_LOJA,
+        REPOSITORIO_ASSINATURAS,
+        ReavaliarSituacaoLoja,
+        RELOGIO,
+      ],
       useFactory: (
         lojas: ConsultaSituacaoLoja,
         assinaturas: RepositorioAssinaturas,
+        reavaliar: ReavaliarSituacaoLoja,
+        relogio: Relogio,
       ) =>
         new VarrerAssinaturas(
           lojas,
           assinaturas,
+          reavaliar,
+          relogio,
           new Logger('VarrerAssinaturas'),
         ),
     },
@@ -178,7 +224,6 @@ import { RepositorioCobrancasAssinaturaMongodb } from './infraestrutura/saida/re
         fila: FilaNotificacoesAssinatura,
       ) => new ReceberNotificacaoAssinatura(cobranca, fila),
     },
-    ReavaliarSituacaoLoja,
     {
       provide: ProcessarNotificacaoAssinatura,
       inject: [

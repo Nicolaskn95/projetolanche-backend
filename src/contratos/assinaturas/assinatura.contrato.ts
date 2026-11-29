@@ -7,7 +7,7 @@
  * E6-1 (a), E6-4 (a) e E6-7 (a) (ARQUITETURA.md, seções 11.37 e 12.10): `teste` até o fim do teste grátis;
  * `ativa` com a mensalidade paga; `inadimplente` nos 3 dias de tolerância depois da data da cobrança sem pagamento
  * aprovado (a loja opera normalmente, com o aviso); `bloqueada` depois da tolerância ou pelo Super Admin. O
- * instante exato em que a loja passa a sem pagamento depende da dúvida E6-12 (seção 12.10).
+ * instante exato em que a loja passa a sem pagamento: E6-12 (b), 00:00 de São Paulo do dia seguinte (seção 12.10).
  *
  * Segunda versão (respostas de 29/11): `assinaturaLojaSchema` ganha `vencimentoEm`, `bloqueioEm` e
  * `bloqueadaPeloSuperAdmin` (aviso do RF33 no painel); `rotaIniciarAssinatura` ganha a regra das respostas E6-4 (a)

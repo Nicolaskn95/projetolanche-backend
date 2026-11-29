@@ -20,12 +20,29 @@ function deslocamentoDoFuso(instante: Date, fuso: string): number {
   return paredeComoUtc - instante.getTime();
 }
 
-/** 00:00 do dia 1 do mês (`AAAA-MM`) no fuso, como instante UTC. */
-function inicioDoMes(mes: string, fuso: string): Date {
-  const meiaNoiteUtc = new Date(`${mes}-01T00:00:00.000Z`);
+/** 00:00 do dia (`AAAA-MM-DD`) no fuso, como instante UTC. */
+function inicioDoDia(dia: string, fuso: string): Date {
+  const meiaNoiteUtc = new Date(`${dia}T00:00:00.000Z`);
   return new Date(
     meiaNoiteUtc.getTime() - deslocamentoDoFuso(meiaNoiteUtc, fuso),
   );
+}
+
+/** 00:00 do dia 1 do mês (`AAAA-MM`) no fuso, como instante UTC. */
+function inicioDoMes(mes: string, fuso: string): Date {
+  return inicioDoDia(`${mes}-01`, fuso);
+}
+
+/**
+ * 00:00, no fuso, do dia seguinte ao dia do instante nesse fuso. Pressupõe fuso sem horário de
+ * verão na virada do dia.
+ */
+export function inicioDoDiaSeguinteNoFuso(instante: Date, fuso: string): Date {
+  const [ano, mes, dia] = dataCivilNoFuso(instante, fuso)
+    .split('-')
+    .map(Number);
+  const seguinte = new Date(Date.UTC(ano, mes - 1, dia + 1));
+  return inicioDoDia(seguinte.toISOString().slice(0, 10), fuso);
 }
 
 /**

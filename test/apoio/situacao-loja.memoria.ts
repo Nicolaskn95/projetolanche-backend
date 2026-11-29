@@ -27,6 +27,17 @@ export class SituacaoLojaMemoria implements ConsultaSituacaoLoja {
     return Promise.resolve(this.lojas.get(tenantId) ?? null);
   }
 
+  gravarSituacao(
+    tenantId: TenantId,
+    lida: DadosSituacaoLoja['situacao'],
+    nova: DadosSituacaoLoja['situacao'],
+  ): Promise<boolean> {
+    const atual = this.lojas.get(tenantId);
+    if (atual?.situacao !== lida) return Promise.resolve(false);
+    this.lojas.set(tenantId, { ...atual, situacao: nova });
+    return Promise.resolve(true);
+  }
+
   listarParaVarredura(
     depoisDe: TenantId | null,
     limite: number,

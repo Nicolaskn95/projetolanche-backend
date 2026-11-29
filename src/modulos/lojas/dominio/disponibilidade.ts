@@ -45,13 +45,16 @@ function semHoraParaAcabar(
 
 /**
  * Única fonte de `recebendoPedidos`, no cardápio público e na criação do pedido. Recebe pedidos
- * a loja com endereço (E2-9), dentro do horário (RF23) e sem pausa (RF24). Quando mais de um
- * motivo vale, `sem_endereco` vence `pausada`, que vence `fechada` (ARQUITETURA.md, seção 12.1).
+ * a loja não bloqueada (RF14, RF33), com endereço (E2-9), dentro do horário (RF23) e sem pausa
+ * (RF24); `inadimplente` recebe normalmente (E6-1 (a)). Quando mais de um motivo vale, `bloqueada`
+ * vence `sem_endereco` (seção 2.10 do back-end), que vence `pausada`, que vence `fechada`
+ * (ARQUITETURA.md, seção 12.1).
  */
 export function disponibilidadeParaPedidos(
-  loja: Pick<Loja, 'endereco' | 'pausada' | 'horarios'>,
+  loja: Pick<Loja, 'endereco' | 'pausada' | 'horarios' | 'situacao'>,
   instante: Date,
 ): DisponibilidadeParaPedidos {
+  if (loja.situacao === 'bloqueada') return semHoraParaAcabar('bloqueada');
   if (loja.endereco === null) return semHoraParaAcabar('sem_endereco');
   if (loja.pausada) return semHoraParaAcabar('pausada');
   if (lojaAbertaEm(loja.horarios, instante)) return RECEBENDO;

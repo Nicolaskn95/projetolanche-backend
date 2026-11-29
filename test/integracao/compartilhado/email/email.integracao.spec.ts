@@ -7,7 +7,12 @@ import {
   CONFIGURACAO,
   lerConfiguracao,
 } from '../../../../src/compartilhado/configuracao/configuracao';
+import { ConsumidorEnvioEmail } from '../../../../src/compartilhado/email/consumidor-envio-email';
 import { EmailModule } from '../../../../src/compartilhado/email/email.module';
+import {
+  MONTAGEM_EMAIL,
+  montagemMensagemPronta,
+} from '../../../../src/compartilhado/email/montagem-email.porta';
 import { EnvioEmailSmtp } from '../../../../src/compartilhado/email/envio-email.smtp';
 import {
   FILA_EMAIL,
@@ -72,6 +77,10 @@ describe('fila envio-email (Redis e Mailpit de teste)', () => {
   beforeAll(async () => {
     modulo = await Test.createTestingModule({
       imports: [ConfiguracaoModule, FilasModule, EmailModule],
+      providers: [
+        ConsumidorEnvioEmail,
+        { provide: MONTAGEM_EMAIL, useValue: montagemMensagemPronta },
+      ],
     })
       .overrideProvider(CONFIGURACAO)
       .useValue(configuracao)

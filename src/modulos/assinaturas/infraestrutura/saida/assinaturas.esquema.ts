@@ -19,6 +19,8 @@ export interface DocumentoAssinatura {
   idMercadoPago: string | null;
   /** Ausente nos documentos gravados antes da segunda versão: lido como `fimTeste` (seção 4.14). */
   vencimentoEm?: Date;
+  /** `vencimentoEm` do último aviso por e-mail; ausente nos documentos antigos = `null` (B48). */
+  avisoVencimentoEm?: Date | null;
   criadoEm: Date;
   atualizadoEm: Date;
 }
@@ -38,6 +40,7 @@ export const assinaturasEsquema = new Schema<DocumentoAssinatura>(
     proximaCobrancaEm: { type: Date, default: null },
     idMercadoPago: { type: String, default: null },
     vencimentoEm: { type: Date },
+    avisoVencimentoEm: { type: Date },
   },
   {
     collection: COLECAO_ASSINATURAS,
@@ -47,6 +50,9 @@ export const assinaturasEsquema = new Schema<DocumentoAssinatura>(
 );
 
 assinaturasEsquema.index({ tenantId: 1 }, { unique: true });
+// Filtro da varredura (seção 11.37; B48).
+assinaturasEsquema.index({ vencimentoEm: 1 });
+assinaturasEsquema.index({ fimTeste: 1 });
 // Único só quando é texto: assinaturas sem Mercado Pago (`null`) não colidem (seção 4.14).
 assinaturasEsquema.index(
   { idMercadoPago: 1 },

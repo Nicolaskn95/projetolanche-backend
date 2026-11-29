@@ -1,4 +1,6 @@
+import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
+import { filtroMaiorQue } from '../../../../compartilhado/paginacao/filtro-maior-que';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
 import {
   tenantIdDe,
@@ -9,6 +11,7 @@ import type {
   DadosSituacaoLoja,
   LojaDaVarredura,
 } from '../../aplicacao/portas/situacao-loja.porta';
+import type { SituacaoLoja } from '../../dominio/loja';
 import type { DocumentoLoja } from './lojas.esquema';
 
 /**
@@ -30,12 +33,24 @@ export class SituacaoLojaMongodb
     );
   }
 
+  async gravarSituacao(
+    tenantId: TenantId,
+    lida: SituacaoLoja,
+    nova: SituacaoLoja,
+  ): Promise<boolean> {
+    const resultado = await this.modelo.updateOne(
+      { _id: tenantId, situacao: lida },
+      { $set: { situacao: nova } },
+    );
+    return atualizouUmDocumento(resultado);
+  }
+
   async listarParaVarredura(
     depoisDe: TenantId | null,
     limite: number,
   ): Promise<readonly LojaDaVarredura[]> {
     const lojas = await this.modelo
-      .find(depoisDe === null ? {} : { _id: { $gt: depoisDe } })
+      .find(filtroMaiorQue('_id', depoisDe))
       .sort({ _id: 1 })
       .limit(limite)
       .select({ _id: 1, criadoEm: 1 })

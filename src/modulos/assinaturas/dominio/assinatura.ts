@@ -26,6 +26,8 @@ export interface Assinatura {
    * primeiro pagamento aprovado; só avança com pagamento aprovado.
    */
   readonly vencimentoEm: Date;
+  /** `vencimentoEm` do último e-mail de aviso enviado; `null` = nenhum (E6-8 (a), seção 4.14). */
+  readonly avisoVencimentoEm: Date | null;
 }
 
 function somarDias(instante: Date, dias: number): Date {
@@ -50,6 +52,11 @@ export function vencimentoGravado(
   return vencimentoEm === undefined ? fimTeste : vencimentoEm;
 }
 
+/** Documento gravado antes de B48, sem o aviso: nenhum aviso enviado (seção 4.14). */
+export function avisoGravado(aviso: Date | null | undefined): Date | null {
+  return aviso === undefined ? null : aviso;
+}
+
 /** A assinatura de toda loja no início: em teste, sem plano nem cobrança (RF32). */
 export function assinaturaEmTeste(
   tenantId: TenantId,
@@ -65,5 +72,6 @@ export function assinaturaEmTeste(
     proximaCobrancaEm: null,
     idMercadoPago: null,
     vencimentoEm: fimTeste,
+    avisoVencimentoEm: null,
   };
 }

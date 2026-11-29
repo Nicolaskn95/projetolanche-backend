@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import { decode } from 'jsonwebtoken';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 
@@ -11,6 +12,7 @@ import {
   type AssinaturaLoja,
   type Plano,
 } from '../../../../../../src/contratos';
+import { ReavaliarSituacaoLoja } from '../../../../../../src/modulos/assinaturas/aplicacao/casos-de-uso/reavaliar-situacao-loja.caso-de-uso';
 import { VarrerAssinaturas } from '../../../../../../src/modulos/assinaturas/aplicacao/casos-de-uso/varrer-assinaturas.caso-de-uso';
 import {
   REPOSITORIO_ASSINATURAS,
@@ -26,7 +28,16 @@ import {
   type DocumentoLoja,
 } from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
 import { MODELO_USUARIOS } from '../../../../../../src/modulos/autenticacao/infraestrutura/saida/usuarios.esquema';
+import { inicioSemPagamento } from '../../../../../../src/modulos/assinaturas/dominio/situacao-da-loja';
+import { lerConfiguracao } from '../../../../../../src/compartilhado/configuracao/configuracao';
 import { subirAplicacao } from '../../../../../apoio/aplicacao-teste';
+import { assinarToken } from '../../../../../apoio/controlador-acesso-teste';
+import {
+  apagarEmailsPara,
+  emailsPara,
+  esperarEmailPara,
+} from '../../../../../apoio/mailpit';
+import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import {
   clientePainel,
   erroDa,
@@ -35,6 +46,7 @@ import {
 } from '../../../../../apoio/painel-http-teste';
 
 const SETE_DIAS_MS = 7 * 24 * 60 * 60 * 1000;
+const TRES_DIAS_MS = 3 * 24 * 60 * 60 * 1000;
 
 describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB de teste)', () => {
   let app: INestApplication<App>;
@@ -42,6 +54,10 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
   let assinaturas: Model<DocumentoAssinatura>;
   let lojas: Model<DocumentoLoja>;
   let usuarios: Model<unknown>;
+  let relogio: RelogioFixo;
+
+  const relogioEm = (instante: Date) =>
+    relogio.avancar(instante.getTime() - relogio.agora().getTime());
 
   const chamar: ReturnType<typeof clientePainel>['chamar'] = (...argumentos) =>
     painel.chamar(...argumentos);
@@ -56,7 +72,8 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
     (await lojas.findOne({ slug }).lean())!.criadoEm;
 
   beforeAll(async () => {
-    app = await subirAplicacao();
+    relogio = new RelogioFixo(new Date());
+    app = await subirAplicacao({}, relogio);
     painel = clientePainel(app, '/api/painel/assinatura');
     assinaturas = app.get(getModelToken(MODELO_ASSINATURAS), { strict: false });
     lojas = app.get(getModelToken(MODELO_LOJAS), { strict: false });
@@ -65,6 +82,7 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
 
   beforeEach(async () => {
     await painel.limpar(MODELO_ASSINATURAS, MODELO_PLANOS);
+    relogioEm(new Date());
   });
 
   afterAll(async () => {
@@ -199,17 +217,23 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
     it('RNF14: cada loja vê a própria assinatura', async () => {
       const ana = await painel.cadastrar('ana');
       const bia = await painel.cadastrar('bia');
-      await lojas.updateOne({ slug: 'lanche-bia' }, { situacao: 'ativa' });
       await assinaturas.updateOne(
         { tenantId: (await lojas.findOne({ slug: 'lanche-bia' }))!._id },
-        { fimTeste: new Date('2030-01-01T00:00:00.000Z') },
+        {
+          fimTeste: new Date('2026-01-01T00:00:00.000Z'),
+          vencimentoEm: new Date('2030-01-01T00:00:00.000Z'),
+        },
       );
 
       expect(await obter(ana)).toMatchObject({ situacaoLoja: 'teste' });
       expect(await obter(bia)).toMatchObject({
         situacaoLoja: 'ativa',
-        fimTeste: '2030-01-01T00:00:00.000Z',
+        fimTeste: '2026-01-01T00:00:00.000Z',
+        vencimentoEm: '2030-01-01T00:00:00.000Z',
       });
+      expect(
+        (await lojas.findOne({ slug: 'lanche-ana' }).lean())?.situacao,
+      ).toBe('teste');
     });
   });
 
@@ -266,6 +290,118 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
       const recriada = await assinaturas.findOne({ tenantId: bia!._id }).lean();
       expect(recriada?.fimTeste.getTime()).toBe(
         bia!.criadoEm.getTime() + SETE_DIAS_MS,
+      );
+    });
+  });
+
+  describe('B48: falta de pagamento, tolerância e bloqueio (RF33; E6-1 (a), E6-8 (a), E6-12 (b))', () => {
+    const EMAIL = 'b48-ana@exemplo.com';
+    const cardapio = async () =>
+      (
+        await request(app.getHttpServer())
+          .get('/api/publico/lojas/lanche-b48-ana/cardapio')
+          .expect(200)
+      ).body as {
+        loja: {
+          recebendoPedidos: boolean;
+          motivoIndisponibilidade: string | null;
+        };
+      };
+
+    let token: string;
+    /** O token de acesso vence com o relógio adiantado: assina de novo no instante do relógio. */
+    const situacaoAgora = () => {
+      const { sub, papel, tenantId } = decode(token) as Record<string, unknown>;
+      return obter(
+        assinarToken(
+          { sub, papel, tenantId },
+          {
+            segredo: lerConfiguracao(process.env).jwtSegredo,
+            iat: Math.floor(relogio.agora().getTime() / 1000),
+          },
+        ),
+      );
+    };
+
+    beforeEach(() => apagarEmailsPara(EMAIL));
+
+    it('teste vencido: às 00:00 do dia seguinte fica inadimplente com um e-mail; depois de bloqueioEm, bloqueada no cardápio', async () => {
+      token = await painel.cadastrar('b48-ana');
+      const { fimTeste } = (await assinaturas.findOne().lean())!;
+      const bloqueioEm = new Date(fimTeste.getTime() + TRES_DIAS_MS);
+
+      relogioEm(new Date(inicioSemPagamento(fimTeste).getTime() - 1));
+      expect((await situacaoAgora()).situacaoLoja).toBe('teste');
+
+      relogioEm(inicioSemPagamento(fimTeste));
+      expect(await situacaoAgora()).toMatchObject({
+        situacaoLoja: 'inadimplente',
+        vencimentoEm: fimTeste.toISOString(),
+        bloqueioEm: bloqueioEm.toISOString(),
+      });
+      const email = await esperarEmailPara(EMAIL);
+      expect(email.assunto).toBe('Seu teste grátis terminou');
+      expect(email.texto).toContain(
+        'O teste grátis da loja Lanche b48-ana terminou em',
+      );
+      expect((await cardapio()).loja.motivoIndisponibilidade).not.toBe(
+        'bloqueada',
+      );
+
+      await situacaoAgora();
+      await app.get(VarrerAssinaturas, { strict: false }).executar();
+      relogioEm(bloqueioEm);
+      expect((await situacaoAgora()).situacaoLoja).toBe('bloqueada');
+      expect((await cardapio()).loja).toMatchObject({
+        recebendoPedidos: false,
+        motivoIndisponibilidade: 'bloqueada',
+      });
+      await new Promise((resolver) => setTimeout(resolver, 500));
+      expect(await emailsPara(EMAIL)).toHaveLength(1);
+    });
+
+    it('a varredura grava o vencimento nos documentos sem o campo e reavalia só as lojas do filtro', async () => {
+      await painel.cadastrar('b48-ana');
+      await painel.cadastrar('b48-bia');
+      await assinaturas.collection.updateMany(
+        {},
+        { $unset: { vencimentoEm: '', avisoVencimentoEm: '' } },
+      );
+      const bia = await lojas.findOne({ slug: 'lanche-b48-bia' }).lean();
+      await assinaturas.updateOne(
+        { tenantId: bia!._id },
+        { fimTeste: new Date(relogio.agora().getTime() + 30 * SETE_DIAS_MS) },
+      );
+      const fimTesteDe = (await assinaturas
+        .findOne({
+          tenantId: (await lojas.findOne({ slug: 'lanche-b48-ana' }).lean())!
+            ._id,
+        })
+        .lean())!;
+      const { fimTeste } = fimTesteDe;
+      relogioEm(inicioSemPagamento(fimTeste));
+      const reavaliar = jest.spyOn(
+        app.get(ReavaliarSituacaoLoja, { strict: false }),
+        'executar',
+      );
+
+      await app.get(VarrerAssinaturas, { strict: false }).executar();
+
+      expect(reavaliar.mock.calls.map(([id]) => id.toString())).toEqual([
+        fimTesteDe.tenantId.toString(),
+      ]);
+      reavaliar.mockRestore();
+      expect(
+        await assinaturas.countDocuments({ vencimentoEm: { $exists: false } }),
+      ).toBe(0);
+      expect(
+        (await lojas.findOne({ slug: 'lanche-b48-ana' }).lean())?.situacao,
+      ).toBe('inadimplente');
+      expect(
+        (await lojas.findOne({ slug: 'lanche-b48-bia' }).lean())?.situacao,
+      ).toBe('teste');
+      expect((await esperarEmailPara(EMAIL)).assunto).toBe(
+        'Seu teste grátis terminou',
       );
     });
   });

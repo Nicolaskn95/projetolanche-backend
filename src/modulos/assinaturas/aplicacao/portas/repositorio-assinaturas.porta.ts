@@ -22,6 +22,15 @@ export interface AssinaturasParaCadastro {
   criarEmTeste(tenantId: TenantId, lojaCriadaEm: Date): Promise<boolean>;
 }
 
+/** Troca do aviso de vencimento enviado (E6-8 (a), seção 11.37, passo 3). */
+export interface TrocaAviso {
+  /** O vencimento lido: a troca só vale se ele ainda é o gravado. */
+  readonly vencimentoEm: Date;
+  /** O `avisoVencimentoEm` lido: a troca só vale se ele ainda é o gravado. */
+  readonly de: Date | null;
+  readonly para: Date | null;
+}
+
 /** Assinaturas das lojas (coleção `assinaturas`, seção 4.14): uma por `tenantId`. */
 export interface RepositorioAssinaturas extends AssinaturasParaCadastro {
   /** A assinatura da loja; a em teste, se a loja ainda não tinha (loja anterior à etapa 6). */
@@ -56,6 +65,27 @@ export interface RepositorioAssinaturas extends AssinaturasParaCadastro {
   ): Promise<void>;
   /** Avança o vencimento da loja com `$max`: nunca volta, e repetir dá o mesmo valor (RNF10). */
   avancarVencimento(tenantId: TenantId, vencimentoEm: Date): Promise<void>;
+  /**
+   * Grava `avisoVencimentoEm = para` só se o vencimento e o aviso gravados ainda são os lidos;
+   * `false` se outra gravação veio antes (um e-mail por vencimento, RNF10).
+   */
+  trocarAviso(tenantId: TenantId, troca: TrocaAviso): Promise<boolean>;
+  /**
+   * Sem `tenantId`, só para a varredura (seção 4.14): grava `vencimentoEm = fimTeste` e
+   * `avisoVencimentoEm = null` nos documentos gravados antes da segunda versão, sem `vencimentoEm`.
+   */
+  completarVencimentos(): Promise<void>;
+  /**
+   * Sem `tenantId`, só para a varredura (seção 11.37, passo 3): até `limite` lojas, em ordem
+   * crescente, depois de `depoisDe` (`null` = do começo), cuja assinatura vence até `agora` ou cujo
+   * teste terminou entre `fimTesteDesde` e `agora`.
+   */
+  listarParaReavaliar(
+    agora: Date,
+    fimTesteDesde: Date,
+    depoisDe: TenantId | null,
+    limite: number,
+  ): Promise<readonly TenantId[]>;
 }
 
 export const REPOSITORIO_ASSINATURAS = Symbol('REPOSITORIO_ASSINATURAS');

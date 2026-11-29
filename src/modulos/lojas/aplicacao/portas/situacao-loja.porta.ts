@@ -17,11 +17,21 @@ export interface LojaDaVarredura {
 
 /**
  * Porta oferecida pelo módulo lojas ao módulo assinaturas (ARQUITETURA-BACKEND.md, seção 2.10).
- * O módulo lojas continua o único dono da coleção. Nesta fatia só lê; as gravações entram em B48 e B50.
+ * O módulo lojas continua o único dono da coleção; `lojas.situacao` só muda por `gravarSituacao`,
+ * chamado por `ReavaliarSituacaoLoja` (seção 11.37, B48).
  */
 export interface ConsultaSituacaoLoja {
   /** `null` se a loja não existe. */
   obter(tenantId: TenantId): Promise<DadosSituacaoLoja | null>;
+  /**
+   * Grava a `nova` situação só se a gravada ainda é a `lida`; `false` se outra reavaliação gravou
+   * antes (seção 11.37, passo 2).
+   */
+  gravarSituacao(
+    tenantId: TenantId,
+    lida: SituacaoLoja,
+    nova: SituacaoLoja,
+  ): Promise<boolean>;
   /**
    * Sem `tenantId`, só para a varredura (seção 4.14): até `limite` lojas, em ordem crescente de
    * identificador, a partir da seguinte a `depoisDe` (`null` = do começo).

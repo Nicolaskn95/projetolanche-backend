@@ -1,5 +1,8 @@
 import { ObterAssinatura } from '../../../../../../src/modulos/assinaturas/aplicacao/casos-de-uso/obter-assinatura.caso-de-uso';
-import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { RepositorioAssinaturasMemoria } from '../../../../../apoio/repositorio-assinaturas.memoria';
 import { RepositorioPlanosMemoria } from '../../../../../apoio/repositorio-planos.memoria';
 import { SituacaoLojaMemoria } from '../../../../../apoio/situacao-loja.memoria';
@@ -13,12 +16,26 @@ describe('ObterAssinatura (RF15, RF32)', () => {
   let assinaturas: RepositorioAssinaturasMemoria;
   let planos: RepositorioPlanosMemoria;
   let obter: ObterAssinatura;
+  /** B48: a reavaliação que roda antes da leitura; o teste escolhe o que ela grava. */
+  let aoReavaliar: (tenantId: TenantId) => Promise<void>;
 
   beforeEach(() => {
     lojas = new SituacaoLojaMemoria();
     assinaturas = new RepositorioAssinaturasMemoria();
     planos = new RepositorioPlanosMemoria();
-    obter = new ObterAssinatura(lojas, assinaturas, planos);
+    aoReavaliar = () => Promise.resolve();
+    obter = new ObterAssinatura(lojas, assinaturas, planos, {
+      executar: (tenantId) => aoReavaliar(tenantId),
+    });
+  });
+
+  it('B48: reavalia a loja antes de ler, e devolve a situação reavaliada', async () => {
+    const ana = lojas.incluir(ANA, CRIADA);
+    aoReavaliar = async (tenantId) => {
+      await lojas.gravarSituacao(tenantId, 'teste', 'inadimplente');
+    };
+
+    expect((await obter.executar(ana)).situacaoLoja).toBe('inadimplente');
   });
 
   it('loja em teste: sem plano nem cobrança, com o fim do teste 7 dias depois da criação', async () => {

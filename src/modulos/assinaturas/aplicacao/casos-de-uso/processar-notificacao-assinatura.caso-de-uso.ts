@@ -7,7 +7,7 @@ import type {
 } from '../portas/cobranca-assinatura.porta';
 import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
 import type { RepositorioCobrancasAssinatura } from '../portas/repositorio-cobrancas-assinatura.porta';
-import type { ReavaliarSituacaoLoja } from './reavaliar-situacao-loja.caso-de-uso';
+import type { Reavaliacao } from './reavaliar-situacao-loja.caso-de-uso';
 
 interface Registro {
   warn(mensagem: string): void;
@@ -24,7 +24,7 @@ export class ProcessarNotificacaoAssinatura {
     private readonly cobranca: CobrancaAssinatura,
     private readonly assinaturas: RepositorioAssinaturas,
     private readonly cobrancas: RepositorioCobrancasAssinatura,
-    private readonly reavaliar: ReavaliarSituacaoLoja,
+    private readonly reavaliar: Reavaliacao,
     private readonly registro: Registro,
   ) {}
 

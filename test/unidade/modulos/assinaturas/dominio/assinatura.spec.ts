@@ -1,6 +1,7 @@
 import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
 import {
   assinaturaEmTeste,
+  avisoGravado,
   fimDoTeste,
 } from '../../../../../src/modulos/assinaturas/dominio/assinatura';
 
@@ -25,6 +26,19 @@ describe('assinatura em teste grátis (RF32)', () => {
       proximaCobrancaEm: null,
       idMercadoPago: null,
       vencimentoEm: new Date('2026-11-21T22:30:00.000Z'),
+      avisoVencimentoEm: null,
     });
+  });
+});
+
+describe('avisoGravado (seção 4.14, B48)', () => {
+  it('documento sem o campo: nenhum aviso enviado', () => {
+    expect(avisoGravado(undefined)).toBeNull();
+  });
+
+  it('com o campo: o vencimento do último aviso', () => {
+    const aviso = new Date('2026-11-21T22:30:00.000Z');
+
+    expect(avisoGravado(aviso)).toBe(aviso);
   });
 });

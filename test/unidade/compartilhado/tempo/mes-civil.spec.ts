@@ -1,4 +1,5 @@
 import {
+  inicioDoDiaSeguinteNoFuso,
   intervaloDoMesNoFuso,
   mesmoDiaNoMesSeguinte,
   mesCivilNoFuso,
@@ -86,5 +87,33 @@ describe('mesmoDiaNoMesSeguinte (fuso de São Paulo)', () => {
 
   it.each(casos)('%s', (_nome, de, para) => {
     expect(mesmoDiaNoMesSeguinte(new Date(de), SP).toISOString()).toBe(para);
+  });
+});
+
+describe('inicioDoDiaSeguinteNoFuso (fuso de São Paulo)', () => {
+  it.each([
+    ['no meio da tarde', '2026-12-10T15:30:00.000-03:00'],
+    ['à meia-noite exata', '2026-12-10T00:00:00.000-03:00'],
+    ['1 ms antes da meia-noite', '2026-12-10T23:59:59.999-03:00'],
+    [
+      'à noite, quando em UTC já é o dia seguinte',
+      '2026-12-10T22:00:00.000-03:00',
+    ],
+  ])('%s: 00:00 do dia 11 em São Paulo', (_, instante) => {
+    expect(inicioDoDiaSeguinteNoFuso(new Date(instante), SP)).toEqual(
+      new Date('2026-12-11T00:00:00.000-03:00'),
+    );
+  });
+
+  it('no último dia do mês, vira o dia 1 do mês seguinte', () => {
+    expect(
+      inicioDoDiaSeguinteNoFuso(new Date('2026-12-31T12:00:00.000-03:00'), SP),
+    ).toEqual(new Date('2027-01-01T00:00:00.000-03:00'));
+  });
+
+  it('em UTC, é a meia-noite UTC', () => {
+    expect(
+      inicioDoDiaSeguinteNoFuso(new Date('2026-12-10T15:30:00.000Z'), 'UTC'),
+    ).toEqual(new Date('2026-12-11T00:00:00.000Z'));
   });
 });
