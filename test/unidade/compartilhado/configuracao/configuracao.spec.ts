@@ -34,14 +34,22 @@ const ambienteValido = {
   MERCADO_PAGO_URL_API: 'https://api.mercadopago.com',
   MERCADO_PAGO_URL_AUTORIZACAO: 'https://auth.mercadopago.com/authorization',
   MERCADO_PAGO_EMAIL_PAGADOR: 'pagador@projetolanche.local',
+  MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO: 'token-assinatura',
+  MERCADO_PAGO_ASSINATURA_SEGREDO_WEBHOOK: 'segredo-assinatura',
   EVOLUTION_URL: 'http://localhost:8085',
   EVOLUTION_CHAVE_API: 'chave-local-evolution',
   EVOLUTION_URL_RETORNO: 'http://host.docker.internal:3001',
 };
 
 describe('lerConfiguracao', () => {
-  it.each(['EVOLUTION_URL', 'EVOLUTION_CHAVE_API', 'EVOLUTION_URL_RETORNO'])(
-    'não sobe sem %s e diz qual falta (RNF04, seção 9.2)',
+  it.each([
+    'EVOLUTION_URL',
+    'EVOLUTION_CHAVE_API',
+    'EVOLUTION_URL_RETORNO',
+    'MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO',
+    'MERCADO_PAGO_ASSINATURA_SEGREDO_WEBHOOK',
+  ])(
+    'não sobe sem %s e diz qual falta (RNF04, RNF05 (b), seção 9.2)',
     (variavel) => {
       const { [variavel as keyof typeof ambienteValido]: _, ...sem } =
         ambienteValido;
@@ -92,6 +100,10 @@ describe('lerConfiguracao', () => {
         urlAutorizacao: 'https://auth.mercadopago.com/authorization',
         emailPagador: 'pagador@projetolanche.local',
         nomePagador: null,
+      },
+      mercadoPagoAssinatura: {
+        tokenAcesso: 'token-assinatura',
+        segredoWebhook: 'segredo-assinatura',
       },
       evolution: {
         url: 'http://localhost:8085',

@@ -4,7 +4,7 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { ConsultaSituacaoLoja } from '../../../lojas/aplicacao/portas/situacao-loja.porta';
 import type { RepositorioAssinaturas } from '../portas/repositorio-assinaturas.porta';
 import type { RepositorioPlanos } from '../portas/repositorio-planos.porta';
-import type { Assinatura } from '../../dominio/assinatura';
+import { bloqueioDe, type Assinatura } from '../../dominio/assinatura';
 
 function isoOuNulo(data: Date | null): string | null {
   return data === null ? null : data.toISOString();
@@ -35,6 +35,9 @@ export class ObterAssinatura {
       fimTeste: assinatura.fimTeste.toISOString(),
       plano: await this.planoDe(assinatura),
       proximaCobrancaEm: isoOuNulo(assinatura.proximaCobrancaEm),
+      vencimentoEm: assinatura.vencimentoEm.toISOString(),
+      bloqueioEm: bloqueioDe(assinatura.vencimentoEm).toISOString(),
+      bloqueadaPeloSuperAdmin: loja.bloqueadaPeloSuperAdmin,
     };
   }
 

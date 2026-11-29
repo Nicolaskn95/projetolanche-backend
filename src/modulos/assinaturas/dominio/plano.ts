@@ -22,3 +22,9 @@ export const planoNaoEncontrado = fabricaErro(
   'PLANO_NAO_ENCONTRADO',
   'Plano não encontrado.',
 );
+
+/** RF32: o lojista só assina um plano que existe e está ativo. */
+export function planoParaAssinar(plano: Plano | null): Plano {
+  if (plano === null || !plano.ativo) throw planoNaoEncontrado();
+  return plano;
+}

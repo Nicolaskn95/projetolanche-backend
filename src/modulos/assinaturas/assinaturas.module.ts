@@ -3,7 +3,14 @@ import { Logger, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
-import { FILA_VENCIMENTO_ASSINATURAS } from '../../compartilhado/filas/filas';
+import {
+  CONFIGURACAO,
+  type Configuracao,
+} from '../../compartilhado/configuracao/configuracao';
+import {
+  FILA_VENCIMENTO_ASSINATURAS,
+  FILA_WEBHOOKS_ASSINATURA,
+} from '../../compartilhado/filas/filas';
 import {
   SITUACAO_LOJA,
   type ConsultaSituacaoLoja,
@@ -12,9 +19,24 @@ import { LojasModule } from '../lojas/lojas.module';
 import { GerirPlanos } from './aplicacao/casos-de-uso/gerir-planos.caso-de-uso';
 import { ListarPlanosDisponiveis } from './aplicacao/casos-de-uso/listar-planos-disponiveis.caso-de-uso';
 import { ObterAssinatura } from './aplicacao/casos-de-uso/obter-assinatura.caso-de-uso';
+import { ProcessarNotificacaoAssinatura } from './aplicacao/casos-de-uso/processar-notificacao-assinatura.caso-de-uso';
+import { ReavaliarSituacaoLoja } from './aplicacao/casos-de-uso/reavaliar-situacao-loja.caso-de-uso';
+import { ReceberNotificacaoAssinatura } from './aplicacao/casos-de-uso/receber-notificacao-assinatura.caso-de-uso';
 import { VarrerAssinaturas } from './aplicacao/casos-de-uso/varrer-assinaturas.caso-de-uso';
 import { ServicoAssinaturasParaAdministracao } from './aplicacao/assinaturas-para-administracao.servico';
 import { ASSINATURAS_PARA_ADMINISTRACAO } from './aplicacao/portas/assinaturas-para-administracao.porta';
+import {
+  COBRANCA_ASSINATURA,
+  type CobrancaAssinatura,
+} from './aplicacao/portas/cobranca-assinatura.porta';
+import {
+  FILA_NOTIFICACOES_ASSINATURA,
+  type FilaNotificacoesAssinatura,
+} from './aplicacao/portas/fila-notificacoes-assinatura.porta';
+import {
+  REPOSITORIO_COBRANCAS_ASSINATURA,
+  type RepositorioCobrancasAssinatura,
+} from './aplicacao/portas/repositorio-cobrancas-assinatura.porta';
 import {
   ASSINATURAS_PARA_CADASTRO,
   REPOSITORIO_ASSINATURAS,
@@ -26,6 +48,8 @@ import {
 } from './aplicacao/portas/repositorio-planos.porta';
 import { AssinaturaControlador } from './infraestrutura/entrada/assinatura.controlador';
 import { ConsumidorVencimentoAssinaturas } from './infraestrutura/entrada/consumidor-vencimento-assinaturas';
+import { ConsumidorWebhooksAssinatura } from './infraestrutura/entrada/consumidor-webhooks-assinatura';
+import { WebhookAssinaturaControlador } from './infraestrutura/entrada/webhook-assinatura.controlador';
 import { PlanosControlador } from './infraestrutura/entrada/planos.controlador';
 import {
   assinaturasEsquema,
@@ -37,22 +61,39 @@ import {
 } from './infraestrutura/saida/planos.esquema';
 import { RepositorioAssinaturasMongodb } from './infraestrutura/saida/repositorio-assinaturas.mongodb';
 import { RepositorioPlanosMongodb } from './infraestrutura/saida/repositorio-planos.mongodb';
+import { CobrancaAssinaturaMercadoPago } from './infraestrutura/saida/cobranca-assinatura.mercado-pago';
+import {
+  cobrancasAssinaturaEsquema,
+  MODELO_COBRANCAS_ASSINATURA,
+} from './infraestrutura/saida/cobrancas-assinatura.esquema';
+import { FilaNotificacoesAssinaturaBullmq } from './infraestrutura/saida/fila-notificacoes-assinatura.bullmq';
+import { RepositorioCobrancasAssinaturaMongodb } from './infraestrutura/saida/repositorio-cobrancas-assinatura.mongodb';
 
 /**
  * Assinaturas do SaaS: os planos do Super Admin (B45, RF31), a assinatura em teste grátis de cada
  * loja e a situação dela no painel (B46, RF15, RF32). `autenticacao` grava a assinatura do
- * cadastro pela porta ASSINATURAS_PARA_CADASTRO.
+ * cadastro pela porta ASSINATURAS_PARA_CADASTRO. B47: a cobrança recorrente no Mercado Pago, o
+ * webhook e o consumidor `webhooks-assinatura`; a rota de assinar fica em AssinarPlanoModule, que
+ * precisa do e-mail do lojista (módulo autenticacao) sem criar ciclo.
  */
 @Module({
   imports: [
     LojasModule,
-    BullModule.registerQueue({ name: FILA_VENCIMENTO_ASSINATURAS }),
+    BullModule.registerQueue(
+      { name: FILA_VENCIMENTO_ASSINATURAS },
+      { name: FILA_WEBHOOKS_ASSINATURA },
+    ),
     MongooseModule.forFeature([
       { name: MODELO_PLANOS, schema: planosEsquema },
       { name: MODELO_ASSINATURAS, schema: assinaturasEsquema },
+      { name: MODELO_COBRANCAS_ASSINATURA, schema: cobrancasAssinaturaEsquema },
     ]),
   ],
-  controllers: [PlanosControlador, AssinaturaControlador],
+  controllers: [
+    PlanosControlador,
+    AssinaturaControlador,
+    WebhookAssinaturaControlador,
+  ],
   providers: [
     provedorRepositorio(
       REPOSITORIO_PLANOS,
@@ -111,7 +152,63 @@ import { RepositorioPlanosMongodb } from './infraestrutura/saida/repositorio-pla
         ),
     },
     ConsumidorVencimentoAssinaturas,
+    provedorRepositorio(
+      REPOSITORIO_COBRANCAS_ASSINATURA,
+      MODELO_COBRANCAS_ASSINATURA,
+      RepositorioCobrancasAssinaturaMongodb,
+    ),
+    {
+      provide: COBRANCA_ASSINATURA,
+      inject: [CONFIGURACAO],
+      useFactory: ({ mercadoPago, mercadoPagoAssinatura }: Configuracao) =>
+        new CobrancaAssinaturaMercadoPago({
+          urlApi: mercadoPago.urlApi,
+          ...mercadoPagoAssinatura,
+        }),
+    },
+    {
+      provide: FILA_NOTIFICACOES_ASSINATURA,
+      useClass: FilaNotificacoesAssinaturaBullmq,
+    },
+    {
+      provide: ReceberNotificacaoAssinatura,
+      inject: [COBRANCA_ASSINATURA, FILA_NOTIFICACOES_ASSINATURA],
+      useFactory: (
+        cobranca: CobrancaAssinatura,
+        fila: FilaNotificacoesAssinatura,
+      ) => new ReceberNotificacaoAssinatura(cobranca, fila),
+    },
+    ReavaliarSituacaoLoja,
+    {
+      provide: ProcessarNotificacaoAssinatura,
+      inject: [
+        COBRANCA_ASSINATURA,
+        REPOSITORIO_ASSINATURAS,
+        REPOSITORIO_COBRANCAS_ASSINATURA,
+        ReavaliarSituacaoLoja,
+      ],
+      useFactory: (
+        cobranca: CobrancaAssinatura,
+        assinaturas: RepositorioAssinaturas,
+        cobrancas: RepositorioCobrancasAssinatura,
+        reavaliar: ReavaliarSituacaoLoja,
+      ) =>
+        new ProcessarNotificacaoAssinatura(
+          cobranca,
+          assinaturas,
+          cobrancas,
+          reavaliar,
+          new Logger('ProcessarNotificacaoAssinatura'),
+        ),
+    },
+    ConsumidorWebhooksAssinatura,
   ],
-  exports: [ASSINATURAS_PARA_CADASTRO, ASSINATURAS_PARA_ADMINISTRACAO],
+  exports: [
+    ASSINATURAS_PARA_CADASTRO,
+    ASSINATURAS_PARA_ADMINISTRACAO,
+    REPOSITORIO_ASSINATURAS,
+    REPOSITORIO_PLANOS,
+    COBRANCA_ASSINATURA,
+  ],
 })
 export class AssinaturasModule {}

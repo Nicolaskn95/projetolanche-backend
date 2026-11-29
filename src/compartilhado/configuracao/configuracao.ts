@@ -85,6 +85,9 @@ const ambienteSchema = z
     MERCADO_PAGO_EMAIL_PAGADOR: z.email('Use um endereço de e-mail.'),
     // Só para teste local: "APRO" aprova a order de teste. Vazio = não enviar.
     MERCADO_PAGO_NOME_PAGADOR: textoOpcionalSchema,
+    // Etapa 6 (seção 9.2): assinatura do SaaS, na conta do dono da plataforma (RNF05 (b)).
+    MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO: textoObrigatorioSchema,
+    MERCADO_PAGO_ASSINATURA_SEGREDO_WEBHOOK: textoObrigatorioSchema,
     // Etapa 4 (seção 9.2): Evolution API do WhatsApp.
     EVOLUTION_URL: urlBaseSchema,
     EVOLUTION_CHAVE_API: textoObrigatorioSchema,
@@ -147,6 +150,15 @@ export interface ConfiguracaoMercadoPago {
   readonly nomePagador: string | null;
 }
 
+/**
+ * Conta do SaaS no Mercado Pago, só para a cobrança da mensalidade (RF32, RNF05 (b)); a base da API é
+ * a mesma do PIX (`mercadoPago.urlApi`). Nunca em log (RNF08).
+ */
+export interface ConfiguracaoMercadoPagoAssinatura {
+  readonly tokenAcesso: string;
+  readonly segredoWebhook: string;
+}
+
 /** Evolution API do WhatsApp (RF30, RNF04); o resto do sistema não lê isto. */
 export interface ConfiguracaoEvolution {
   /** Base da API, sem barra no fim. */
@@ -183,6 +195,7 @@ export interface Configuracao {
   /** Chave AES-256-GCM das credenciais OAuth dos lojistas: 32 bytes em base64 (RNF08). */
   readonly criptografiaChaveCredenciais: string;
   readonly mercadoPago: ConfiguracaoMercadoPago;
+  readonly mercadoPagoAssinatura: ConfiguracaoMercadoPagoAssinatura;
   readonly evolution: ConfiguracaoEvolution;
 }
 
@@ -241,6 +254,10 @@ export function lerConfiguracao(
       urlAutorizacao: variaveis.MERCADO_PAGO_URL_AUTORIZACAO,
       emailPagador: variaveis.MERCADO_PAGO_EMAIL_PAGADOR,
       nomePagador: variaveis.MERCADO_PAGO_NOME_PAGADOR,
+    },
+    mercadoPagoAssinatura: {
+      tokenAcesso: variaveis.MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO,
+      segredoWebhook: variaveis.MERCADO_PAGO_ASSINATURA_SEGREDO_WEBHOOK,
     },
     evolution: {
       url: variaveis.EVOLUTION_URL,

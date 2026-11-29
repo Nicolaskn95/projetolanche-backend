@@ -36,6 +36,10 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     emailPagador: 'pagador@projetolanche.local',
     nomePagador: null,
   },
+  mercadoPagoAssinatura: {
+    tokenAcesso: 'token-assinatura',
+    segredoWebhook: 'segredo-webhook-assinatura',
+  },
   evolution: {
     url: 'http://nao-usado-evolution',
     chaveApi: 'chave-evolution-teste',

@@ -16,9 +16,10 @@ export class SituacaoLojaMemoria implements ConsultaSituacaoLoja {
     tenantId: string,
     criadoEm: Date,
     situacao: DadosSituacaoLoja['situacao'] = 'teste',
+    bloqueadaPeloSuperAdmin = false,
   ): TenantId {
     const id = tenantIdDe(tenantId);
-    this.lojas.set(id, { situacao, bloqueadaPeloSuperAdmin: false, criadoEm });
+    this.lojas.set(id, { situacao, bloqueadaPeloSuperAdmin, criadoEm });
     return id;
   }
 

@@ -17,6 +17,8 @@ export interface DocumentoAssinatura {
   valorMensal: number | null;
   proximaCobrancaEm: Date | null;
   idMercadoPago: string | null;
+  /** Ausente nos documentos gravados antes da segunda versão: lido como `fimTeste` (seção 4.14). */
+  vencimentoEm?: Date;
   criadoEm: Date;
   atualizadoEm: Date;
 }
@@ -35,6 +37,7 @@ export const assinaturasEsquema = new Schema<DocumentoAssinatura>(
     valorMensal: { type: Number, default: null },
     proximaCobrancaEm: { type: Date, default: null },
     idMercadoPago: { type: String, default: null },
+    vencimentoEm: { type: Date },
   },
   {
     collection: COLECAO_ASSINATURAS,

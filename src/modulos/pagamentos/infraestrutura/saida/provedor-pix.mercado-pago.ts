@@ -25,10 +25,13 @@ import {
   assinaturaMercadoPagoValida,
   centavosParaReais,
   codigosDoErro,
-  converterStatusOrder,
-  duracaoEmMinutos,
   reaisParaCentavos,
   resumoDoErro,
+  textoUnico,
+} from '../../../../compartilhado/mercado-pago/conversoes-mercado-pago';
+import {
+  converterStatusOrder,
+  duracaoEmMinutos,
 } from './conversoes-mercado-pago';
 
 /** Tempo máximo de cada chamada ao provedor (seção 11.14, suposição da seção 12.1). */
@@ -83,12 +86,6 @@ const transacaoSchema = z.object({
     payments: z.array(z.object({ id: z.string().min(1) })).min(1),
   }),
 });
-
-/** O primeiro valor de um parâmetro que pode vir repetido (cabeçalho ou query). */
-function textoUnico(valor: unknown): string | undefined {
-  const primeiro: unknown = Array.isArray(valor) ? valor[0] : valor;
-  return typeof primeiro === 'string' ? primeiro : undefined;
-}
 
 function respostaJaEstornado(corpo: unknown): boolean {
   return codigosDoErro(corpo).includes(CODIGO_JA_ESTORNADO);

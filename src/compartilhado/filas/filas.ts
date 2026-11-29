@@ -52,8 +52,14 @@ export const JOBS_ENVIO_WHATSAPP = {
   mensagemEntregador: 'mensagem-entregador',
 } as const;
 
-/** Fila das assinaturas do SaaS (etapa 6, seção 11.41 do ARQUITETURA.md). */
+/** Filas das assinaturas do SaaS (etapa 6, seção 11.41 do ARQUITETURA.md). */
 export const FILA_VENCIMENTO_ASSINATURAS = 'vencimento-assinaturas';
+export const FILA_WEBHOOKS_ASSINATURA = 'webhooks-assinatura';
+
+/** Notificação do Mercado Pago da conta do SaaS: 5 tentativas, a partir de 10 s (OPCOES_PADRAO_JOB). */
+export const JOBS_WEBHOOKS_ASSINATURA = {
+  notificacaoAssinatura: 'notificacao-assinatura',
+} as const;
 
 export const JOBS_VENCIMENTO_ASSINATURAS = {
   varrerAssinaturas: 'varrer-assinaturas',

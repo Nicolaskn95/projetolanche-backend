@@ -113,6 +113,11 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
         fimTeste: documento?.fimTeste.toISOString(),
         plano: null,
         proximaCobrancaEm: null,
+        vencimentoEm: documento?.fimTeste.toISOString(),
+        bloqueioEm: new Date(
+          documento!.fimTeste.getTime() + 3 * 24 * 60 * 60 * 1000,
+        ).toISOString(),
+        bloqueadaPeloSuperAdmin: false,
       });
     });
 
@@ -153,6 +158,29 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
         (await criadaEm('lanche-ana')).getTime() + SETE_DIAS_MS,
       );
       expect(await assinaturas.countDocuments()).toBe(1);
+    });
+
+    it('segunda versão: documento anterior (sem vencimentoEm) responde o vencimento no fim do teste, o bloqueio 3 dias depois e o bloqueio pelo Super Admin', async () => {
+      const token = await painel.cadastrar('ana');
+      const fimTeste = new Date('2026-12-01T10:00:00.000Z');
+      await assinaturas.collection.updateOne(
+        {},
+        { $set: { fimTeste }, $unset: { vencimentoEm: '' } },
+      );
+      await lojas.updateOne(
+        { slug: 'lanche-ana' },
+        { situacao: 'bloqueada', bloqueadaPeloSuperAdmin: true },
+      );
+
+      const assinatura = await obter(token);
+
+      expect(assinatura).toMatchObject({
+        situacaoLoja: 'bloqueada',
+        fimTeste: '2026-12-01T10:00:00.000Z',
+        vencimentoEm: '2026-12-01T10:00:00.000Z',
+        bloqueioEm: '2026-12-04T10:00:00.000Z',
+        bloqueadaPeloSuperAdmin: true,
+      });
     });
 
     it('duas leituras ao mesmo tempo gravam uma assinatura só', async () => {

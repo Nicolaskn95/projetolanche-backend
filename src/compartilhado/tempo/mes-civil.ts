@@ -40,3 +40,29 @@ export function intervaloDoMesNoFuso(
   const seguinte = new Date(Date.UTC(ano, numero, 1)).toISOString().slice(0, 7);
   return { inicio: inicioDoMes(mes, fuso), fim: inicioDoMes(seguinte, fuso) };
 }
+
+/**
+ * O mesmo dia e hora do mês seguinte, contados no fuso; dia que não existe no mês seguinte vira o
+ * último dia dele (31/01 → 28/02 ou 29/02). Pressupõe fuso sem horário de verão entre os dois instantes.
+ */
+export function mesmoDiaNoMesSeguinte(instante: Date, fuso: string): Date {
+  const milissegundos = instante.getTime() % 1000;
+  const deslocamento = deslocamentoDoFuso(
+    new Date(instante.getTime() - milissegundos),
+    fuso,
+  );
+  const parede = new Date(instante.getTime() + deslocamento);
+  const ano = parede.getUTCFullYear();
+  const mesSeguinte = parede.getUTCMonth() + 1;
+  const ultimoDia = new Date(Date.UTC(ano, mesSeguinte + 1, 0)).getUTCDate();
+  const paredeSeguinte = Date.UTC(
+    ano,
+    mesSeguinte,
+    Math.min(parede.getUTCDate(), ultimoDia),
+    parede.getUTCHours(),
+    parede.getUTCMinutes(),
+    parede.getUTCSeconds(),
+    parede.getUTCMilliseconds(),
+  );
+  return new Date(paredeSeguinte - deslocamento);
+}

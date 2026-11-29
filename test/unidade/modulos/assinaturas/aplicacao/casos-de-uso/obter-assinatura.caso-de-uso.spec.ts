@@ -30,6 +30,24 @@ describe('ObterAssinatura (RF15, RF32)', () => {
       fimTeste: '2026-11-08T12:00:00.000Z',
       plano: null,
       proximaCobrancaEm: null,
+      vencimentoEm: '2026-11-08T12:00:00.000Z',
+      bloqueioEm: '2026-11-11T12:00:00.000Z',
+      bloqueadaPeloSuperAdmin: false,
+    });
+  });
+
+  it('segunda versão: vencimento gravado, bloqueio 3 dias depois e o bloqueio pelo Super Admin da loja', async () => {
+    const ana = lojas.incluir(ANA, CRIADA, 'bloqueada', true);
+    await assinaturas.criarEmTeste(ana, CRIADA);
+    await assinaturas.avancarVencimento(
+      ana,
+      new Date('2027-01-08T12:00:00.000Z'),
+    );
+
+    expect(await obter.executar(ana)).toMatchObject({
+      vencimentoEm: '2027-01-08T12:00:00.000Z',
+      bloqueioEm: '2027-01-11T12:00:00.000Z',
+      bloqueadaPeloSuperAdmin: true,
     });
   });
 
