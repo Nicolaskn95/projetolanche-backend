@@ -8,6 +8,7 @@ export const FILA_ENVIO_EMAIL = 'envio-email';
 
 export const JOBS_ENVIO_EMAIL = {
   redefinicaoSenha: 'redefinicao-senha',
+  contaCriada: 'conta-criada',
 } as const;
 
 export type JobEnvioEmail =

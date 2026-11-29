@@ -27,6 +27,10 @@ import {
 import { AssinaturasModule } from '../assinaturas/assinaturas.module';
 import { LOJAS, type Lojas } from '../lojas/aplicacao/portas/lojas.porta';
 import { LojasModule } from '../lojas/lojas.module';
+import { ContasLojista } from './aplicacao/contas-lojista.servico';
+import { EmissorLinkSenha } from './aplicacao/emissor-link-senha';
+import { GravarContaLojista } from './aplicacao/gravar-conta-lojista';
+import { CONTAS_LOJISTA_PARA_ADMINISTRACAO } from './aplicacao/portas/contas-lojista-para-administracao.porta';
 import { CadastrarLojista } from './aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { CriarPrimeiroSuperAdmin } from './aplicacao/casos-de-uso/criar-primeiro-super-admin.caso-de-uso';
 import { Entrar } from './aplicacao/casos-de-uso/entrar.caso-de-uso';
@@ -150,30 +154,78 @@ import {
         ),
     },
     {
-      provide: CadastrarLojista,
+      provide: GravarContaLojista,
       inject: [
         UNIDADE_TRABALHO,
         LOJAS,
         REPOSITORIO_USUARIOS,
-        HASH_SENHA,
-        IniciarSessao,
         ASSINATURAS_PARA_CADASTRO,
       ],
       useFactory: (
         unidade: UnidadeTrabalho,
         lojas: Lojas,
         usuarios: RepositorioUsuarios,
+        assinaturas: AssinaturasParaCadastro,
+      ) => new GravarContaLojista(unidade, lojas, usuarios, assinaturas),
+    },
+    {
+      provide: CadastrarLojista,
+      inject: [GravarContaLojista, HASH_SENHA, IniciarSessao],
+      useFactory: (
+        gravarConta: GravarContaLojista,
         hashSenha: HashSenha,
         iniciarSessao: IniciarSessao,
-        assinaturas: AssinaturasParaCadastro,
+      ) => new CadastrarLojista(gravarConta, hashSenha, iniciarSessao),
+    },
+    {
+      provide: EmissorLinkSenha,
+      inject: [
+        REPOSITORIO_TOKENS_REDEFINICAO,
+        TOKENS_OPACOS,
+        RELOGIO,
+        CONFIGURACAO,
+      ],
+      useFactory: (
+        tokensRedefinicao: RepositorioTokensRedefinicao,
+        tokens: TokensOpacos,
+        relogio: Relogio,
+        configuracao: Configuracao,
       ) =>
-        new CadastrarLojista(
-          unidade,
-          lojas,
-          usuarios,
+        new EmissorLinkSenha(
+          tokensRedefinicao,
+          tokens,
+          relogio,
+          configuracao.urlFrontend,
+        ),
+    },
+    {
+      provide: CONTAS_LOJISTA_PARA_ADMINISTRACAO,
+      inject: [
+        GravarContaLojista,
+        HASH_SENHA,
+        TOKENS_OPACOS,
+        REPOSITORIO_USUARIOS,
+        LOJAS,
+        EmissorLinkSenha,
+        FILA_EMAIL,
+      ],
+      useFactory: (
+        gravarConta: GravarContaLojista,
+        hashSenha: HashSenha,
+        tokens: TokensOpacos,
+        usuarios: RepositorioUsuarios,
+        lojas: Lojas,
+        emissorLink: EmissorLinkSenha,
+        filaEmail: FilaEmail,
+      ) =>
+        new ContasLojista(
+          gravarConta,
           hashSenha,
-          iniciarSessao,
-          assinaturas,
+          tokens,
+          usuarios,
+          lojas,
+          emissorLink,
+          filaEmail,
         ),
     },
     {
@@ -230,30 +282,12 @@ import {
     },
     {
       provide: SolicitarRecuperacaoSenha,
-      inject: [
-        REPOSITORIO_USUARIOS,
-        REPOSITORIO_TOKENS_REDEFINICAO,
-        TOKENS_OPACOS,
-        FILA_EMAIL,
-        RELOGIO,
-        CONFIGURACAO,
-      ],
+      inject: [REPOSITORIO_USUARIOS, EmissorLinkSenha, FILA_EMAIL],
       useFactory: (
         usuarios: RepositorioUsuarios,
-        tokensRedefinicao: RepositorioTokensRedefinicao,
-        tokens: TokensOpacos,
+        emissorLink: EmissorLinkSenha,
         filaEmail: FilaEmail,
-        relogio: Relogio,
-        configuracao: Configuracao,
-      ) =>
-        new SolicitarRecuperacaoSenha(
-          usuarios,
-          tokensRedefinicao,
-          tokens,
-          filaEmail,
-          relogio,
-          configuracao.urlFrontend,
-        ),
+      ) => new SolicitarRecuperacaoSenha(usuarios, emissorLink, filaEmail),
     },
     {
       provide: RedefinirSenha,
@@ -286,6 +320,6 @@ import {
         ),
     },
   ],
-  exports: [LOJISTAS_DA_LOJA],
+  exports: [LOJISTAS_DA_LOJA, CONTAS_LOJISTA_PARA_ADMINISTRACAO],
 })
 export class AutenticacaoModule {}

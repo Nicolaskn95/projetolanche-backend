@@ -4,6 +4,9 @@ import { RedefinirSenha } from '../../src/modulos/autenticacao/aplicacao/casos-d
 import { RenovarSessao } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
 import { Sair } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/sair.caso-de-uso';
 import { SolicitarRecuperacaoSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/solicitar-recuperacao-senha.caso-de-uso';
+import { ContasLojista } from '../../src/modulos/autenticacao/aplicacao/contas-lojista.servico';
+import { EmissorLinkSenha } from '../../src/modulos/autenticacao/aplicacao/emissor-link-senha';
+import { GravarContaLojista } from '../../src/modulos/autenticacao/aplicacao/gravar-conta-lojista';
 import { IniciarSessao } from '../../src/modulos/autenticacao/aplicacao/iniciar-sessao';
 import { ServicoLojas } from '../../src/modulos/lojas/aplicacao/servico-lojas';
 import { RepositorioAssinaturasMemoria } from './repositorio-assinaturas.memoria';
@@ -33,6 +36,7 @@ export function autenticacaoEmMemoria() {
   const emissor = new EmissorTokenAcessoFalso();
   const tokens = new TokensOpacosFalso('token-renovacao');
   const tokensLink = new TokensOpacosFalso('token-redefinicao');
+  const tokensSenhaAleatoria = new TokensOpacosFalso('senha-aleatoria');
   const tokensRedefinicao = new RepositorioTokensRedefinicaoMemoria();
   const filaEmail = new FilaEmailFalsa();
   const iniciarSessao = new IniciarSessao(
@@ -43,6 +47,18 @@ export function autenticacaoEmMemoria() {
     VALIDADE_SESSAO_DIAS_TESTE,
   );
   const servicoLojas = new ServicoLojas(lojas);
+  const gravarConta = new GravarContaLojista(
+    unidade,
+    servicoLojas,
+    usuarios,
+    assinaturas,
+  );
+  const emissorLink = new EmissorLinkSenha(
+    tokensRedefinicao,
+    tokensLink,
+    relogio,
+    URL_FRONTEND_TESTE,
+  );
   return {
     lojas,
     assinaturas,
@@ -54,12 +70,18 @@ export function autenticacaoEmMemoria() {
     tokensRedefinicao,
     filaEmail,
     cadastrarLojista: new CadastrarLojista(
-      unidade,
-      servicoLojas,
-      usuarios,
+      gravarConta,
       hashSenha,
       iniciarSessao,
-      assinaturas,
+    ),
+    contasLojista: new ContasLojista(
+      gravarConta,
+      hashSenha,
+      tokensSenhaAleatoria,
+      usuarios,
+      servicoLojas,
+      emissorLink,
+      filaEmail,
     ),
     entrar: new Entrar(usuarios, servicoLojas, hashSenha, iniciarSessao),
     renovarSessao: new RenovarSessao(
@@ -74,11 +96,8 @@ export function autenticacaoEmMemoria() {
     sair: new Sair(sessoes, tokens),
     solicitarRecuperacaoSenha: new SolicitarRecuperacaoSenha(
       usuarios,
-      tokensRedefinicao,
-      tokensLink,
+      emissorLink,
       filaEmail,
-      relogio,
-      URL_FRONTEND_TESTE,
     ),
     redefinirSenha: new RedefinirSenha(
       unidade,

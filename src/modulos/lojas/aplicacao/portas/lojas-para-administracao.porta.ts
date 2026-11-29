@@ -25,6 +25,8 @@ export interface LojasParaAdministracao {
     depoisDe: PosicaoCursor | null,
     limite: number,
   ): Promise<readonly LojaParaAdministracao[]>;
+  /** Uma loja pelo `tenantId`; `null` se não existe (B51). */
+  obter(tenantId: TenantId): Promise<LojaParaAdministracao | null>;
 }
 
 export const LOJAS_PARA_ADMINISTRACAO = Symbol('LOJAS_PARA_ADMINISTRACAO');

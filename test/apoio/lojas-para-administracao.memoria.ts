@@ -2,6 +2,7 @@ import type {
   LojaParaAdministracao,
   LojasParaAdministracao,
 } from '../../src/modulos/lojas/aplicacao/portas/lojas-para-administracao.porta';
+import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
 import type { PosicaoCursor } from '../../src/compartilhado/paginacao/cursor';
 import { paginaEmMemoria } from './pagina-em-memoria';
 
@@ -22,6 +23,12 @@ export class LojasParaAdministracaoMemoria implements LojasParaAdministracao {
       paginaEmMemoria(comId, (l) => l.criadoEm, depoisDe, limite).map(
         ({ id: _id, ...loja }) => loja,
       ),
+    );
+  }
+
+  obter(tenantId: TenantId): Promise<LojaParaAdministracao | null> {
+    return Promise.resolve(
+      this.lojas.find((loja) => loja.tenantId === tenantId) ?? null,
     );
   }
 }

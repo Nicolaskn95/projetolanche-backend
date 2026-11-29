@@ -2,6 +2,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import type { TestingModule } from '@nestjs/testing';
 import type { Model } from 'mongoose';
 
+import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { montarCursor } from '../../../../../../src/compartilhado/paginacao/cursor';
 import {
   LOJAS_PARA_ADMINISTRACAO,
@@ -67,6 +68,23 @@ describe('LojasParaAdministracaoMongodb (MongoDB de teste; RF14)', () => {
         bloqueadaPeloSuperAdmin: false,
       }),
     ]);
+  });
+
+  it('obtém uma loja pelo tenantId, com a situação e o bloqueio, e devolve null se não existe', async () => {
+    await criar('outra', new Date('2026-11-01T12:00:00.000Z'));
+    const id = await criar('alvo', new Date('2026-11-10T12:00:00.000Z'), {
+      bloqueadaPeloSuperAdmin: true,
+    });
+
+    expect(await lojas.obter(tenantIdDe(id))).toEqual({
+      tenantId: id,
+      nome: 'alvo',
+      slug: 'alvo',
+      criadoEm: new Date('2026-11-10T12:00:00.000Z'),
+      situacao: 'teste',
+      bloqueadaPeloSuperAdmin: true,
+    });
+    expect(await lojas.obter(tenantIdDe('f'.repeat(24)))).toBeNull();
   });
 
   it('com mesmo criadoEm, o _id desempata, e a posição não repete nem pula loja', async () => {
