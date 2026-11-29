@@ -1,3 +1,4 @@
+import { achouDocumento } from '../../../../compartilhado/banco/achou-documento';
 import type { HydratedDocument } from 'mongoose';
 
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
@@ -30,18 +31,19 @@ export class RepositorioUsuariosMongodb
   extends RepositorioMongoose<DocumentoUsuario>
   implements RepositorioUsuarios
 {
-  async inserirLojista(usuario: UsuarioLojistaNovo): Promise<UsuarioLojista> {
-    try {
-      const [criado] = await this.modelo.create([usuario]);
-      return { ...usuario, id: criado.id };
-    } catch (erro) {
-      throw traduzirChaveDuplicada(erro, { email: emailJaCadastrado });
-    }
+  inserirLojista(usuario: UsuarioLojistaNovo): Promise<UsuarioLojista> {
+    return this.inserir(usuario);
   }
 
-  async inserirSuperAdmin(
+  inserirSuperAdmin(
     usuario: UsuarioSuperAdminNovo,
   ): Promise<UsuarioSuperAdmin> {
+    return this.inserir(usuario);
+  }
+
+  private async inserir<N extends object>(
+    usuario: N,
+  ): Promise<N & { readonly id: string }> {
     try {
       const [criado] = await this.modelo.create([usuario]);
       return { ...usuario, id: criado.id };
@@ -51,7 +53,7 @@ export class RepositorioUsuariosMongodb
   }
 
   async existeSuperAdmin(): Promise<boolean> {
-    return (await this.modelo.exists({ papel: 'super_admin' })) !== null;
+    return achouDocumento(await this.modelo.exists({ papel: 'super_admin' }));
   }
 
   async buscarPorEmail(email: EmailNormalizado): Promise<Usuario | null> {

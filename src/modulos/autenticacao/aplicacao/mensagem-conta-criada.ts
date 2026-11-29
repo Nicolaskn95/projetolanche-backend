@@ -1,6 +1,7 @@
 import { DIAS_TESTE_GRATIS } from '../../../contratos';
 import type { MensagemEmail } from '../../../compartilhado/email/envio-email.porta';
 import type { Usuario } from '../dominio/usuario';
+import { mensagemComLink } from './mensagem-com-link';
 
 /** E-mail "Sua conta foi criada" (RF14, E6-9 (a)): o link de definir a senha vale 1 hora (RF22). */
 export function mensagemContaCriada(
@@ -8,18 +9,13 @@ export function mensagemContaCriada(
   nomeLoja: string,
   link: string,
 ): MensagemEmail {
-  return {
-    para: usuario.email,
+  return mensagemComLink(usuario, {
     assunto: 'Sua conta foi criada',
-    texto: [
-      `Olá, ${usuario.nome}.`,
-      '',
+    abertura: [
       `A loja ${nomeLoja} foi criada na plataforma, com ${DIAS_TESTE_GRATIS} dias de teste grátis.`,
       'Defina a sua senha no link abaixo. Ele vale por 1 hora e só pode ser usado uma vez.',
-      '',
-      link,
-      '',
-      'Se o link vencer, use "Esqueci a senha" na tela de entrar.',
-    ].join('\n'),
-  };
+    ],
+    link,
+    fechamento: 'Se o link vencer, use "Esqueci a senha" na tela de entrar.',
+  });
 }

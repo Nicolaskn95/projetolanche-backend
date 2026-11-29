@@ -1,3 +1,4 @@
+import { campoLigado } from '../../../../compartilhado/banco/campo-ligado';
 import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { filtroMaiorQue } from '../../../../compartilhado/paginacao/filtro-maior-que';
@@ -27,7 +28,7 @@ export class SituacaoLojaMongodb
       await this.modelo.findById(tenantId).lean(),
       ({ situacao, bloqueadaPeloSuperAdmin, criadoEm }) => ({
         situacao,
-        bloqueadaPeloSuperAdmin: bloqueadaPeloSuperAdmin === true,
+        bloqueadaPeloSuperAdmin: campoLigado(bloqueadaPeloSuperAdmin),
         criadoEm,
       }),
     );
@@ -53,7 +54,7 @@ export class SituacaoLojaMongodb
       { _id: tenantId },
       { $set: { bloqueadaPeloSuperAdmin: bloqueada } },
     );
-    return resultado.matchedCount === 1;
+    return atualizouUmDocumento(resultado);
   }
 
   async listarParaVarredura(

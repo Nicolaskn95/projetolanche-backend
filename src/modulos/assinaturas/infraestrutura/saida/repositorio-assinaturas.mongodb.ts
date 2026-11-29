@@ -1,3 +1,5 @@
+import { criouUmDocumento } from '../../../../compartilhado/banco/criou-um-documento';
+import { exigirDocumento } from '../../../../compartilhado/banco/exigir-documento';
 import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { aceitarChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
@@ -58,7 +60,7 @@ export class RepositorioAssinaturasMongodb
       )
       // Outra gravação criou o documento no mesmo instante: ele existe, que é o que se queria.
       .catch((erro: unknown) => aceitarChaveDuplicada(erro, SEM_CRIACAO));
-    return resultado.upsertedCount === 1;
+    return criouUmDocumento(resultado);
   }
 
   async obterOuCriar(
@@ -67,10 +69,12 @@ export class RepositorioAssinaturasMongodb
   ): Promise<Assinatura> {
     await this.criarEmTeste(tenantId, lojaCriadaEm);
     const documento = await this.modelo.findOne({ tenantId }).lean();
-    if (documento === null) {
-      throw new Error(`Assinatura da loja ${tenantId} não encontrada.`);
-    }
-    return paraAssinatura(documento);
+    return paraAssinatura(
+      exigirDocumento(
+        documento,
+        `Assinatura da loja ${tenantId} não encontrada.`,
+      ),
+    );
   }
 
   async listarPorLojas(tenantIds: readonly TenantId[]): Promise<Assinatura[]> {

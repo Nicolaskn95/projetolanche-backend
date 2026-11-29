@@ -1,3 +1,4 @@
+import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
 import type { ConfiguracaoPixPlataforma } from '../../../../contratos';
 import type { RepositorioConfiguracaoPix } from '../../aplicacao/portas/repositorio-configuracao-pix.porta';
@@ -15,9 +16,10 @@ export class RepositorioConfiguracaoPixMongodb
     const documento = await this.modelo
       .findOne({ chave: CHAVE_CONFIGURACAO_PIX })
       .lean();
-    return documento === null
-      ? null
-      : { ativo: documento.ativo, provedor: documento.provedor };
+    return converterSeExiste(documento, ({ ativo, provedor }) => ({
+      ativo,
+      provedor,
+    }));
   }
 
   async salvar({ ativo, provedor }: ConfiguracaoPixPlataforma): Promise<void> {

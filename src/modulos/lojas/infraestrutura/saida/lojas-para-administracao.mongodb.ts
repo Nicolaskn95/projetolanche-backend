@@ -1,3 +1,5 @@
+import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
+import { campoLigado } from '../../../../compartilhado/banco/campo-ligado';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
 import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import { filtroDepoisDe } from '../../../../compartilhado/paginacao/filtro-depois-de';
@@ -32,7 +34,7 @@ function paraLojaAdministracao(
     slug: loja.slug,
     criadoEm: loja.criadoEm,
     situacao: loja.situacao,
-    bloqueadaPeloSuperAdmin: loja.bloqueadaPeloSuperAdmin === true,
+    bloqueadaPeloSuperAdmin: campoLigado(loja.bloqueadaPeloSuperAdmin),
   };
 }
 
@@ -60,7 +62,7 @@ export class LojasParaAdministracaoMongodb
       .findById(tenantId)
       .select(CAMPOS_ADMINISTRACAO)
       .lean();
-    return loja === null ? null : paraLojaAdministracao(loja);
+    return converterSeExiste(loja, paraLojaAdministracao);
   }
 
   /** `$group` pelo índice `{ situacao: 1 }`; sem `tenantId`, de propósito (Super Admin, seção 4.2). */

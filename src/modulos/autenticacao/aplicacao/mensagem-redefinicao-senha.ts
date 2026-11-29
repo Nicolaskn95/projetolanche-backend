@@ -1,5 +1,6 @@
 import type { MensagemEmail } from '../../../compartilhado/email/envio-email.porta';
 import type { Usuario } from '../dominio/usuario';
+import { mensagemComLink } from './mensagem-com-link';
 
 /** Caminho da tela de redefinição no front-end (RF22). */
 const CAMINHO_REDEFINICAO = '/painel/redefinir-senha';
@@ -16,18 +17,14 @@ export function mensagemRedefinicaoSenha(
   usuario: Usuario,
   link: string,
 ): MensagemEmail {
-  return {
-    para: usuario.email,
+  return mensagemComLink(usuario, {
     assunto: 'Redefinição de senha',
-    texto: [
-      `Olá, ${usuario.nome}.`,
-      '',
+    abertura: [
       'Recebemos um pedido para redefinir a senha da sua conta.',
       'Para criar uma senha nova, abra o link abaixo. Ele vale por 1 hora e só pode ser usado uma vez.',
-      '',
-      link,
-      '',
+    ],
+    link,
+    fechamento:
       'Se você não pediu a redefinição, ignore este e-mail: a sua senha continua a mesma.',
-    ].join('\n'),
-  };
+  });
 }

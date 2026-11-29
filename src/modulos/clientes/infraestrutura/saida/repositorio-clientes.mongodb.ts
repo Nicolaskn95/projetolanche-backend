@@ -1,3 +1,5 @@
+import { converterExistentes } from '../../../../compartilhado/banco/converter-existentes';
+import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import type { EnderecoEntrega } from '../../../../contratos';
 import { RepositorioMongoose } from '../../../../compartilhado/banco/repositorio-mongoose';
 import { filtroDepoisDe } from '../../../../compartilhado/paginacao/filtro-depois-de';
@@ -66,7 +68,7 @@ export class RepositorioClientesMongodb
 
   async buscar(tenantId: TenantId, clienteId: string): Promise<Cliente | null> {
     const documento = await this.modelo.findOne({ _id: clienteId, tenantId });
-    return documento === null ? null : paraCliente(documento);
+    return converterSeExiste(documento, paraCliente);
   }
 
   /** Pelo índice `{ tenantId, ultimoPedidoEm, _id }` (seção 4.7), os dois decrescentes. */
@@ -79,6 +81,6 @@ export class RepositorioClientesMongodb
       .find({ tenantId, ...filtroDepoisDe('ultimoPedidoEm', depoisDe) })
       .sort({ ultimoPedidoEm: -1, _id: -1 })
       .limit(limite);
-    return documentos.flatMap((documento) => paraCliente(documento) ?? []);
+    return converterExistentes(documentos, paraCliente);
   }
 }
