@@ -9,6 +9,7 @@ import type {
   LojaParaAdministracao,
   LojasParaAdministracao,
 } from '../../aplicacao/portas/lojas-para-administracao.porta';
+import type { SituacaoLoja } from '../../dominio/loja';
 import type { DocumentoLoja } from './lojas.esquema';
 
 const CAMPOS_ADMINISTRACAO = {
@@ -60,5 +61,33 @@ export class LojasParaAdministracaoMongodb
       .select(CAMPOS_ADMINISTRACAO)
       .lean();
     return loja === null ? null : paraLojaAdministracao(loja);
+  }
+
+  /** `$group` pelo índice `{ situacao: 1 }`; sem `tenantId`, de propósito (Super Admin, seção 4.2). */
+  async contarPorSituacao(): Promise<Record<SituacaoLoja, number>> {
+    const grupos = await this.modelo.aggregate<{
+      _id: SituacaoLoja;
+      quantidade: number;
+    }>([{ $group: { _id: '$situacao', quantidade: { $sum: 1 } } }]);
+    const contagem: Record<SituacaoLoja, number> = {
+      teste: 0,
+      ativa: 0,
+      inadimplente: 0,
+      bloqueada: 0,
+    };
+    for (const { _id, quantidade } of grupos) {
+      contagem[_id] = quantidade;
+    }
+    return contagem;
+  }
+
+  async listarIdsPorSituacao(
+    situacao: SituacaoLoja,
+  ): Promise<readonly TenantId[]> {
+    const lojas = await this.modelo
+      .find({ situacao })
+      .select({ _id: 1 })
+      .lean();
+    return lojas.map(({ _id }) => tenantIdDe(_id.toString()));
   }
 }

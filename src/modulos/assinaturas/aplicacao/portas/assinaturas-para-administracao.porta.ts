@@ -31,6 +31,11 @@ export interface AssinaturasParaAdministracao {
   listarPorLojas(
     lojas: readonly LojaDaAssinatura[],
   ): Promise<AssinaturaParaAdministracao[]>;
+  /**
+   * Soma, em centavos, do `valorMensal` gravado na assinatura das lojas dadas; sem assinatura ou
+   * com `valorMensal` nulo conta 0 (B53, RF34). Não cria assinatura.
+   */
+  somarValorMensal(tenantIds: readonly TenantId[]): Promise<number>;
 }
 
 export const ASSINATURAS_PARA_ADMINISTRACAO = Symbol(

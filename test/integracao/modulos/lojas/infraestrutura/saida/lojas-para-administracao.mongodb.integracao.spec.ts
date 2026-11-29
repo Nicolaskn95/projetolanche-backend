@@ -112,4 +112,37 @@ describe('LojasParaAdministracaoMongodb (MongoDB de teste; RF14)', () => {
 
     expect(indices.map((i) => i.key)).toContainEqual({ criadoEm: -1, _id: -1 });
   });
+
+  it('conta as lojas por situação, com as quatro chaves mesmo sem loja, e lista os ids de uma situação', async () => {
+    expect(await lojas.contarPorSituacao()).toEqual({
+      teste: 0,
+      ativa: 0,
+      inadimplente: 0,
+      bloqueada: 0,
+    });
+    const agora = new Date('2026-11-01T12:00:00.000Z');
+    const a1 = await criar('a1', agora, { situacao: 'ativa' });
+    const a2 = await criar('a2', agora, { situacao: 'ativa' });
+    await criar('t1', agora);
+    await criar('b1', agora, { situacao: 'bloqueada' });
+    await criar('b2', agora, { situacao: 'bloqueada' });
+    await criar('b3', agora, { situacao: 'bloqueada' });
+
+    expect(await lojas.contarPorSituacao()).toEqual({
+      teste: 1,
+      ativa: 2,
+      inadimplente: 0,
+      bloqueada: 3,
+    });
+    expect([...(await lojas.listarIdsPorSituacao('ativa'))].sort()).toEqual(
+      [a1, a2].sort(),
+    );
+    expect(await lojas.listarIdsPorSituacao('inadimplente')).toEqual([]);
+  });
+
+  it('o índice { situacao: 1 } existe', async () => {
+    const indices = await modelo.collection.indexes();
+
+    expect(indices.map((i) => i.key)).toContainEqual({ situacao: 1 });
+  });
 });

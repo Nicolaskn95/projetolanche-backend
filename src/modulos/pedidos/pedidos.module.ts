@@ -111,6 +111,7 @@ import {
   REPOSITORIO_PEDIDOS,
   type RepositorioPedidos,
 } from './aplicacao/portas/repositorio-pedidos.porta';
+import { PEDIDOS_PARA_ADMINISTRACAO } from './aplicacao/portas/pedidos-para-administracao.porta';
 import { CanalAcompanhamentoSocketio } from './infraestrutura/entrada/canal-acompanhamento.socketio';
 import { ConsumidorEnvioWhatsapp } from './infraestrutura/entrada/consumidor-envio-whatsapp';
 import { ConsumidorEstornosPix } from './infraestrutura/entrada/consumidor-estornos-pix';
@@ -130,6 +131,7 @@ import {
   MODELO_PEDIDOS,
   pedidosEsquema,
 } from './infraestrutura/saida/pedidos.esquema';
+import { PedidosParaAdministracaoMongodb } from './infraestrutura/saida/pedidos-para-administracao.mongodb';
 import { RepositorioContadoresMongodb } from './infraestrutura/saida/repositorio-contadores.mongodb';
 import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pedidos.mongodb';
 
@@ -172,6 +174,11 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     PedidosClienteControlador,
   ],
   providers: [
+    provedorRepositorio(
+      PEDIDOS_PARA_ADMINISTRACAO,
+      MODELO_PEDIDOS,
+      PedidosParaAdministracaoMongodb,
+    ),
     provedorRepositorio(
       REPOSITORIO_PEDIDOS,
       MODELO_PEDIDOS,
@@ -551,5 +558,6 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
       useFactory: (mudanca: MudancaNoPainel) => new CancelarPedidoLoja(mudanca),
     },
   ],
+  exports: [PEDIDOS_PARA_ADMINISTRACAO],
 })
 export class PedidosModule {}

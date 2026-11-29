@@ -5,6 +5,7 @@ import type {
 } from './portas/assinaturas-para-administracao.porta';
 import type { RepositorioAssinaturas } from './portas/repositorio-assinaturas.porta';
 import type { RepositorioPlanos } from './portas/repositorio-planos.porta';
+import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import type { Assinatura } from '../dominio/assinatura';
 
 /** A assinatura de cada loja da lista do Super Admin (RF14, RF15), sem uma consulta por loja. */
@@ -30,6 +31,15 @@ export class ServicoAssinaturasParaAdministracao implements AssinaturasParaAdmin
             : gravada;
         return { tenantId, assinatura, plano: planoDe(assinatura, planos) };
       }),
+    );
+  }
+
+  async somarValorMensal(tenantIds: readonly TenantId[]): Promise<number> {
+    const gravadas = await this.assinaturas.listarPorLojas(tenantIds);
+    return gravadas.reduce(
+      (soma, { valorMensal }) =>
+        valorMensal === null ? soma : soma + valorMensal,
+      0,
     );
   }
 }

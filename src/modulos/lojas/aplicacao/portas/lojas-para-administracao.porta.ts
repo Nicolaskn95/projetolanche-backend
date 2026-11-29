@@ -27,6 +27,10 @@ export interface LojasParaAdministracao {
   ): Promise<readonly LojaParaAdministracao[]>;
   /** Uma loja pelo `tenantId`; `null` se não existe (B51). */
   obter(tenantId: TenantId): Promise<LojaParaAdministracao | null>;
+  /** Quantas lojas há em cada situação, contadas na hora, com as quatro chaves sempre presentes (B53, RF34). */
+  contarPorSituacao(): Promise<Record<SituacaoLoja, number>>;
+  /** O `tenantId` de cada loja na situação pedida (B53, RF34). */
+  listarIdsPorSituacao(situacao: SituacaoLoja): Promise<readonly TenantId[]>;
 }
 
 export const LOJAS_PARA_ADMINISTRACAO = Symbol('LOJAS_PARA_ADMINISTRACAO');

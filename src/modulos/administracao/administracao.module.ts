@@ -19,18 +19,38 @@ import {
   type LojasParaAdministracao,
 } from '../lojas/aplicacao/portas/lojas-para-administracao.porta';
 import { LojasModule } from '../lojas/lojas.module';
+import {
+  PEDIDOS_PARA_ADMINISTRACAO,
+  type PedidosParaAdministracao,
+} from '../pedidos/aplicacao/portas/pedidos-para-administracao.porta';
+import { PedidosModule } from '../pedidos/pedidos.module';
+import { ObterMetricasPlataforma } from './aplicacao/casos-de-uso/obter-metricas-plataforma.caso-de-uso';
+import { MetricasAdminControlador } from './infraestrutura/entrada/metricas-admin.controlador';
 import { CriarContaLojista } from './aplicacao/casos-de-uso/criar-conta-lojista.caso-de-uso';
 import { ListarLojasAdmin } from './aplicacao/casos-de-uso/listar-lojas-admin.caso-de-uso';
 import { LojasAdminControlador } from './infraestrutura/entrada/lojas-admin.controlador';
 
 /**
- * Lojas na visão do Super Admin (B49, B51, RF14, RF15). Sem coleção própria: lê pelas portas de
+ * Lojas na visão do Super Admin (B49, B51, RF14, RF15) e métricas da plataforma (B53, RF34). Sem coleção própria: lê pelas portas de
  * `lojas`, `autenticacao` e `assinaturas`.
  */
 @Module({
-  imports: [LojasModule, AutenticacaoModule, AssinaturasModule],
-  controllers: [LojasAdminControlador],
+  imports: [LojasModule, AutenticacaoModule, AssinaturasModule, PedidosModule],
+  controllers: [LojasAdminControlador, MetricasAdminControlador],
   providers: [
+    {
+      provide: ObterMetricasPlataforma,
+      inject: [
+        LOJAS_PARA_ADMINISTRACAO,
+        ASSINATURAS_PARA_ADMINISTRACAO,
+        PEDIDOS_PARA_ADMINISTRACAO,
+      ],
+      useFactory: (
+        lojas: LojasParaAdministracao,
+        assinaturas: AssinaturasParaAdministracao,
+        pedidos: PedidosParaAdministracao,
+      ) => new ObterMetricasPlataforma(lojas, assinaturas, pedidos),
+    },
     {
       provide: ListarLojasAdmin,
       inject: [
