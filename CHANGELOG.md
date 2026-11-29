@@ -1,0 +1,102 @@
+# Changelog
+
+Todas as mudanças relevantes da API ficam registradas aqui.
+
+O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/). Cada etapa do MVP concluída vira uma versão `0.N.0`; correção depois da etapa vira `0.N.1`, `0.N.2`…; a `1.0.0` fica para o fim do MVP (etapa 7). A política está em `contratos/decisoes/versionamento.md`, no repositório raiz.
+
+## [Não lançado]
+
+Etapa 6 (Super Admin, planos e assinaturas), em fechamento.
+
+### Adicionado
+
+- Comando para criar o primeiro Super Admin (RF14).
+- Planos do Super Admin e assinatura da loja com teste grátis (RF15, RF31, RF32).
+- Assinatura de plano com cobrança recorrente no Mercado Pago e webhook da assinatura (RF32).
+- Lista de lojas, criação de conta de lojista, bloqueio e desbloqueio de loja pelo Super Admin (RF14).
+- Falta de pagamento com tolerância, bloqueio e reativação da loja; painel da loja bloqueada só para leitura (RF33).
+- Métricas da plataforma para o Super Admin (RF34).
+- PIX definido pelo Super Admin.
+
+### Corrigido
+
+- Teste instável de criar conta de lojista.
+- Reavaliação da assinatura no bloqueio e desbloqueio de loja, que tinha se perdido.
+
+## [0.5.0] - 2026-11-28
+
+Etapa 5: cupons, clientes e faturamento.
+
+### Adicionado
+
+- Cupons de valor fixo e percentual no painel (RF27).
+- Validação do cupom no checkout e aplicação no pedido, com reserva e devolução do uso (RF18).
+- Lista de clientes e histórico de pedidos de cada cliente no painel (RF13).
+- Faturamento do mês no painel (RF13).
+
+## [0.4.0] - 2026-11-28
+
+Etapa 4: WhatsApp e motoboys.
+
+### Adicionado
+
+- Conexão do WhatsApp da loja pela Evolution API: situação, QR Code, webhook, fila de conexões e aviso de queda em tempo real (RF30).
+- Mensagens de status do pedido ao cliente pelo WhatsApp, por fila (RF07).
+- Cadastro e edição de entregadores, despacho do pedido com mensagem ao motoboy e contagem de entregas por período (RF28).
+
+## [0.3.0] - 2026-11-22
+
+Etapa 3: PIX.
+
+### Adicionado
+
+- Conexão OAuth da loja com o provedor PIX (Mercado Pago, API de Orders), com credenciais cifradas (RF29).
+- Pedido com PIX: QR Code e copia e cola com validade de 30 minutos (RF06).
+- Confirmação automática do pagamento pelo webhook do provedor, com assinatura conferida (RF10, RNF08).
+- Expiração do PIX com cancelamento do pedido e estorno ao recusar ou cancelar pedido pago (RF19, RF26).
+- Estorno do PIX tardio ou com outro valor e lista dos estornos do dia no painel (RF26).
+- Desconexão do provedor PIX.
+
+## [0.2.0] - 2026-11-21
+
+Etapa 2: pedido sem PIX.
+
+### Adicionado
+
+- Pausa da loja e regras de pedido no painel (RF24, RF25).
+- Zonas de entrega, bairros atendidos e consulta de CEP (RF11, RF16).
+- Criação do pedido pela rota pública, com dinheiro ou cartão na entrega (RF03 a RF05).
+- Acompanhamento e cancelamento do pedido pelo cliente (RF17, RF19).
+- Kanban de pedidos no painel: avanço, recusa e cancelamento (RF09).
+- Tempo real dos pedidos pelo Socket.io (RF09, RF17, RNF02).
+
+## [0.1.0] - 2026-11-15
+
+Etapa 1: loja e cardápio.
+
+### Adicionado
+
+- Cadastro, login, renovação e saída da sessão do lojista (RF21).
+- Recuperação e redefinição de senha por e-mail (RF22).
+- Limite de requisições por IP nas rotas públicas de autenticação (RNF08).
+- Dados, horários de funcionamento, cor principal e logo da loja (RF12, RF23).
+- Cardápio do painel: categorias, grupos de opções, produtos e foto do produto (RF08, RNF17).
+- Cardápio público pelo slug da loja (RF01, RF02).
+
+## [0.0.0] - 2026-11-14
+
+Etapa 0: fundação.
+
+### Adicionado
+
+- Projeto Nest.js 11 com TypeScript estrito, Jest e ambiente local (MongoDB, Redis, MinIO).
+- Base compartilhada: configuração, erros, rotas, tempo, banco e filas.
+- Rota `GET /api/saude`.
+
+[Não lançado]: v0.5.0...HEAD
+[0.5.0]: v0.4.0...v0.5.0
+[0.4.0]: v0.3.0...v0.4.0
+[0.3.0]: v0.2.0...v0.3.0
+[0.2.0]: v0.1.0...v0.2.0
+[0.1.0]: v0.0.0...v0.1.0
+[0.0.0]: v0.0.0
