@@ -6,7 +6,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
-Etapa 6 (Super Admin, planos e assinaturas), em fechamento.
+## [0.6.0] - 2026-11-29
+
+Etapa 6: Super Admin, planos e assinaturas.
 
 ### Adicionado
 
@@ -22,6 +24,11 @@ Etapa 6 (Super Admin, planos e assinaturas), em fechamento.
 
 - Teste instável de criar conta de lojista.
 - Reavaliação da assinatura no bloqueio e desbloqueio de loja, que tinha se perdido.
+
+### Pendente do dono
+
+- Conferências que exigem criar pedido, feitas quando o dono fornecer números de celular para teste: checkout recusado em loja bloqueada, loja inadimplente recebendo pedidos, pedido PIX já criado com o PIX desligado e Dinheiro e Cartão na Entrega no checkout.
+- Cobrança real da assinatura no Mercado Pago, com as credenciais do dono (conferida com o servidor simulado).
 
 ## [0.5.0] - 2026-11-28
 
