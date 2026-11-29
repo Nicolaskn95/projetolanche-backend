@@ -8,7 +8,10 @@ import {
 } from '@nestjs/common';
 
 import type { DefinicaoRota } from '../../contratos';
-import { guardasDoAcesso } from '../autenticacao/guardas-do-acesso';
+import {
+  guardasDoAcesso,
+  guardasDoPainel,
+} from '../autenticacao/guardas-do-acesso';
 import { guardasDoLimite } from '../limite-requisicoes/guarda-limite-requisicoes';
 
 /** Prefixo global de todas as rotas (ARQUITETURA.md, seção 7.1). */
@@ -41,6 +44,7 @@ export function Rota(
     UseGuards(
       ...guardasDoLimite(definicao),
       ...guardasDoAcesso(definicao.acesso),
+      ...guardasDoPainel(definicao),
     ),
     ...(semCache ? SEM_CACHE : []),
   );

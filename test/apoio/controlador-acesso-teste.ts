@@ -15,8 +15,10 @@ import { TenantAtual } from '../../src/compartilhado/tenant/tenant-atual.decorat
 import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
 import { RELOGIO } from '../../src/compartilhado/tempo/relogio.porta';
 import { TempoModule } from '../../src/compartilhado/tempo/tempo.module';
+import { SITUACAO_PAINEL } from '../../src/compartilhado/autenticacao/situacao-painel.porta';
 import { CONFIGURACAO_TESTE } from './configuracao-teste';
 import { RegistroFalso } from './registro.falso';
+import { SituacaoLojaMemoria } from './situacao-loja.memoria';
 import { RelogioFixo } from './relogio.fixo';
 
 /**
@@ -39,6 +41,13 @@ export const rotaTesteSuperAdmin = {
   acesso: 'super_admin',
 } as const satisfies DefinicaoRota;
 
+export const rotaTesteAlteracaoPainel = {
+  ...rotaTesteLojista,
+  metodo: 'POST',
+  caminho: '/api/painel/teste-alteracao',
+  erros: ['NAO_AUTENTICADO', 'ACESSO_NEGADO', 'PAINEL_SOMENTE_LEITURA'],
+} as const satisfies DefinicaoRota;
+
 export const rotaTestePublica = {
   ...rotaTesteLojista,
   caminho: '/api/publico/teste-acesso',
@@ -59,6 +68,11 @@ class ControladorAcessoTeste {
   @Rota(rotaTesteSuperAdmin)
   superAdmin(@SessaoAtual() sessao: ConteudoTokenAcesso): object {
     return { sessao };
+  }
+
+  @Rota(rotaTesteAlteracaoPainel)
+  alteracao(): object {
+    return { alterou: true };
   }
 
   @Rota(rotaTestePublica)
@@ -86,10 +100,13 @@ export function assinarToken(
 }
 
 /** Sobe só a camada HTTP com as guardas reais e o controlador de teste, sem banco. */
-export async function subirAplicacaoAcesso(): Promise<INestApplication<App>> {
+export async function subirAplicacaoAcesso(
+  lojas = new SituacaoLojaMemoria(),
+): Promise<INestApplication<App>> {
   const modulo = await Test.createTestingModule({
     imports: [ConfiguracaoModule, TempoModule, AutenticacaoCompartilhadaModule],
     controllers: [ControladorAcessoTeste],
+    providers: [{ provide: SITUACAO_PAINEL, useValue: lojas }],
   })
     .overrideProvider(CONFIGURACAO)
     .useValue(CONFIGURACAO_TESTE)

@@ -17,6 +17,7 @@ import { CuponsModule } from './modulos/cupons/cupons.module';
 import { EntregadoresModule } from './modulos/entregadores/entregadores.module';
 import { EntregasModule } from './modulos/entregas/entregas.module';
 import { LojasModule } from './modulos/lojas/lojas.module';
+import { SituacaoPainelModule } from './modulos/lojas/situacao-painel.module';
 import { PagamentosModule } from './modulos/pagamentos/pagamentos.module';
 import { PedidosModule } from './modulos/pedidos/pedidos.module';
 import { SaudeModule } from './modulos/saude/saude.module';
@@ -38,6 +39,7 @@ import { WhatsappModule } from './modulos/whatsapp/whatsapp.module';
     AssinarPlanoModule,
     AdministracaoModule,
     LojasModule,
+    SituacaoPainelModule,
     CardapioModule,
     CuponsModule,
     EntregadoresModule,

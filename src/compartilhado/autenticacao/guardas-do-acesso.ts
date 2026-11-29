@@ -1,6 +1,7 @@
 import type { CanActivate, Type } from '@nestjs/common';
 
-import type { Acesso } from '../../contratos';
+import type { Acesso, DefinicaoRota } from '../../contratos';
+import { GuardaPainelSomenteLeitura } from './guarda-painel-somente-leitura';
 import { GuardaPapel } from './guarda-papel';
 import { GuardaTokenAcesso } from './guarda-token-acesso';
 
@@ -15,4 +16,11 @@ export function guardasDoAcesso(
     return [GuardaTokenAcesso, new GuardaPapel(acesso)];
   }
   return [];
+}
+
+/** Depois das guardas de acesso: só as rotas que listam PAINEL_SOMENTE_LEITURA em `erros` (seção 11.37). */
+export function guardasDoPainel(definicao: DefinicaoRota): Type<CanActivate>[] {
+  return definicao.erros.includes('PAINEL_SOMENTE_LEITURA')
+    ? [GuardaPainelSomenteLeitura]
+    : [];
 }
