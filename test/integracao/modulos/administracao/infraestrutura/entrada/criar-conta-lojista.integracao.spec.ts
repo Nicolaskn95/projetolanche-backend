@@ -74,6 +74,8 @@ describe('POST /api/admin/lojas (aplicação inteira, MongoDB, Redis e Mailpit d
       .post('/api/autenticacao/redefinicao-senha')
       .send({ token, novaSenha });
 
+  // O e-mail sai pela fila, depois da resposta: o teste que cria uma conta espera o e-mail chegar, senão
+  // ele cairia na caixa do teste seguinte (depois do beforeEach) e traria um token já apagado do banco.
   async function tokenDoEmail(): Promise<string> {
     const email = await esperarEmailPara(EMAIL);
     const prefixo = `${urlFrontend}/painel/redefinir-senha?token=`;
@@ -122,6 +124,7 @@ describe('POST /api/admin/lojas (aplicação inteira, MongoDB, Redis e Mailpit d
     expect(JSON.stringify(resposta.body)).not.toMatch(/senha|token/i);
     const lista = await painel.chamar('get', '', admin);
     expect(listaLojasAdminSchema.parse(lista.body).lojas[0].id).toBe(loja.id);
+    await esperarEmailPara(EMAIL);
   });
 
   it('o lojista recebe o e-mail com o link; antes de definir a senha nenhuma entra; depois, entra no painel', async () => {
@@ -155,6 +158,7 @@ describe('POST /api/admin/lojas (aplicação inteira, MongoDB, Redis e Mailpit d
       'SLUG_INDISPONIVEL',
     );
     erroDa(await criar({ ...entrada, slug: 'admin' }), 400, 'VALIDACAO');
+    await esperarEmailPara(EMAIL);
   });
 
   // Por último: o relógio de teste avança 1 hora e o token do Super Admin deixa de valer.
