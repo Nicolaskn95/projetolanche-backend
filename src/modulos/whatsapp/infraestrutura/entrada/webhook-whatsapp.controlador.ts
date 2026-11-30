@@ -5,6 +5,7 @@ import {
   type ConfirmacaoWebhook,
   type ParametrosWebhookWhatsapp,
 } from '../../../../contratos';
+import { avisarRecusaDeWebhook } from '../../../../compartilhado/observabilidade/alertas-ativos';
 import { Rota } from '../../../../compartilhado/rotas/rota.decorator';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
 import { ReceberWebhookWhatsapp } from '../../aplicacao/casos-de-uso/receber-webhook-whatsapp.caso-de-uso';
@@ -32,6 +33,7 @@ export class WebhookWhatsappControlador {
       registro.warn(
         `Notificação em ${rotaReceberWebhookWhatsappEvolution.caminho} com token inválido.`,
       );
+      avisarRecusaDeWebhook();
       throw tokenWebhookInvalido();
     }
     return { recebido: true };

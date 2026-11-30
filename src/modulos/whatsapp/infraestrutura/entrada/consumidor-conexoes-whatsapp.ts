@@ -1,4 +1,4 @@
-import { InjectQueue, Processor } from '@nestjs/bullmq';
+import { InjectQueue, OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
 
@@ -10,6 +10,7 @@ import {
   OPCOES_PADRAO_JOB,
 } from '../../../../compartilhado/filas/filas';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import { avisarFalhaDeJobWebhook } from '../../../../compartilhado/observabilidade/alertas-ativos';
 import { AtualizarConexaoWhatsapp } from '../../aplicacao/casos-de-uso/atualizar-conexao-whatsapp.caso-de-uso';
 import { NotificarQrCodeWhatsapp } from '../../aplicacao/casos-de-uso/notificar-qr-code-whatsapp.caso-de-uso';
 import { VarrerConexoesWhatsapp } from '../../aplicacao/casos-de-uso/varrer-conexoes-whatsapp.caso-de-uso';
@@ -64,5 +65,16 @@ export class ConsumidorConexoesWhatsapp extends ConsumidorComVarredura {
       const { tenantId, codigoQr } = job.data as DadosQrCode;
       await this.notificarQrCode.executar(tenantId, codigoQr);
     }
+  }
+
+  /** Nunca lança: uma exceção num ouvinte de evento derrubaria o worker. */
+  @OnWorkerEvent('failed')
+  aoFalhar(job: Job | undefined, erro: Error): void {
+    avisarFalhaDeJobWebhook(
+      registro,
+      job,
+      JOBS_CONEXOES_WHATSAPP.atualizarConexao,
+      erro,
+    );
   }
 }

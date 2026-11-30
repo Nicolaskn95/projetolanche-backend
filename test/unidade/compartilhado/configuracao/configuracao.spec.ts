@@ -111,7 +111,24 @@ describe('lerConfiguracao', () => {
         urlRetorno: 'http://host.docker.internal:3001',
       },
       registroErrosDsn: null,
+      alertaEmailDestino: null,
     });
+  });
+
+  it('ALERTA_EMAIL_DESTINO vazio vira null; com valor exige e-mail (RNF13)', () => {
+    expect(
+      lerConfiguracao({ ...ambienteValido, ALERTA_EMAIL_DESTINO: '' })
+        .alertaEmailDestino,
+    ).toBeNull();
+    expect(
+      lerConfiguracao({
+        ...ambienteValido,
+        ALERTA_EMAIL_DESTINO: 'a@exemplo.test',
+      }).alertaEmailDestino,
+    ).toBe('a@exemplo.test');
+    expect(() =>
+      lerConfiguracao({ ...ambienteValido, ALERTA_EMAIL_DESTINO: 'x' }),
+    ).toThrow('ALERTA_EMAIL_DESTINO');
   });
 
   it('REGISTRO_ERROS_DSN vazia ou ausente desliga o serviço de erros; com valor exige URL (RNF13)', () => {
@@ -368,6 +385,7 @@ describe('lerConfiguracao', () => {
       COOKIE_SEGURO: 'true',
       URL_FRONTEND: 'https://exemplo.com.br',
       URL_API_PUBLICA: 'https://api.exemplo.com.br',
+      ALERTA_EMAIL_DESTINO: 'alertas@exemplo.test',
     };
 
     it('sobe com HTTPS e cookie seguro', () => {
@@ -378,6 +396,7 @@ describe('lerConfiguracao', () => {
       ['COOKIE_SEGURO', 'false'],
       ['URL_FRONTEND', 'http://exemplo.com.br'],
       ['URL_API_PUBLICA', 'http://api.exemplo.com.br'],
+      ['ALERTA_EMAIL_DESTINO', ''],
     ])('recusa a subida com %s=%s e diz a variável', (variavel, valor) => {
       expect(() => lerConfiguracao({ ...producao, [variavel]: valor })).toThrow(
         new RegExp(variavel),

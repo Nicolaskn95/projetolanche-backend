@@ -4,6 +4,7 @@ import {
   rotaReceberWebhookPixMercadoPago,
   type ConfirmacaoWebhook,
 } from '../../../../contratos';
+import { avisarRecusaDeWebhook } from '../../../../compartilhado/observabilidade/alertas-ativos';
 import { Rota } from '../../../../compartilhado/rotas/rota.decorator';
 import { ReceberNotificacaoPix } from '../../aplicacao/casos-de-uso/receber-notificacao-pix.caso-de-uso';
 import { assinaturaWebhookInvalida } from '../../dominio/erros-pagamentos';
@@ -26,6 +27,7 @@ export class WebhookPixControlador {
     const resultado = await this.receber.executar({ cabecalhos, consulta });
     if (resultado === 'invalida') {
       registro.warn('Notificação do webhook PIX com assinatura inválida.');
+      avisarRecusaDeWebhook();
       throw assinaturaWebhookInvalida();
     }
     return { recebido: true };

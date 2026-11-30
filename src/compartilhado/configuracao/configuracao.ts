@@ -96,6 +96,10 @@ const ambienteSchema = z
     EVOLUTION_URL_RETORNO: urlBaseSchema,
     // Etapa 7 (seção 11.43): GlitchTip. Vazio ou ausente = desligado, sem chamada de rede.
     REGISTRO_ERROS_DSN: textoOpcionalSchema.pipe(urlHttpSchema.nullable()),
+    // Seção 11.44: destino dos alertas de fila e de webhook. Vazio = só log e GlitchTip.
+    ALERTA_EMAIL_DESTINO: textoOpcionalSchema.pipe(
+      z.email('Use um endereço de e-mail.').nullable(),
+    ),
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const problemas = problemasDeProducao({ ...variaveis });
@@ -211,6 +215,7 @@ export interface Configuracao {
   readonly evolution: ConfiguracaoEvolution;
   /** DSN do projeto do back-end no GlitchTip (RNF13); `null` = serviço de erros desligado. Nunca em log. */
   readonly registroErrosDsn: string | null;
+  readonly alertaEmailDestino: string | null;
 }
 
 /** Token de injeção da configuração já validada. */
@@ -279,6 +284,7 @@ export function lerConfiguracao(
       urlRetorno: variaveis.EVOLUTION_URL_RETORNO,
     },
     registroErrosDsn: variaveis.REGISTRO_ERROS_DSN,
+    alertaEmailDestino: variaveis.ALERTA_EMAIL_DESTINO,
   };
 }
 

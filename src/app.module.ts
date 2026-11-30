@@ -4,6 +4,7 @@ import { AutenticacaoCompartilhadaModule } from './compartilhado/autenticacao/au
 import { BancoModule } from './compartilhado/banco/banco.module';
 import { ConfiguracaoModule } from './compartilhado/configuracao/configuracao.module';
 import { CriptografiaModule } from './compartilhado/criptografia/criptografia.module';
+import { AlertasModule } from './compartilhado/observabilidade/alertas.module';
 import { FilasModule } from './compartilhado/filas/filas.module';
 import { LimpezaImagensModule } from './compartilhado/imagens/limpeza-imagens.module';
 import { LimiteRequisicoesModule } from './compartilhado/limite-requisicoes/limite-requisicoes.module';
@@ -32,6 +33,7 @@ import { WhatsappModule } from './modulos/whatsapp/whatsapp.module';
     CriptografiaModule,
     BancoModule,
     FilasModule,
+    AlertasModule,
     LimiteRequisicoesModule,
     AutenticacaoCompartilhadaModule,
     SaudeModule,

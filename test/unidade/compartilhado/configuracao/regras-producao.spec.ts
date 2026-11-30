@@ -5,6 +5,7 @@ const seguro = {
   COOKIE_SEGURO: true,
   URL_FRONTEND: 'https://exemplo.com.br',
   URL_API_PUBLICA: 'https://api.exemplo.com.br',
+  ALERTA_EMAIL_DESTINO: 'alertas@exemplo.test' as string | null,
 };
 
 describe('problemasDeProducao (RNF08)', () => {
@@ -41,12 +42,22 @@ describe('problemasDeProducao (RNF08)', () => {
       COOKIE_SEGURO: false,
       URL_FRONTEND: 'http://a',
       URL_API_PUBLICA: 'http://b',
+      ALERTA_EMAIL_DESTINO: null,
     });
     expect(problemas.map((p) => p.variavel)).toEqual([
       'COOKIE_SEGURO',
       'URL_FRONTEND',
       'URL_API_PUBLICA',
+      'ALERTA_EMAIL_DESTINO',
     ]);
+  });
+
+  it('recusa ALERTA_EMAIL_DESTINO vazio (RNF13)', () => {
+    const problemas = problemasDeProducao({
+      ...seguro,
+      ALERTA_EMAIL_DESTINO: null,
+    });
+    expect(problemas.map((p) => p.variavel)).toEqual(['ALERTA_EMAIL_DESTINO']);
   });
 
   it.each(['development', 'test'] as const)('em %s nada muda', (NODE_ENV) => {
@@ -56,6 +67,7 @@ describe('problemasDeProducao (RNF08)', () => {
         COOKIE_SEGURO: false,
         URL_FRONTEND: 'http://localhost:3000',
         URL_API_PUBLICA: 'http://localhost:3001',
+        ALERTA_EMAIL_DESTINO: null,
       }),
     ).toEqual([]);
   });

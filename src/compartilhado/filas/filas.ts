@@ -217,3 +217,15 @@ export const OPCOES_JOB_ENVIO_WHATSAPP: DefaultJobOptions = {
   backoff: { type: 'exponential', delay: 30_000 },
   removeOnComplete: { age: VINTE_E_QUATRO_HORAS_S },
 };
+
+/** Todas as filas, para a verificação de fila acumulada (seção 11.44). */
+export const NOMES_FILAS: readonly string[] = [
+  FILA_ENVIO_EMAIL,
+  FILA_WEBHOOKS_PIX,
+  FILA_EXPIRACAO_PIX,
+  FILA_ESTORNOS_PIX,
+  FILA_CONEXOES_WHATSAPP,
+  FILA_ENVIO_WHATSAPP,
+  FILA_VENCIMENTO_ASSINATURAS,
+  FILA_WEBHOOKS_ASSINATURA,
+];

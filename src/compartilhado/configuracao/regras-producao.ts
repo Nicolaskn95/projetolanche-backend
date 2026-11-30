@@ -4,10 +4,15 @@ export interface VariaveisDeProducao {
   readonly COOKIE_SEGURO: boolean;
   readonly URL_FRONTEND: string;
   readonly URL_API_PUBLICA: string;
+  readonly ALERTA_EMAIL_DESTINO: string | null;
 }
 
 export interface ProblemaDeProducao {
-  readonly variavel: 'COOKIE_SEGURO' | 'URL_FRONTEND' | 'URL_API_PUBLICA';
+  readonly variavel:
+    | 'COOKIE_SEGURO'
+    | 'URL_FRONTEND'
+    | 'URL_API_PUBLICA'
+    | 'ALERTA_EMAIL_DESTINO';
   readonly mensagem: string;
 }
 
@@ -36,6 +41,12 @@ export function problemasDeProducao(
     problemas.push({
       variavel: 'URL_API_PUBLICA',
       mensagem: 'Em produção use um endereço https://.',
+    });
+  }
+  if (variaveis.ALERTA_EMAIL_DESTINO === null) {
+    problemas.push({
+      variavel: 'ALERTA_EMAIL_DESTINO',
+      mensagem: 'Em produção informe o e-mail que recebe os alertas.',
     });
   }
   return problemas;

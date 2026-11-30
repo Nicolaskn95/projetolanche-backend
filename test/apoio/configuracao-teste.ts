@@ -46,4 +46,5 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     urlRetorno: 'http://api.teste',
   },
   registroErrosDsn: null,
+  alertaEmailDestino: null,
 };

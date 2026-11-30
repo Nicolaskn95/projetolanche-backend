@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Processor } from '@nestjs/bullmq';
 import {
   Logger,
   type BeforeApplicationShutdown,
@@ -10,12 +10,16 @@ import {
   fecharWorker,
   type WorkerFechavel,
 } from '../../../../compartilhado/filas/fechar-worker';
-import { FILA_WEBHOOKS_PIX } from '../../../../compartilhado/filas/filas';
+import {
+  FILA_WEBHOOKS_PIX,
+  JOBS_WEBHOOKS_PIX,
+} from '../../../../compartilhado/filas/filas';
 import type { NotificacaoDePagamento } from '../../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
 import {
   ProcessarNotificacaoPagamentoPix,
   type ResultadoNotificacao,
 } from '../../aplicacao/casos-de-uso/processar-notificacao-pagamento-pix.caso-de-uso';
+import { ConsumidorWebhook } from '../../../../compartilhado/filas/consumidor-webhook';
 import { comCampos } from '../../../../compartilhado/observabilidade/campos-registro';
 
 /** Espera pela conexão com o Redis no desligamento. */
@@ -66,9 +70,10 @@ function registrar(
  */
 @Processor(FILA_WEBHOOKS_PIX)
 export class ConsumidorWebhooksPix
-  extends WorkerHost
+  extends ConsumidorWebhook
   implements OnApplicationBootstrap, BeforeApplicationShutdown
 {
+  protected readonly jobDoWebhook = JOBS_WEBHOOKS_PIX.notificacaoPagamento;
   /** O worker só existe depois que o BullModule o registra, no início da aplicação. */
   private workerIniciado: WorkerFechavel | undefined;
 

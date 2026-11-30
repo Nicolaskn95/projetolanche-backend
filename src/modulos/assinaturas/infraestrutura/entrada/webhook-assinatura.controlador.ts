@@ -4,6 +4,7 @@ import {
   rotaReceberWebhookAssinaturaMercadoPago,
   type ConfirmacaoWebhook,
 } from '../../../../contratos';
+import { avisarRecusaDeWebhook } from '../../../../compartilhado/observabilidade/alertas-ativos';
 import { Rota } from '../../../../compartilhado/rotas/rota.decorator';
 import { ReceberNotificacaoAssinatura } from '../../aplicacao/casos-de-uso/receber-notificacao-assinatura.caso-de-uso';
 import { notificacaoAssinaturaInvalida } from '../../dominio/erros-assinatura';
@@ -28,6 +29,7 @@ export class WebhookAssinaturaControlador {
       registro.warn(
         'Notificação da assinatura com assinatura digital inválida.',
       );
+      avisarRecusaDeWebhook();
       throw notificacaoAssinaturaInvalida();
     }
     return { recebido: true };
