@@ -2,6 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 
 import type { Configuracao } from './configuracao/configuracao';
+import { ligarEncerramentoLimpo } from './encerramento-limpo';
 import { FiltroErros } from './erros/filtro-erros';
 import { PREFIXO_API } from './rotas/rota.decorator';
 import { AdaptadorSocketIo } from './tempo-real/adaptador-socketio';
@@ -22,5 +23,5 @@ export function configurarAplicacao(
   app.use(cookieParser());
   app.useGlobalFilters(new FiltroErros());
   app.useWebSocketAdapter(new AdaptadorSocketIo(app, configuracao.urlFrontend));
-  app.enableShutdownHooks();
+  ligarEncerramentoLimpo(app);
 }

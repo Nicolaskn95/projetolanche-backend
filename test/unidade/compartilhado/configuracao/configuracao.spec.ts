@@ -342,4 +342,28 @@ describe('lerConfiguracao', () => {
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),
     ).not.toThrow();
   });
+
+  describe('produção (RNF08)', () => {
+    const producao = {
+      ...ambienteValido,
+      NODE_ENV: 'production',
+      COOKIE_SEGURO: 'true',
+      URL_FRONTEND: 'https://exemplo.com.br',
+      URL_API_PUBLICA: 'https://api.exemplo.com.br',
+    };
+
+    it('sobe com HTTPS e cookie seguro', () => {
+      expect(() => lerConfiguracao(producao)).not.toThrow();
+    });
+
+    it.each([
+      ['COOKIE_SEGURO', 'false'],
+      ['URL_FRONTEND', 'http://exemplo.com.br'],
+      ['URL_API_PUBLICA', 'http://api.exemplo.com.br'],
+    ])('recusa a subida com %s=%s e diz a variável', (variavel, valor) => {
+      expect(() => lerConfiguracao({ ...producao, [variavel]: valor })).toThrow(
+        new RegExp(variavel),
+      );
+    });
+  });
 });

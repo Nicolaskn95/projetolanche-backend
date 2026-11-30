@@ -6,6 +6,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Imagem Docker do back-end, publicada no GitHub Container Registry na tag `v*` (RNF12).
+- Encerramento limpo por SIGTERM: os consumidores esperam o job em andamento por até 30 s e o processo sai com código 0 (RNF12).
+- Em produção, a subida é recusada sem HTTPS ou com cookie sem Secure (RNF08).
+
 ## [0.6.0] - 2026-11-29
 
 Etapa 6: Super Admin, planos e assinaturas.

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { problemasDeProducao } from './regras-producao';
+
 /**
  * Variáveis de ambiente usadas pela aplicação, lidas e validadas uma única vez, na subida
  * (ARQUITETURA.md, seção 9.2). Variáveis de etapas futuras entram aqui quando forem usadas.
@@ -94,6 +96,14 @@ const ambienteSchema = z
     EVOLUTION_URL_RETORNO: urlBaseSchema,
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
+    const problemas = problemasDeProducao({ ...variaveis });
+    for (const problema of problemas) {
+      contexto.addIssue({
+        code: 'custom',
+        path: [problema.variavel],
+        message: problema.mensagem,
+      });
+    }
     const credenciais = credenciaisSmtp(SMTP_USUARIO, SMTP_SENHA);
     if (credenciais === undefined) {
       contexto.addIssue({

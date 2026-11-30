@@ -13,6 +13,9 @@ import {
 
 const LIMITE_CONEXAO_MS = 1000;
 
+/** Quanto o desligamento espera um job em andamento terminar (SIGTERM, seção 11.47). */
+export const LIMITE_JOBS_MS = 30_000;
+
 /** O que o fechamento usa do Worker do BullMQ. */
 export interface WorkerFechavel {
   waitUntilReady(): Promise<unknown>;
@@ -21,12 +24,13 @@ export interface WorkerFechavel {
 
 /**
  * Fecha o worker sem travar o desligamento da aplicação: com o Redis acessível, espera os jobs
- * em andamento; fora do ar, o fechamento normal do BullMQ esperaria a conexão para sempre, então
+ * em andamento por até `limiteJobsMs` (depois disso fecha à força e o job volta à fila); fora do ar, o fechamento normal do BullMQ esperaria a conexão para sempre, então
  * fecha à força (o job interrompido volta à fila quando o Redis voltar).
  */
 export async function fecharWorker(
   worker: WorkerFechavel | undefined,
   limiteMs: number,
+  limiteJobsMs: number = LIMITE_JOBS_MS,
 ): Promise<void> {
   // Aplicação fechada antes de iniciar (sem onApplicationBootstrap): não há worker.
   if (worker === undefined) return;
@@ -37,7 +41,10 @@ export async function fecharWorker(
     () => true,
     () => false,
   );
-  await worker.close(!conectado);
+  if (!conectado) return worker.close(true);
+  await comTempoLimite(worker.close(false), limiteJobsMs).catch(() =>
+    worker.close(true),
+  );
 }
 
 /**
