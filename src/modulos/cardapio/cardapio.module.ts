@@ -26,6 +26,7 @@ import { GerirCategorias } from './aplicacao/casos-de-uso/gerir-categorias.caso-
 import { GerirGruposOpcoes } from './aplicacao/casos-de-uso/gerir-grupos-opcoes.caso-de-uso';
 import { GravacaoImagens } from '../../compartilhado/imagens/gravacao-imagens';
 import { ImagensModule } from '../../compartilhado/imagens/imagens.module';
+import { REFERENCIAS_IMAGENS_PRODUTOS } from '../../compartilhado/imagens/referencias-imagens.porta';
 import { TrocarFotoProduto } from './aplicacao/casos-de-uso/trocar-foto-produto.caso-de-uso';
 import { GerirProdutos } from './aplicacao/casos-de-uso/gerir-produtos.caso-de-uso';
 import { ObterCardapioPainel } from './aplicacao/casos-de-uso/obter-cardapio-painel.caso-de-uso';
@@ -61,6 +62,7 @@ import {
 } from './infraestrutura/saida/produtos.esquema';
 import { RepositorioCategoriasMongodb } from './infraestrutura/saida/repositorio-categorias.mongodb';
 import { RepositorioGruposOpcoesMongodb } from './infraestrutura/saida/repositorio-grupos-opcoes.mongodb';
+import { ReferenciasImagensProdutosMongodb } from './infraestrutura/saida/referencias-imagens-produtos.mongodb';
 import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-produtos.mongodb';
 
 /**
@@ -101,6 +103,11 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
       REPOSITORIO_PRODUTOS,
       MODELO_PRODUTOS,
       RepositorioProdutosMongodb,
+    ),
+    provedorRepositorio(
+      REFERENCIAS_IMAGENS_PRODUTOS,
+      MODELO_PRODUTOS,
+      ReferenciasImagensProdutosMongodb,
     ),
     {
       provide: GerirCategorias,
@@ -203,6 +210,6 @@ import { RepositorioProdutosMongodb } from './infraestrutura/saida/repositorio-p
       ) => new ServicoCardapioParaPedido(produtos, categorias, grupos),
     },
   ],
-  exports: [CARDAPIO_PARA_PEDIDO],
+  exports: [CARDAPIO_PARA_PEDIDO, REFERENCIAS_IMAGENS_PRODUTOS],
 })
 export class CardapioModule {}

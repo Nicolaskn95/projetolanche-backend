@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
 import { GravacaoImagens } from '../../compartilhado/imagens/gravacao-imagens';
 import { ImagensModule } from '../../compartilhado/imagens/imagens.module';
+import { REFERENCIAS_IMAGENS_LOJAS } from '../../compartilhado/imagens/referencias-imagens.porta';
 import { ConfigurarLoja } from './aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
 import { TrocarLogo } from './aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
@@ -24,6 +25,7 @@ import { ServicoLojasParaPedido } from './aplicacao/servico-lojas-para-pedido';
 import { ServicoLojasPublicas } from './aplicacao/servico-lojas-publicas';
 import { ConexaoWhatsappLojaMongodb } from './infraestrutura/saida/conexao-whatsapp-loja.mongodb';
 import { LojasParaAdministracaoMongodb } from './infraestrutura/saida/lojas-para-administracao.mongodb';
+import { ReferenciasImagensLojasMongodb } from './infraestrutura/saida/referencias-imagens-lojas.mongodb';
 import { SituacaoLojaMongodb } from './infraestrutura/saida/situacao-loja.mongodb';
 import { LojaControlador } from './infraestrutura/entrada/loja.controlador';
 import {
@@ -57,6 +59,11 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       CONEXAO_WHATSAPP_LOJA,
       MODELO_LOJAS,
       ConexaoWhatsappLojaMongodb,
+    ),
+    provedorRepositorio(
+      REFERENCIAS_IMAGENS_LOJAS,
+      MODELO_LOJAS,
+      ReferenciasImagensLojasMongodb,
     ),
     provedorRepositorio(SITUACAO_LOJA, MODELO_LOJAS, SituacaoLojaMongodb),
     provedorRepositorio(
@@ -103,6 +110,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
     CONEXAO_WHATSAPP_LOJA,
     SITUACAO_LOJA,
     LOJAS_PARA_ADMINISTRACAO,
+    REFERENCIAS_IMAGENS_LOJAS,
   ],
 })
 export class LojasModule {}

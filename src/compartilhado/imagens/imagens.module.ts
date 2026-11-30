@@ -41,6 +41,6 @@ import { ProcessamentoImagensSharp } from './processamento-imagens.sharp';
         ),
     },
   ],
-  exports: [GravacaoImagens],
+  exports: [GravacaoImagens, ARMAZENAMENTO_IMAGENS],
 })
 export class ImagensModule {}

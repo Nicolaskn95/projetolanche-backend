@@ -5,6 +5,7 @@ import { BancoModule } from './compartilhado/banco/banco.module';
 import { ConfiguracaoModule } from './compartilhado/configuracao/configuracao.module';
 import { CriptografiaModule } from './compartilhado/criptografia/criptografia.module';
 import { FilasModule } from './compartilhado/filas/filas.module';
+import { LimpezaImagensModule } from './compartilhado/imagens/limpeza-imagens.module';
 import { LimiteRequisicoesModule } from './compartilhado/limite-requisicoes/limite-requisicoes.module';
 import { TempoModule } from './compartilhado/tempo/tempo.module';
 import { TokensModule } from './compartilhado/tokens/tokens.module';
@@ -47,6 +48,7 @@ import { WhatsappModule } from './modulos/whatsapp/whatsapp.module';
     PagamentosModule,
     PedidosModule,
     WhatsappModule,
+    LimpezaImagensModule,
   ],
 })
 export class AppModule {}
