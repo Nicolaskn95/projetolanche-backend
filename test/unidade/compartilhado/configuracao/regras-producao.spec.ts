@@ -16,7 +16,10 @@ describe('problemasDeProducao (RNF08)', () => {
   it('recusa COOKIE_SEGURO=false e diz qual variável', () => {
     const problemas = problemasDeProducao({ ...seguro, COOKIE_SEGURO: false });
     expect(problemas).toEqual([
-      { variavel: 'COOKIE_SEGURO', mensagem: expect.stringContaining('true') },
+      {
+        variavel: 'COOKIE_SEGURO',
+        mensagem: expect.stringContaining('true') as unknown,
+      },
     ]);
   });
 

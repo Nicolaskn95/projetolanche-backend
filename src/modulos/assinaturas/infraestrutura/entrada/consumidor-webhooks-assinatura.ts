@@ -1,6 +1,5 @@
 import { Processor } from '@nestjs/bullmq';
 import {
-  Logger,
   type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
@@ -19,8 +18,6 @@ import { ProcessarNotificacaoAssinatura } from '../../aplicacao/casos-de-uso/pro
 import type { NotificacaoAssinatura } from '../../aplicacao/portas/cobranca-assinatura.porta';
 
 const LIMITE_CONEXAO_MS = 1000;
-
-const registro = new Logger('ConsumidorWebhooksAssinatura');
 
 /**
  * Consumidor da fila `webhooks-assinatura` (seção 11.41): job `notificacao-assinatura`. Mercado Pago

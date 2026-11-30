@@ -96,7 +96,7 @@ describe('EnviarMensagemStatus (RF07; seção 11.24)', () => {
   it('cliente anonimizado (WhatsApp nulo): nada é enviado', async () => {
     pedidos.pedidos[0] = {
       ...pedidos.pedidos[0],
-      cliente: { nome: 'Anonimizado', whatsapp: null as unknown as string },
+      cliente: { nome: 'Anonimizado', whatsapp: null },
     };
     expect(await caso.executar(ANA, 'pedido-1', 'novo')).toBeNull();
     expect(envio.envios).toEqual([]);

@@ -118,7 +118,7 @@ describe('erros inesperados no GlitchTip (RNF13, RNF09)', () => {
     try {
       await fila.add(
         'estornar-pagamento',
-        { tenantId: 'loja-1', pagamentoId: 'pag-1' } as DadosEstorno,
+        { tenantId: 'loja-1', pagamentoId: 'pag-1' },
         { attempts: 3, backoff: { type: 'fixed', delay: 10 } },
       );
       await glitchtip.esperarEventos(1, 8000);

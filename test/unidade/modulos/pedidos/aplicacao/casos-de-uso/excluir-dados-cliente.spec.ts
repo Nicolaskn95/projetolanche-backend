@@ -199,7 +199,9 @@ describe('ExcluirDadosCliente (RNF09, E7-1 a E7-3 a)', () => {
   it('repetir a exclusão responde CLIENTE_NAO_ENCONTRADO', async () => {
     await excluir.executar(ANA, carla);
 
-    const erro: unknown = await excluir.executar(ANA, carla).catch((e) => e);
+    const erro: unknown = await excluir
+      .executar(ANA, carla)
+      .catch((e: unknown) => e);
 
     expect(erro).toBeInstanceOf(ErroAplicacao);
     expect(erro).toMatchObject({ codigo: 'CLIENTE_NAO_ENCONTRADO' });
