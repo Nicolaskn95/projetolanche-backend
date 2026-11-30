@@ -45,4 +45,5 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     chaveApi: 'chave-evolution-teste',
     urlRetorno: 'http://api.teste',
   },
+  registroErrosDsn: null,
 };

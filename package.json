@@ -31,6 +31,7 @@
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/platform-socket.io": "^11.2.11",
     "@nestjs/websockets": "^11.2.11",
+    "@sentry/node": "11.20.0",
     "argon2": "^0.45.2",
     "bullmq": "^6.7.6",
     "cookie-parser": "^1.4.7",

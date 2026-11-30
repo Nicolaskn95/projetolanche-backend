@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -9,6 +10,7 @@ import {
   type Configuracao,
 } from './compartilhado/configuracao/configuracao';
 import { configurarAplicacao } from './compartilhado/configurar-aplicacao';
+import { ligarServicoDeErros } from './compartilhado/observabilidade/ligar-registro-erros';
 import { ligarObservabilidade } from './compartilhado/observabilidade/ligar-observabilidade';
 
 async function iniciar(): Promise<void> {
@@ -19,6 +21,7 @@ async function iniciar(): Promise<void> {
   });
   ligarObservabilidade(app, process);
   const configuracao = app.get<Configuracao>(CONFIGURACAO);
+  ligarServicoDeErros(configuracao, join(__dirname, '..'));
   configurarAplicacao(app, configuracao);
   await app.listen(configuracao.porta);
 }

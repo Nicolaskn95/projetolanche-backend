@@ -110,7 +110,25 @@ describe('lerConfiguracao', () => {
         chaveApi: 'chave-local-evolution',
         urlRetorno: 'http://host.docker.internal:3001',
       },
+      registroErrosDsn: null,
     });
+  });
+
+  it('REGISTRO_ERROS_DSN vazia ou ausente desliga o serviço de erros; com valor exige URL (RNF13)', () => {
+    expect(lerConfiguracao({ ...ambienteValido }).registroErrosDsn).toBeNull();
+    expect(
+      lerConfiguracao({ ...ambienteValido, REGISTRO_ERROS_DSN: '' })
+        .registroErrosDsn,
+    ).toBeNull();
+    expect(
+      lerConfiguracao({
+        ...ambienteValido,
+        REGISTRO_ERROS_DSN: 'https://chave@erros.exemplo.com/1',
+      }).registroErrosDsn,
+    ).toBe('https://chave@erros.exemplo.com/1');
+    expect(() =>
+      lerConfiguracao({ ...ambienteValido, REGISTRO_ERROS_DSN: 'não é url' }),
+    ).toThrow('REGISTRO_ERROS_DSN');
   });
 
   it.each([

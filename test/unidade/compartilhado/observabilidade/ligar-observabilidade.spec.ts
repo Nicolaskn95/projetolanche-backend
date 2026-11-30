@@ -41,10 +41,11 @@ describe('ligarObservabilidade', () => {
     expect(dev.escritas).toHaveLength(1);
   });
 
-  it('exceção não capturada encerra o processo com código 1', () => {
+  it('exceção não capturada encerra o processo com código 1, depois de descarregar o serviço de erros', async () => {
     const { ouvintes, saidas } = ligar('test');
     Logger.overrideLogger(false);
     ouvintes.get('uncaughtException')?.(new Error('x'));
+    await new Promise((ok) => setImmediate(ok));
     expect(saidas).toEqual([1]);
   });
 });

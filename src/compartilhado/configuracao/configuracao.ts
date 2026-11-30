@@ -94,6 +94,8 @@ const ambienteSchema = z
     EVOLUTION_URL: urlBaseSchema,
     EVOLUTION_CHAVE_API: textoObrigatorioSchema,
     EVOLUTION_URL_RETORNO: urlBaseSchema,
+    // Etapa 7 (seção 11.43): GlitchTip. Vazio ou ausente = desligado, sem chamada de rede.
+    REGISTRO_ERROS_DSN: textoOpcionalSchema.pipe(urlHttpSchema.nullable()),
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const problemas = problemasDeProducao({ ...variaveis });
@@ -207,6 +209,8 @@ export interface Configuracao {
   readonly mercadoPago: ConfiguracaoMercadoPago;
   readonly mercadoPagoAssinatura: ConfiguracaoMercadoPagoAssinatura;
   readonly evolution: ConfiguracaoEvolution;
+  /** DSN do projeto do back-end no GlitchTip (RNF13); `null` = serviço de erros desligado. Nunca em log. */
+  readonly registroErrosDsn: string | null;
 }
 
 /** Token de injeção da configuração já validada. */
@@ -274,6 +278,7 @@ export function lerConfiguracao(
       chaveApi: variaveis.EVOLUTION_CHAVE_API,
       urlRetorno: variaveis.EVOLUTION_URL_RETORNO,
     },
+    registroErrosDsn: variaveis.REGISTRO_ERROS_DSN,
   };
 }
 
