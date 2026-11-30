@@ -73,6 +73,7 @@ describe('LoggerJson', () => {
         fila: 'webhooks-pix',
         job: 'j1',
         superAdminId: 'adm',
+        clienteId: 'cli-1',
       }),
       'ConsumidorX',
     );
@@ -84,6 +85,7 @@ describe('LoggerJson', () => {
       'tenantId',
       'numeroPedido',
       'superAdminId',
+      'clienteId',
       'fila',
       'job',
     ]);

@@ -9,6 +9,7 @@ import {
 } from '../../compartilhado/configuracao/configuracao';
 import {
   FILA_ENVIO_EMAIL,
+  OPCOES_JOB_ENVIO_EMAIL,
   FILA_VENCIMENTO_ASSINATURAS,
   FILA_WEBHOOKS_ASSINATURA,
 } from '../../compartilhado/filas/filas';
@@ -89,7 +90,7 @@ import { RepositorioCobrancasAssinaturaMongodb } from './infraestrutura/saida/re
     BullModule.registerQueue(
       { name: FILA_VENCIMENTO_ASSINATURAS },
       { name: FILA_WEBHOOKS_ASSINATURA },
-      { name: FILA_ENVIO_EMAIL },
+      { name: FILA_ENVIO_EMAIL, defaultJobOptions: OPCOES_JOB_ENVIO_EMAIL },
     ),
     MongooseModule.forFeature([
       { name: MODELO_PLANOS, schema: planosEsquema },

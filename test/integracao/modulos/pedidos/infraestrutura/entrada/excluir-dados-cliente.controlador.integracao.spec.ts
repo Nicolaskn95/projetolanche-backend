@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { Types, type Connection, type Model } from 'mongoose';
+import request from 'supertest';
 import type { App } from 'supertest/types';
 import { getConnectionToken } from '@nestjs/mongoose';
 
@@ -92,6 +93,7 @@ describe('DELETE /api/painel/clientes/:clienteId (RNF09, E7-1 a E7-3 a; aplicaç
     clienteId: string,
     status: DocumentoPedido['status'],
     total = 3000,
+    motivoCancelamento: string | null = null,
   ): Promise<string> {
     sequencia += 1;
     const { id: _id, ...base } = pedidoDeTeste({
@@ -99,7 +101,8 @@ describe('DELETE /api/painel/clientes/:clienteId (RNF09, E7-1 a E7-3 a; aplicaç
       status,
       total,
       tipo: 'delivery',
-      tokenAcompanhamento: `token-${sequencia}`,
+      tokenAcompanhamento: `${'Ab_-'.repeat(10)}${String(sequencia).padStart(3, '0')}`,
+      motivoCancelamento,
       chaveIdempotencia: `chave-${sequencia}`,
     });
     const documento = await pedidos.create({
@@ -229,6 +232,34 @@ describe('DELETE /api/painel/clientes/:clienteId (RNF09, E7-1 a E7-3 a; aplicaç
       totalPedidos: 2,
       anonimizadoEm: expect.any(Date) as Date,
     });
+  });
+
+  it('G2: a página pública pelo token não mostra mais o motivo do cancelamento, só o status', async () => {
+    const cliente = await gravarCliente(tenantAna);
+    const motivo = 'Sem entrega para Zulmira';
+    const pedido = await gravarPedido(
+      tenantAna,
+      cliente,
+      'recusado',
+      3000,
+      motivo,
+    );
+    const { tokenAcompanhamento } = (await pedidos.findById(pedido).lean())!;
+    const pagina = () =>
+      request(app.getHttpServer()).get(
+        `/api/publico/lojas/lanche-exc-ana/pedidos/${tokenAcompanhamento}`,
+      );
+    expect((await pagina()).body).toMatchObject({ motivoCancelamento: motivo });
+
+    expect((await excluir(cliente)).status).toBe(204);
+
+    const depois = await pagina();
+    expect(depois.status).toBe(200);
+    expect(depois.body).toMatchObject({
+      status: 'recusado',
+      motivoCancelamento: null,
+    });
+    expect(await textoDaLoja(tenantAna)).not.toContain(motivo);
   });
 
   it.each([

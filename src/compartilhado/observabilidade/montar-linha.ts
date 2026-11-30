@@ -21,7 +21,8 @@ export function montarLinha({
   mensagem,
   campos,
 }: EntradaLinha): string {
-  const { tenantId, numeroPedido, superAdminId, fila, job, erro } = campos;
+  const { tenantId, numeroPedido, superAdminId, clienteId, fila, job, erro } =
+    campos;
   return JSON.stringify({
     instante: instante.toISOString(),
     nivel,
@@ -30,6 +31,7 @@ export function montarLinha({
     tenantId,
     numeroPedido,
     superAdminId,
+    clienteId,
     fila,
     job,
     erro,

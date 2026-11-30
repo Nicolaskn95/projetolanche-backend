@@ -132,6 +132,16 @@ export const OPCOES_PADRAO_JOB: DefaultJobOptions = {
   removeOnFail: 1000,
 };
 
+/**
+ * E-mails: as opções padrão, mas o job que falha de vez some do Redis em 1 hora. O padrão guarda
+ * os 1000 últimos para sempre, e o job de e-mail carrega o token e o texto da mensagem (RNF09,
+ * G3). Decisão técnica: 1 hora basta para ver a falha no log, e só esta fila muda.
+ */
+export const OPCOES_JOB_ENVIO_EMAIL: DefaultJobOptions = {
+  ...OPCOES_PADRAO_JOB,
+  removeOnFail: { age: 60 * 60 },
+};
+
 /** Expiração do PIX: 5 tentativas, a partir de 30 s (seção 11.20; suposição da seção 12.1). */
 export const OPCOES_JOB_EXPIRACAO_PIX: DefaultJobOptions = {
   ...OPCOES_PADRAO_JOB,

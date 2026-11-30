@@ -6,6 +6,7 @@ import {
   idJobExpiracao,
   JOBS_ESTORNOS_PIX,
   JOBS_WEBHOOKS_PIX,
+  OPCOES_JOB_ENVIO_EMAIL,
   OPCOES_JOB_ESTORNOS_PIX,
   OPCOES_JOB_EXPIRACAO_PIX,
   FILA_ESTORNOS_PIX,
@@ -158,5 +159,15 @@ describe('filas do WhatsApp (seção 11.26)', () => {
         erro: expect.objectContaining({ mensagem: 'Redis fora' }) as unknown,
       },
     ]);
+  });
+});
+
+describe('fila de e-mail (G3, RNF09)', () => {
+  it('mantém as tentativas padrão, mas o job que falha de vez some do Redis em 1 hora', () => {
+    expect(OPCOES_JOB_ENVIO_EMAIL).toEqual({
+      ...OPCOES_PADRAO_JOB,
+      removeOnFail: { age: 3600 },
+    });
+    expect(OPCOES_PADRAO_JOB.removeOnFail).toBe(1000);
   });
 });

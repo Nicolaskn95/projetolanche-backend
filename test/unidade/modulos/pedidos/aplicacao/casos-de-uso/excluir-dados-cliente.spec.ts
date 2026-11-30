@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-aplicacao';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { ServicoClientes } from '../../../../../../src/modulos/clientes/aplicacao/servico-clientes';
@@ -5,6 +7,7 @@ import { ExcluirDadosCliente } from '../../../../../../src/modulos/pedidos/aplic
 import { CuponsEmMemoria } from '../../../../../apoio/cupons-em-memoria';
 import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
 import { RepositorioPedidosMemoria } from '../../../../../apoio/pedidos-em-memoria';
+import { RegistroFalso } from '../../../../../apoio/registro.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import { RepositorioClientesMemoria } from '../../../../../apoio/repositorio-clientes.memoria';
 import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.falsa';
@@ -95,6 +98,34 @@ describe('ExcluirDadosCliente (RNF09, E7-1 a E7-3 a)', () => {
     expect(cupons.usos.usos).toHaveLength(1);
     expect(cupons.usos.usos[0]).not.toHaveProperty('clienteWhatsapp');
     expect(unidade.desfeitas).toBe(0);
+  });
+
+  it('RNF09 (G2): apaga também o motivo do cancelamento, mantendo o status', async () => {
+    gravar({ status: 'recusado', motivoCancelamento: 'Fora da área, Carla' });
+
+    await excluir.executar(ANA, carla);
+
+    expect(pedidos.pedidos[0]).toMatchObject({
+      status: 'recusado',
+      motivoCancelamento: null,
+    });
+  });
+
+  it('RNF13 (G4): registra a exclusão só com tenantId e o id do cliente, sem nome nem número', async () => {
+    gravar();
+    const registro = new RegistroFalso();
+    Logger.overrideLogger(registro);
+    try {
+      await excluir.executar(ANA, carla);
+    } finally {
+      Logger.overrideLogger(false);
+    }
+
+    expect(registro.infos).toHaveLength(1);
+    expect(registro.infos[0]).toContain(`"tenantId":"${ANA}"`);
+    expect(registro.infos[0]).toContain(`"clienteId":"${carla}"`);
+    expect(registro.infos[0]).not.toContain('Carla');
+    expect(registro.infos[0]).not.toContain('13999990000');
   });
 
   it('tudo roda dentro da unidade de trabalho', async () => {

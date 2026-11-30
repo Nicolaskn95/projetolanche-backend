@@ -11,6 +11,7 @@ export interface CamposRegistro {
   tenantId?: string;
   numeroPedido?: number;
   superAdminId?: string;
+  clienteId?: string;
   fila?: string;
   job?: string;
   erro?: ErroRegistrado;

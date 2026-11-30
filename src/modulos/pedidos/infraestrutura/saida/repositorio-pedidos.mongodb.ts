@@ -106,7 +106,7 @@ export class RepositorioPedidosMongodb
   }
 
   /**
-   * Os campos viram `null` com `$set` (e `itens.$[].observacao` em todos os itens), mantendo o
+   * O motivo do cancelamento também (G2: o lojista pode ter escrito o nome nele). Os campos viram `null` com `$set` (e `itens.$[].observacao` em todos os itens), mantendo o
    * resto do pedido (seção 11.45). Os ids são lidos na mesma transação, antes da gravação.
    */
   async anonimizarDoCliente(
@@ -120,6 +120,7 @@ export class RepositorioPedidosMongodb
         'cliente.nome': null,
         'cliente.whatsapp': null,
         endereco: null,
+        motivoCancelamento: null,
         'itens.$[].observacao': null,
       },
     });
