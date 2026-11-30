@@ -21,6 +21,7 @@
     "verificar-tipos": "tsc --noEmit -p tsconfig.json",
     "test": "jest --config jest.unidade.config.js",
     "test:integracao": "node --experimental-vm-modules --no-warnings=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.integracao.config.js --runInBand",
+    "test:desempenho": "ts-node --transpile-only test/desempenho/medir-carga.ts",
     "coverage": "jest --config jest.unidade.config.js --coverage"
   },
   "dependencies": {
