@@ -31,7 +31,7 @@ export class CuponsEmMemoria {
     await this.usos.inserir(tenantId, {
       cupomId: id,
       pedidoId: pedido.id,
-      clienteWhatsapp: pedido.cliente.whatsapp,
+      clienteWhatsapp: pedido.cliente.whatsapp ?? '',
       umUsoPorCliente: dados.umUsoPorCliente,
     });
     return { cupomId: id, codigo };

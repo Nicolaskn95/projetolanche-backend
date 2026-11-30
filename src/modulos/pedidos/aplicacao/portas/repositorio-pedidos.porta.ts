@@ -1,3 +1,4 @@
+import type { StatusPedido } from '../../../../contratos';
 import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { FiltroKanban } from '../../dominio/kanban';
@@ -47,6 +48,16 @@ export interface RepositorioPedidos {
     depoisDe: PosicaoCursor | null,
     limite: number,
   ): Promise<Pedido[]>;
+  /** Os status dos pedidos do cliente na loja, um por pedido; vazio sem pedidos (RNF09, E7-3 a). */
+  statusDoCliente(
+    tenantId: TenantId,
+    clienteId: string,
+  ): Promise<StatusPedido[]>;
+  /**
+   * Exclusão dos dados do cliente (RNF09, E7-2 a): nos pedidos do cliente na loja, `cliente.nome`,
+   * `cliente.whatsapp`, `endereco` e `itens[].observacao` viram `null`. Devolve os ids desses pedidos.
+   */
+  anonimizarDoCliente(tenantId: TenantId, clienteId: string): Promise<string[]>;
   /** Grava o pedido na loja. Chave já usada na loja: ChaveIdempotenciaJaUsada. */
   inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido>;
   /**

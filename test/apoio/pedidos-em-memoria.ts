@@ -14,7 +14,7 @@ import {
 } from '../../src/modulos/pedidos/dominio/mudanca-status';
 import type { SomaDoDia } from '../../src/modulos/pedidos/dominio/faturamento';
 import { dataCivilNoFuso } from '../../src/compartilhado/tempo/data-civil';
-import { FUSO_HORARIO_PADRAO } from '../../src/contratos';
+import { FUSO_HORARIO_PADRAO, type StatusPedido } from '../../src/contratos';
 import type { TotalDeEntregas } from '../../src/modulos/pedidos/dominio/contagem-entregas';
 import type { FiltroKanban } from '../../src/modulos/pedidos/dominio/kanban';
 import type {
@@ -74,6 +74,36 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
         .filter((p) => p.tenantId === tenantId && ids.includes(p.id))
         .map(semTenant),
     );
+  }
+
+  statusDoCliente(
+    tenantId: TenantId,
+    clienteId: string,
+  ): Promise<StatusPedido[]> {
+    return Promise.resolve(
+      this.pedidos
+        .filter((p) => p.tenantId === tenantId && p.clienteId === clienteId)
+        .map((p) => p.status),
+    );
+  }
+
+  anonimizarDoCliente(
+    tenantId: TenantId,
+    clienteId: string,
+  ): Promise<string[]> {
+    this.aoGravar();
+    const ids: string[] = [];
+    this.pedidos = this.pedidos.map((p) => {
+      if (p.tenantId !== tenantId || p.clienteId !== clienteId) return p;
+      ids.push(p.id);
+      return {
+        ...p,
+        cliente: { nome: null, whatsapp: null },
+        endereco: null,
+        itens: p.itens.map((item) => ({ ...item, observacao: null })),
+      };
+    });
+    return Promise.resolve(ids);
   }
 
   async inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido> {

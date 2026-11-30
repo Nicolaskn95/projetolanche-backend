@@ -53,6 +53,14 @@ export interface CuponsParaPedido {
     cupomId: string,
     pedidoId: string,
   ): Promise<void>;
+  /**
+   * Exclusão dos dados do cliente (RNF09, E7-2 a), dentro da unidade de trabalho: remove o WhatsApp
+   * dos usos desses pedidos da loja. O uso e a contagem do cupom ficam.
+   */
+  anonimizarUsos(
+    tenantId: TenantId,
+    pedidoIds: readonly string[],
+  ): Promise<void>;
 }
 
 export const CUPONS_PARA_PEDIDO = Symbol('CUPONS_PARA_PEDIDO');

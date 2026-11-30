@@ -12,11 +12,12 @@ import { paginaEmMemoria } from './pagina-em-memoria';
 export interface ClienteMemoria {
   readonly id: string;
   readonly tenantId: TenantId;
-  readonly whatsapp: string;
-  nome: string;
+  whatsapp: string | null;
+  nome: string | null;
   enderecos: EnderecoEntrega[];
   totalPedidos: number;
   ultimoPedidoEm: Date;
+  anonimizadoEm?: Date;
 }
 
 /** Clientes em memória, um por WhatsApp em cada loja, como o índice único do MongoDB. */
@@ -63,9 +64,28 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
 
   buscar(tenantId: TenantId, clienteId: string): Promise<Cliente | null> {
     const cliente = this.clientes.find(
-      (c) => c.tenantId === tenantId && c.id === clienteId,
+      (c) => c.tenantId === tenantId && c.id === clienteId && !anonimizado(c),
     );
     return Promise.resolve(cliente === undefined ? null : paraCliente(cliente));
+  }
+
+  anonimizar(
+    tenantId: TenantId,
+    clienteId: string,
+    instante: Date,
+  ): Promise<boolean> {
+    this.aoGravar();
+    const cliente = this.clientes.find(
+      (c) => c.tenantId === tenantId && c.id === clienteId && !anonimizado(c),
+    );
+    if (cliente === undefined) return Promise.resolve(false);
+    Object.assign(cliente, {
+      nome: null,
+      whatsapp: null,
+      enderecos: [],
+      anonimizadoEm: instante,
+    });
+    return Promise.resolve(true);
   }
 
   listarPagina(
@@ -73,7 +93,9 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
     depoisDe: PosicaoCursor | null,
     limite: number,
   ): Promise<Cliente[]> {
-    const daLoja = this.clientes.filter((c) => c.tenantId === tenantId);
+    const daLoja = this.clientes.filter(
+      (c) => c.tenantId === tenantId && !anonimizado(c),
+    );
     return Promise.resolve(
       paginaEmMemoria(daLoja, (c) => c.ultimoPedidoEm, depoisDe, limite).map(
         paraCliente,
@@ -88,6 +110,10 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
   }
 }
 
+function anonimizado({ anonimizadoEm }: ClienteMemoria): boolean {
+  return anonimizadoEm !== undefined;
+}
+
 function paraCliente({
   id,
   nome,
@@ -95,5 +121,11 @@ function paraCliente({
   totalPedidos,
   ultimoPedidoEm,
 }: ClienteMemoria): Cliente {
-  return { id, nome, whatsapp, totalPedidos, ultimoPedidoEm };
+  return {
+    id,
+    nome: nome ?? '',
+    whatsapp: whatsapp ?? '',
+    totalPedidos,
+    ultimoPedidoEm,
+  };
 }

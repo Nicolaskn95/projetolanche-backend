@@ -23,6 +23,14 @@ export class ServicoClientes implements Clientes {
     });
   }
 
+  anonimizar(
+    tenantId: TenantId,
+    clienteId: string,
+    instante: Date,
+  ): Promise<boolean> {
+    return this.repositorio.anonimizar(tenantId, clienteId, instante);
+  }
+
   async obter(
     tenantId: TenantId,
     clienteId: string,

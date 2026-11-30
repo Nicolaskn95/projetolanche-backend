@@ -91,6 +91,20 @@ describe('EnviarMensagemEntregador (RF28; seção 11.25)', () => {
     expect(envio.envios).toEqual([]);
   });
 
+  it.each([
+    { nome: null, whatsapp: null },
+    { nome: 'Carla', whatsapp: null },
+    { nome: null, whatsapp: '13999990000' },
+  ])(
+    'dados do cliente excluídos (%j, RNF09): nada é enviado',
+    async (cliente) => {
+      pedidos.pedidos[0] = { ...pedidos.pedidos[0], cliente };
+
+      expect(await caso.executar(ANA, 'pedido-1')).toBeNull();
+      expect(envio.envios).toEqual([]);
+    },
+  );
+
   it('pedido de outra loja não é lido nem enviado (RNF14)', async () => {
     expect(await caso.executar(BETO, 'pedido-1')).toBeNull();
     expect(envio.envios).toEqual([]);

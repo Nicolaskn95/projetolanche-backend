@@ -23,10 +23,19 @@ export interface RepositorioClientes {
     whatsapp: string,
     pedido: PedidoDoCliente,
   ): Promise<string>;
-  /** O cliente da loja com o id; `null` se não existir nela (cliente de outra loja, RNF14). */
+  /** O cliente da loja com o id; `null` se não existir nela (cliente de outra loja, RNF14) ou se foi anonimizado. */
   buscar(tenantId: TenantId, clienteId: string): Promise<Cliente | null>;
   /**
-   * Até `limite` clientes da loja, do último pedido mais recente para o mais antigo (`_id` decrescente
+   * Anonimiza o cliente da loja (RNF09): nome e WhatsApp `null`, sem endereços, `anonimizadoEm` no
+   * instante; contadores e datas ficam. `false` se não existe na loja ou já está anonimizado.
+   */
+  anonimizar(
+    tenantId: TenantId,
+    clienteId: string,
+    instante: Date,
+  ): Promise<boolean>;
+  /**
+   * Até `limite` clientes da loja (os anonimizados não entram), do último pedido mais recente para o mais antigo (`_id` decrescente
    * desempata), os que vêm depois da posição (a primeira página com `null`; RF13).
    */
   listarPagina(

@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 
-/** Códigos de erro das etapas 0 a 6. Novos códigos são acrescentados aqui a cada etapa. */
+/** Códigos de erro das etapas 0 a 7. Novos códigos são acrescentados aqui a cada etapa. */
 export const CODIGOS_ERRO = [
   // Genéricos
   'VALIDACAO',
@@ -70,6 +70,8 @@ export const CODIGOS_ERRO = [
   // Etapa 6, segunda versão (respostas E6-6 (a) e E6-11 (a), seção 12.10)
   'ASSINATURA_JA_AUTORIZADA',
   'PIX_DESATIVADO_PLATAFORMA',
+  // Etapa 7 - Exclusão dos dados do cliente (RNF09; respostas E7-1 a E7-3 (a), seção 12.12)
+  'CLIENTE_COM_PEDIDO_EM_ANDAMENTO',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -87,7 +89,8 @@ export type CodigoErro = z.infer<typeof codigoErroSchema>;
  * - 404: recurso inexistente ou de outra loja (nunca se revela que existe em outra loja).
  * - 409: conflito com o estado atual (unicidade, recurso em uso). Etapa 6: `ASSINATURA_JA_AUTORIZADA` (assinar
  *        com uma assinatura já autorizada, E6-6 (a)) e `PIX_DESATIVADO_PLATAFORMA` (conectar o PIX com o PIX da
- *        plataforma desligado pelo Super Admin, E6-11 (a)).
+ *        plataforma desligado pelo Super Admin, E6-11 (a)). Etapa 7: `CLIENTE_COM_PEDIDO_EM_ANDAMENTO` (excluir os
+ *        dados de um cliente com pedido fora de Concluído, Recusado ou Cancelado, E7-3 (a)).
  * - 422: entrada bem formada que viola uma regra de negócio.
  * - 503 (etapa 3): o provedor PIX não respondeu ou falhou; repetir a mesma requisição é seguro.
  *        Etapa 4: idem para a Evolution API (`WHATSAPP_INDISPONIVEL`). Etapa 6: idem para a cobrança da
@@ -143,6 +146,7 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   PAINEL_SOMENTE_LEITURA: 403,
   ASSINATURA_JA_AUTORIZADA: 409,
   PIX_DESATIVADO_PLATAFORMA: 409,
+  CLIENTE_COM_PEDIDO_EM_ANDAMENTO: 409,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

@@ -1,3 +1,4 @@
+import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { converterExistentes } from '../../../../compartilhado/banco/converter-existentes';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import type { EnderecoEntrega } from '../../../../contratos';
@@ -67,8 +68,33 @@ export class RepositorioClientesMongodb
   }
 
   async buscar(tenantId: TenantId, clienteId: string): Promise<Cliente | null> {
-    const documento = await this.modelo.findOne({ _id: clienteId, tenantId });
+    const documento = await this.modelo.findOne({
+      _id: clienteId,
+      tenantId,
+      anonimizadoEm: null,
+    });
     return converterSeExiste(documento, paraCliente);
+  }
+
+  /** Só o cliente ainda não anonimizado: o filtro `anonimizadoEm: null` faz a repetição devolver `false`. */
+  async anonimizar(
+    tenantId: TenantId,
+    clienteId: string,
+    instante: Date,
+  ): Promise<boolean> {
+    return atualizouUmDocumento(
+      await this.modelo.updateOne(
+        { _id: clienteId, tenantId, anonimizadoEm: null },
+        {
+          $set: {
+            nome: null,
+            whatsapp: null,
+            enderecos: [],
+            anonimizadoEm: instante,
+          },
+        },
+      ),
+    );
   }
 
   /** Pelo índice `{ tenantId, ultimoPedidoEm, _id }` (seção 4.7), os dois decrescentes. */
@@ -78,7 +104,11 @@ export class RepositorioClientesMongodb
     limite: number,
   ): Promise<Cliente[]> {
     const documentos = await this.modelo
-      .find({ tenantId, ...filtroDepoisDe('ultimoPedidoEm', depoisDe) })
+      .find({
+        tenantId,
+        anonimizadoEm: null,
+        ...filtroDepoisDe('ultimoPedidoEm', depoisDe),
+      })
       .sort({ ultimoPedidoEm: -1, _id: -1 })
       .limit(limite);
     return converterExistentes(documentos, paraCliente);

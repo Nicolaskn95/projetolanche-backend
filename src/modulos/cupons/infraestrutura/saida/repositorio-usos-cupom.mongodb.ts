@@ -45,6 +45,16 @@ export class RepositorioUsosCupomMongodb
     );
   }
 
+  async removerWhatsappDosPedidos(
+    tenantId: TenantId,
+    pedidoIds: readonly string[],
+  ): Promise<void> {
+    await this.modelo.updateMany(
+      { tenantId, pedidoId: { $in: pedidoIds } },
+      { $unset: { clienteWhatsapp: '' } },
+    );
+  }
+
   async removerDoCupom(tenantId: TenantId, cupomId: string): Promise<void> {
     await this.modelo.deleteMany({ tenantId, cupomId });
   }

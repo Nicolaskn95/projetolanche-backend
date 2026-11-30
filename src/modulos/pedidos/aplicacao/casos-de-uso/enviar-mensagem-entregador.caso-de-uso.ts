@@ -25,12 +25,15 @@ export class EnviarMensagemEntregador {
   ): Promise<ResultadoMensagemStatus | null> {
     const pedido = await this.pedidos.buscar(tenantId, pedidoId);
     if (pedido === null || pedido.entregador === null) return null;
-    if (pedido.endereco === null) return null;
+    const { nome, whatsapp } = pedido.cliente;
+    if (pedido.endereco === null || nome === null || whatsapp === null) {
+      return null;
+    }
     const loja = await this.lojas.obter(tenantId);
     const texto = textoDaMensagemEntregador({
       loja: loja.nome,
       numero: pedido.numero,
-      cliente: pedido.cliente,
+      cliente: { nome, whatsapp },
       endereco: pedido.endereco,
       formaPagamento: pedido.formaPagamento,
       total: pedido.total,

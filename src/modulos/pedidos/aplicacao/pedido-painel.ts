@@ -4,6 +4,14 @@ import { acoesDoLojista } from '../dominio/maquina-estados';
 import type { PagamentoPixDoPedido } from '../dominio/pagamento-do-pedido';
 import type { Pedido } from '../dominio/pedido';
 
+/** `null` depois da exclusão dos dados do cliente (RNF09, seção 11.45). */
+export function clientePainelDoPedido({
+  nome,
+  whatsapp,
+}: Pedido['cliente']): PedidoPainel['cliente'] {
+  return nome === null || whatsapp === null ? null : { nome, whatsapp };
+}
+
 /**
  * O pedido como o lojista o vê no Kanban (RF09): cliente, itens com observações, endereço, forma de
  * pagamento e troco a levar (seção 5.3), a situação do PIX (RF10, seção 11.16) e as ações
@@ -21,7 +29,7 @@ export function pedidoPainelDe(
     status,
     tipo,
     criadoEm: pedido.criadoEm.toISOString(),
-    cliente: { ...cliente },
+    cliente: clientePainelDoPedido(cliente),
     itens: [...pedido.itens],
     endereco,
     total,

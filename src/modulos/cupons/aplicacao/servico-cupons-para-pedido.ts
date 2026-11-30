@@ -105,6 +105,13 @@ export class ServicoCuponsParaPedido implements CuponsParaPedido {
     }
   }
 
+  anonimizarUsos(
+    tenantId: TenantId,
+    pedidoIds: readonly string[],
+  ): Promise<void> {
+    return this.usos.removerWhatsappDosPedidos(tenantId, pedidoIds);
+  }
+
   /** O uso do cliente só é consultado quando pesa: com WhatsApp e cupom de um uso por cliente. */
   private async avaliarLido(
     tenantId: TenantId,

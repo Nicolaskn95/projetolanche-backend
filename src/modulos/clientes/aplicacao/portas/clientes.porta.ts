@@ -26,6 +26,16 @@ export interface Clientes {
   ): Promise<string>;
   /** O cliente da loja com o id, como o painel o vê; `null` se não existir nela (RNF14). */
   obter(tenantId: TenantId, clienteId: string): Promise<ClientePainel | null>;
+  /**
+   * Exclusão dos dados (RNF09, E7-2 a): apaga nome, WhatsApp e endereços do cliente da loja e
+   * grava `anonimizadoEm`. `false` se o cliente não existe na loja ou já foi anonimizado. Chamada
+   * dentro da unidade de trabalho da exclusão.
+   */
+  anonimizar(
+    tenantId: TenantId,
+    clienteId: string,
+    instante: Date,
+  ): Promise<boolean>;
 }
 
 export const CLIENTES = Symbol('CLIENTES');

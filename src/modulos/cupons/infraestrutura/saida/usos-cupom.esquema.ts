@@ -8,7 +8,8 @@ export interface DocumentoUsoCupom {
   tenantId: Types.ObjectId;
   cupomId: Types.ObjectId;
   pedidoId: Types.ObjectId;
-  clienteWhatsapp: string;
+  /** Ausente depois da exclusão dos dados do cliente (RNF09, etapa 7). */
+  clienteWhatsapp?: string;
   umUsoPorCliente: boolean;
 }
 
@@ -19,7 +20,7 @@ export const usosCupomEsquema = new Schema<DocumentoUsoCupom>(
     tenantId: id,
     cupomId: id,
     pedidoId: id,
-    clienteWhatsapp: { type: String, required: true },
+    clienteWhatsapp: { type: String },
     umUsoPorCliente: { type: Boolean, required: true },
   },
   { collection: COLECAO_USOS_CUPOM, versionKey: false },
@@ -29,9 +30,15 @@ export const usosCupomEsquema = new Schema<DocumentoUsoCupom>(
 usosCupomEsquema.index({ tenantId: 1, pedidoId: 1 }, { unique: true });
 /**
  * Um uso por cliente (seção 5.5), só nos usos de cupom com a opção: barra dois pedidos simultâneos
- * do mesmo cliente. A última chave, `clienteWhatsapp`, identifica o índice (traduzirChaveDuplicada).
+ * do mesmo cliente; os usos anonimizados (sem `clienteWhatsapp`, RNF09) ficam fora dele. A última chave, `clienteWhatsapp`, identifica o índice (traduzirChaveDuplicada).
  */
 usosCupomEsquema.index(
   { tenantId: 1, cupomId: 1, clienteWhatsapp: 1 },
-  { unique: true, partialFilterExpression: { umUsoPorCliente: true } },
+  {
+    unique: true,
+    partialFilterExpression: {
+      umUsoPorCliente: true,
+      clienteWhatsapp: { $type: 'string' },
+    },
+  },
 );

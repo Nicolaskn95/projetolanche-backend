@@ -5,7 +5,7 @@ import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-du
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
 import { entidadeDaLoja } from '../../../../compartilhado/banco/entidade-da-loja';
 import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-da-loja';
-import { FUSO_HORARIO_PADRAO } from '../../../../contratos';
+import { FUSO_HORARIO_PADRAO, type StatusPedido } from '../../../../contratos';
 import { filtroDepoisDe } from '../../../../compartilhado/paginacao/filtro-depois-de';
 import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
@@ -92,6 +92,38 @@ export class RepositorioPedidosMongodb
       .sort({ criadoEm: -1, _id: -1 })
       .limit(limite);
     return documentos.map(paraPedido);
+  }
+
+  /** Pelo índice `{ tenantId, clienteId, criadoEm, _id }` (seção 4.10); só o status é lido. */
+  async statusDoCliente(
+    tenantId: TenantId,
+    clienteId: string,
+  ): Promise<StatusPedido[]> {
+    const documentos = await this.modelo
+      .find({ tenantId, clienteId })
+      .select('status');
+    return documentos.map(({ status }) => status);
+  }
+
+  /**
+   * Os campos viram `null` com `$set` (e `itens.$[].observacao` em todos os itens), mantendo o
+   * resto do pedido (seção 11.45). Os ids são lidos na mesma transação, antes da gravação.
+   */
+  async anonimizarDoCliente(
+    tenantId: TenantId,
+    clienteId: string,
+  ): Promise<string[]> {
+    const filtro = { tenantId, clienteId };
+    const documentos = await this.modelo.find(filtro).select('_id');
+    await this.modelo.updateMany(filtro, {
+      $set: {
+        'cliente.nome': null,
+        'cliente.whatsapp': null,
+        endereco: null,
+        'itens.$[].observacao': null,
+      },
+    });
+    return documentos.map(({ _id }) => _id.toHexString());
   }
 
   /** O índice único identificado pela última chave, `chaveIdempotencia` (ARQUITETURA.md, 11.10). */

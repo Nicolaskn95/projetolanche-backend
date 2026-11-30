@@ -9,6 +9,9 @@
  * (seção 11.31).
  *
  * Regras completas: ARQUITETURA.md, seção 11.30 (arquitetura/contratos-etapa-5.md).
+ *
+ * Etapa 7, segunda versão (29/11): `rotaExcluirDadosCliente` (RNF09, seção 11.45). O cliente excluído
+ * (`anonimizadoEm` preenchido) não aparece em `rotaListarClientes` nem em `rotaListarPedidosCliente`.
  */
 import { z } from 'zod';
 
@@ -118,4 +121,35 @@ export const rotaListarPedidosCliente = {
   entrada: { parametros: parametrosClienteSchema, consulta: paginaEntradaSchema },
   saida: { status: 200, corpo: historicoPedidosClienteSchema },
   erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'CLIENTE_NAO_ENCONTRADO'],
+} as const satisfies DefinicaoRota;
+
+// ---------------------------------------------------------------------------
+// Etapa 7 - Exclusão dos dados do cliente (RNF09; respostas E7-1, E7-2 e E7-3 (a), seção 12.12)
+// Regras completas: ARQUITETURA.md, seção 11.45 (arquitetura/contratos-etapa-7.md).
+// ---------------------------------------------------------------------------
+
+/** Mensagem de `CLIENTE_COM_PEDIDO_EM_ANDAMENTO` (resposta E7-3 (a)). */
+export const MENSAGEM_CLIENTE_COM_PEDIDO_EM_ANDAMENTO =
+  'Este cliente tem pedido em andamento. Exclua os dados depois que ele terminar.';
+
+export const rotaExcluirDadosCliente = {
+  metodo: 'DELETE',
+  caminho: '/api/painel/clientes/:clienteId',
+  acesso: 'lojista',
+  descricao:
+    'Exclui os dados do cliente a pedido dele (RNF09; o lojista é o controlador, E7-1 (a)). Numa única transação, ' +
+    'apaga do cliente o nome, o WhatsApp e os endereços; dos pedidos dele, o nome, o WhatsApp, o endereço de ' +
+    'entrega e as observações dos itens; dos usos de cupom desses pedidos, o WhatsApp (E7-2 (a)). Os pedidos ' +
+    'ficam com número, itens, valores, pagamento, status e datas, e o cliente sai das listas. Recusada com ' +
+    'CLIENTE_COM_PEDIDO_EM_ANDAMENTO enquanto houver pedido fora de `concluido`, `recusado` e `cancelado`; ' +
+    'permitida com o painel somente leitura (E7-3 (a)), por isso não lista ERROS_ROTA_ALTERACAO_PAINEL. ' +
+    'Cliente inexistente, de outra loja ou já excluído: CLIENTE_NAO_ENCONTRADO.',
+  entrada: { parametros: parametrosClienteSchema },
+  saida: { status: 204 },
+  erros: [
+    ...ERROS_ROTA_AUTENTICADA,
+    'VALIDACAO',
+    'CLIENTE_NAO_ENCONTRADO',
+    'CLIENTE_COM_PEDIDO_EM_ANDAMENTO',
+  ],
 } as const satisfies DefinicaoRota;

@@ -72,7 +72,7 @@ export class GravacaoPedido {
           instante,
         }),
       );
-      await this.reservarCupom(tenantId, pedido, instante);
+      await this.reservarCupom(tenantId, pedido, cliente.whatsapp, instante);
       if (cobranca !== null) await this.registrar(tenantId, pedido, cobranca);
       return pedido;
     });
@@ -81,7 +81,8 @@ export class GravacaoPedido {
   /** Reserva recusada (cupom editado, esgotado ou já usado pelo cliente): lança e desfaz tudo. */
   private async reservarCupom(
     tenantId: TenantId,
-    { id, cupom, cliente, subtotal, desconto }: Pedido,
+    { id, cupom, subtotal, desconto }: Pedido,
+    whatsapp: string,
     instante: Date,
   ): Promise<void> {
     if (cupom === null) return;
@@ -90,7 +91,7 @@ export class GravacaoPedido {
       {
         cupomId: cupom.cupomId,
         pedidoId: id,
-        whatsapp: cliente.whatsapp,
+        whatsapp,
         subtotal,
         desconto,
       },

@@ -7,7 +7,11 @@ import {
 
 /** Usos de cupom em memória, com os dois índices únicos da seção 4.15 (o de cliente, parcial). */
 export class RepositorioUsosCupomMemoria implements RepositorioUsosCupom {
-  usos: (UsoCupom & { readonly tenantId: TenantId })[] = [];
+  /** `clienteWhatsapp` ausente: uso anonimizado (RNF09), fora do índice parcial de cliente. */
+  usos: (Omit<UsoCupom, 'clienteWhatsapp'> & {
+    readonly tenantId: TenantId;
+    clienteWhatsapp?: string;
+  })[] = [];
 
   clienteJaUsou(
     tenantId: TenantId,
@@ -36,6 +40,7 @@ export class RepositorioUsosCupomMemoria implements RepositorioUsosCupom {
       (u) =>
         uso.umUsoPorCliente &&
         u.umUsoPorCliente &&
+        u.clienteWhatsapp !== undefined &&
         u.cupomId === uso.cupomId &&
         u.clienteWhatsapp === uso.clienteWhatsapp,
     );
@@ -52,12 +57,24 @@ export class RepositorioUsosCupomMemoria implements RepositorioUsosCupom {
     );
   }
 
+  removerWhatsappDosPedidos(
+    tenantId: TenantId,
+    pedidoIds: readonly string[],
+  ): Promise<void> {
+    for (const uso of this.usos) {
+      if (uso.tenantId === tenantId && pedidoIds.includes(uso.pedidoId)) {
+        delete uso.clienteWhatsapp;
+      }
+    }
+    return Promise.resolve();
+  }
+
   removerDoCupom(tenantId: TenantId, cupomId: string): Promise<void> {
     this.remover((u) => u.tenantId === tenantId && u.cupomId === cupomId);
     return Promise.resolve();
   }
 
-  private remover(alvo: (uso: UsoCupom & { tenantId: TenantId }) => boolean) {
+  private remover(alvo: (uso: (typeof this.usos)[number]) => boolean) {
     const antes = this.usos.length;
     this.usos = this.usos.filter((u) => !alvo(u));
     return antes - this.usos.length;

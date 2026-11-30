@@ -33,6 +33,7 @@ import {
   MODELO_CUPONS,
   cuponsEsquema,
 } from './infraestrutura/saida/cupons.esquema';
+import { IndicesUsosCupomMongodb } from './infraestrutura/saida/indices-usos-cupom.mongodb';
 import { RepositorioCuponsMongodb } from './infraestrutura/saida/repositorio-cupons.mongodb';
 import { RepositorioUsosCupomMongodb } from './infraestrutura/saida/repositorio-usos-cupom.mongodb';
 import {
@@ -54,6 +55,7 @@ import {
   ],
   controllers: [CuponsControlador, CuponsPublicoControlador],
   providers: [
+    IndicesUsosCupomMongodb,
     provedorRepositorio(
       REPOSITORIO_CUPONS,
       MODELO_CUPONS,

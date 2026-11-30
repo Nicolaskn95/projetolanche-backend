@@ -194,7 +194,10 @@ export const itemPedidoSchema = z.object({
   /** Preço base do produto no momento da compra, em centavos. */
   precoUnitario: centavosSchema,
   quantidade: z.number().int().min(1).max(QUANTIDADE_MAXIMA_POR_ITEM),
-  /** Ex: "tirar picles" (RF03). */
+  /**
+   * Ex: "tirar picles" (RF03). Etapa 7: `null` também depois da exclusão dos dados do cliente (RNF09,
+   * seção 11.45).
+   */
   observacao: z.string().nullable(),
   /** Na ordem dos grupos do produto e, dentro do grupo, na ordem das opções. */
   opcoes: z.array(opcaoItemPedidoSchema),
@@ -292,12 +295,21 @@ export const pedidoPainelSchema = z.object({
   tipo: tipoEntregaSchema,
   /** Ordena os cartões dentro da coluna. */
   criadoEm: dataHoraSchema,
-  cliente: z.object({
-    nome: z.string(),
-    whatsapp: telefoneSchema,
-  }),
+  /**
+   * Cópia do nome e do WhatsApp do checkout. Etapa 7: `null` depois da exclusão dos dados do cliente
+   * (RNF09, E7-2 (a), seção 11.45); a tela mostra "Dados do cliente excluídos".
+   */
+  cliente: z
+    .object({
+      nome: z.string(),
+      whatsapp: telefoneSchema,
+    })
+    .nullable(),
   itens: z.array(itemPedidoSchema).min(1),
-  /** Cópia do endereço no Delivery; `null` na Retirada. */
+  /**
+   * Cópia do endereço no Delivery; `null` na Retirada. Etapa 7: `null` também depois da exclusão dos dados do
+   * cliente (RNF09, seção 11.45).
+   */
   endereco: enderecoEntregaSchema.nullable(),
   /** subtotal - desconto + taxa de entrega (seção 5.2); base do troco. */
   total: centavosSchema,

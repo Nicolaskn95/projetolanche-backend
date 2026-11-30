@@ -17,6 +17,18 @@ const ENDERECO = {
 } as const;
 
 describe('pedidoPainelDe (RF09)', () => {
+  it.each([
+    [{ nome: null, whatsapp: null }, null],
+    [{ nome: 'Carla', whatsapp: null }, null],
+    [{ nome: null, whatsapp: '13999990000' }, null],
+    [
+      { nome: 'Carla', whatsapp: '13999990000' },
+      { nome: 'Carla', whatsapp: '13999990000' },
+    ],
+  ])('cliente %j sai como %j (dados excluídos, RNF09)', (cliente, esperado) => {
+    expect(pedidoPainelDe(pedido({ cliente }), null).cliente).toEqual(esperado);
+  });
+
   it('cliente, itens, endereço, pagamento sem troco e as ações do status', () => {
     expect(pedidoPainelDe(pedido(), null)).toEqual({
       id: 'pedido-1',

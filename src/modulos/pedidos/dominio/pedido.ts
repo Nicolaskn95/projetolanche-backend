@@ -131,8 +131,14 @@ export interface EntregadorDoPedido {
 export interface PedidoNovo {
   readonly numero: number;
   readonly clienteId: string;
-  /** Cópia do nome e do WhatsApp informados no checkout (RF04). */
-  readonly cliente: { readonly nome: string; readonly whatsapp: string };
+  /**
+   * Cópia do nome e do WhatsApp informados no checkout (RF04); `null` nos dois depois da exclusão
+   * dos dados do cliente (RNF09).
+   */
+  readonly cliente: {
+    readonly nome: string | null;
+    readonly whatsapp: string | null;
+  };
   readonly itens: readonly ItemPedido[];
   readonly tipo: TipoEntrega;
   /** Obrigatório no Delivery, `null` na Retirada. */

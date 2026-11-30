@@ -43,7 +43,7 @@ export interface DocumentoPedido {
   tenantId: Types.ObjectId;
   numero: number;
   clienteId: Types.ObjectId;
-  cliente: { nome: string; whatsapp: string };
+  cliente: { nome: string | null; whatsapp: string | null };
   itens: DocumentoItemPedido[];
   tipo: TipoEntrega;
   endereco: EnderecoEntrega | null;
@@ -129,7 +129,10 @@ export const pedidosEsquema = new Schema<DocumentoPedido>(
     tenantId: id,
     numero: inteiro,
     clienteId: id,
-    cliente: new Schema({ nome: texto, whatsapp: texto }, SEM_ID),
+    cliente: new Schema(
+      { nome: textoOpcional, whatsapp: textoOpcional },
+      SEM_ID,
+    ),
     itens: { type: [itemPedidoEsquema], required: true },
     tipo: { type: String, enum: TIPOS_ENTREGA, required: true },
     endereco: { type: enderecoEsquema, default: null },
