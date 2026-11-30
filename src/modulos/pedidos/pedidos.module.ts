@@ -89,6 +89,7 @@ import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
 import { ObterFaturamentoMes } from './aplicacao/casos-de-uso/obter-faturamento-mes.caso-de-uso';
 import { ContarEntregasPorEntregador } from './aplicacao/casos-de-uso/contar-entregas-por-entregador.caso-de-uso';
 import { ExcluirDadosCliente } from './aplicacao/casos-de-uso/excluir-dados-cliente.caso-de-uso';
+import { ReaplicarExclusoes } from './aplicacao/casos-de-uso/reaplicar-exclusoes.caso-de-uso';
 import { ListarPedidosCliente } from './aplicacao/casos-de-uso/listar-pedidos-cliente.caso-de-uso';
 import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
@@ -571,6 +572,23 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         unidade: UnidadeTrabalho,
         relogio: Relogio,
       ) => new ExcluirDadosCliente(clientes, pedidos, cupons, unidade, relogio),
+    },
+    {
+      provide: ReaplicarExclusoes,
+      inject: [
+        CLIENTES,
+        REPOSITORIO_PEDIDOS,
+        CUPONS_PARA_PEDIDO,
+        UNIDADE_TRABALHO,
+        RELOGIO,
+      ],
+      useFactory: (
+        clientes: Clientes,
+        pedidos: RepositorioPedidos,
+        cupons: CuponsParaPedido,
+        unidade: UnidadeTrabalho,
+        relogio: Relogio,
+      ) => new ReaplicarExclusoes(clientes, pedidos, cupons, unidade, relogio),
     },
     {
       provide: RecusarPedido,

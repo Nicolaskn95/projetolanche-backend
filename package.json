@@ -11,6 +11,7 @@
     "build": "nest build",
     "criar-super-admin": "node dist/criar-super-admin",
     "limpar-imagens-orfas": "node dist/limpar-imagens-orfas",
+    "reaplicar-exclusoes": "node dist/reaplicar-exclusoes",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
