@@ -4,5 +4,4 @@ API do Projeto Lanche (Nest.js, MongoDB, Redis).
 
 ## Implantação
 
-- [Guia do dono: implantação de produção, serviço por serviço](implantacao/guia-do-dono.md)
-- [Roteiro de restauração do backup](implantacao/backup/restauracao.md)
+Os arquivos de produção (pasta `implantacao/`, com o guia do dono e o roteiro de restauração do backup) ficam só na máquina do dono e não são versionados.
