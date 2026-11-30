@@ -21,3 +21,6 @@ target/
 build/
 *.tsbuildinfo
 implantacao/simulacao/raiz-apoio.crt
+
+# Arquivos de producao ficam so na maquina do dono (nao vao para o GitHub)
+implantacao/
