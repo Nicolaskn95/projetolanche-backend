@@ -1052,7 +1052,7 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
         simulado.recebidas.filter(({ caminho }) => caminho.includes('/refund')),
       ).toEqual([]);
       // O consumidor grava `estorno_falhou` e só depois registra o log e avisa o pedido.
-      await aguardar(async () => log.mock.calls.length > 0);
+      await aguardar(() => Promise.resolve(log.mock.calls.length > 0));
       expect(log).toHaveBeenCalled();
       expect(atualizado).toHaveBeenLastCalledWith(
         expect.anything(),
