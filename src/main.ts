@@ -11,13 +11,20 @@ import {
 } from './compartilhado/configuracao/configuracao';
 import { configurarAplicacao } from './compartilhado/configurar-aplicacao';
 import { ligarServicoDeErros } from './compartilhado/observabilidade/ligar-registro-erros';
+import { LoggerJson } from './compartilhado/observabilidade/logger-json';
+import { recusarSubida } from './compartilhado/observabilidade/recusar-subida';
+import { RelogioSistema } from './compartilhado/tempo/relogio.sistema';
 import { ligarObservabilidade } from './compartilhado/observabilidade/ligar-observabilidade';
 
 async function iniciar(): Promise<void> {
   // Variáveis já definidas no ambiente têm prioridade sobre o arquivo .env.
   if (existsSync('.env')) process.loadEnvFile('.env');
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bufferLogs: true,
+    logger: new LoggerJson(
+      new RelogioSistema(),
+      process.env['NODE_ENV'] === 'production',
+    ),
+    abortOnError: false,
   });
   ligarObservabilidade(app, process);
   const configuracao = app.get<Configuracao>(CONFIGURACAO);
@@ -26,4 +33,11 @@ async function iniciar(): Promise<void> {
   await app.listen(configuracao.porta);
 }
 
-void iniciar();
+iniciar().catch((erro: unknown) =>
+  recusarSubida(
+    erro,
+    (linha) => process.stdout.write(`${linha}\n`),
+    (codigo) => process.exit(codigo),
+    new RelogioSistema().agora(),
+  ),
+);
