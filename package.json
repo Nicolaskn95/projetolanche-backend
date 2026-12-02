@@ -1,6 +1,6 @@
 {
   "name": "projetolanche-backend",
-  "version": "0.6.0",
+  "version": "1.0.0-rc.1",
   "description": "API do SaaS de cardápio digital white label (Nest.js, arquitetura hexagonal)",
   "private": true,
   "license": "UNLICENSED",

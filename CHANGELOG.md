@@ -6,11 +6,31 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.1] - 2026-12-01
+
+Candidata à 1.0.0 (etapa 7: LGPD, observabilidade e implantação). Publica as imagens para a implantação de produção; vira `1.0.0` depois das conferências de produção.
+
 ### Adicionado
 
+- Logs em linhas JSON, com o erro inesperado levado a um ponto único e sem dado pessoal (RNF13, RNF09).
+- Erros inesperados enviados ao GlitchTip, sem dado pessoal (RNF13, RNF09).
+- Alerta por e-mail de fila acumulada, job esgotado e recusas repetidas de webhook, no máximo um por problema a cada 30 min (RNF13).
+- Exclusão dos dados do cliente pelo lojista, numa transação, recusada com pedido em andamento (RNF09).
+- `npm run limpar-imagens-orfas`, que lista e remove as imagens sem referência com mais de 24 h (RNF17).
 - Imagem Docker do back-end, publicada no GitHub Container Registry na tag `v*` (RNF12).
 - Encerramento limpo por SIGTERM: os consumidores esperam o job em andamento por até 30 s e o processo sai com código 0 (RNF12).
-- Em produção, a subida é recusada sem HTTPS ou com cookie sem Secure (RNF08).
+- Backup diário do MongoDB com 7 dias de retenção, e a exclusão de clientes reaplicada depois de uma restauração (RNF12, RNF09).
+- Redis da API atrás de TLS no servidor de apoio (B64).
+- Script de carga do RNF11 (a medição é feita na implantação).
+- Licença: todos os direitos reservados.
+
+### Alterado
+
+- Em produção, a subida é recusada sem HTTPS, com cookie sem Secure ou sem o destino dos alertas, e a recusa sai em JSON (RNF08, RNF13).
+
+### Corrigido
+
+- Testes instáveis sob carga: e-mail da conta criada pelo Super Admin e log do estorno PIX depois da desconexão.
 
 ## [0.6.0] - 2026-11-29
 
@@ -106,7 +126,9 @@ Etapa 0: fundação.
 - Base compartilhada: configuração, erros, rotas, tempo, banco e filas.
 - Rota `GET /api/saude`.
 
-[Não lançado]: v0.5.0...HEAD
+[Não lançado]: v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: v0.6.0...v1.0.0-rc.1
+[0.6.0]: v0.5.0...v0.6.0
 [0.5.0]: v0.4.0...v0.5.0
 [0.4.0]: v0.3.0...v0.4.0
 [0.3.0]: v0.2.0...v0.3.0
