@@ -43,6 +43,7 @@ describe('LimparImagensOrfas (MinIO e MongoDB de teste; RNF17)', () => {
   const tenantB = new Types.ObjectId().toString();
   const chaves = {
     logo: `${tenantA}/logo/em-uso.webp`,
+    capa: `${tenantA}/capa/em-uso.webp`,
     foto: `${tenantA}/produtos/em-uso.webp`,
     orfa: `${tenantA}/produtos/orfa.webp`,
     deB: `${tenantB}/logo/de-b.webp`,
@@ -96,6 +97,7 @@ describe('LimparImagensOrfas (MinIO e MongoDB de teste; RNF17)', () => {
       ...novaLoja({ nome: 'a', slug: 'loja-a-orfas' }),
       _id: new Types.ObjectId(tenantA),
       logoChave: chaves.logo,
+      capaChave: chaves.capa,
     });
     await produtos.collection.insertOne({
       tenantId: new Types.ObjectId(tenantA),
@@ -124,7 +126,7 @@ describe('LimparImagensOrfas (MinIO e MongoDB de teste; RNF17)', () => {
     );
 
     expect(codigo).toBe(0);
-    expect(await existentes()).toHaveLength(4);
+    expect(await existentes()).toHaveLength(5);
     expect(saida).toEqual([
       `${tenantA}: 1 imagem(ns) órfã(s)`,
       `${tenantB}: 1 imagem(ns) órfã(s)`,
@@ -136,14 +138,16 @@ describe('LimparImagensOrfas (MinIO e MongoDB de teste; RNF17)', () => {
   it('com executar, só os órfãos antigos saem; o referenciado fica, e a referência de A não protege o arquivo de B', async () => {
     await limpeza(UM_DIA_E_UM_POUCO_MS).executar(true);
 
-    expect(await existentes()).toEqual([chaves.logo, chaves.foto].sort());
+    expect(await existentes()).toEqual(
+      [chaves.logo, chaves.capa, chaves.foto].sort(),
+    );
   });
 
   it('arquivo recente não é removido', async () => {
     const resultado = await limpeza(0).executar(true);
 
     expect(resultado.removidas).toBe(0);
-    expect(await existentes()).toHaveLength(4);
+    expect(await existentes()).toHaveLength(5);
   });
 
   it('bucket fora do ar: código 1 e nada removido', async () => {
@@ -171,6 +175,6 @@ describe('LimparImagensOrfas (MinIO e MongoDB de teste; RNF17)', () => {
     fora.onModuleDestroy();
 
     expect(codigo).toBe(1);
-    expect(await existentes()).toHaveLength(4);
+    expect(await existentes()).toHaveLength(5);
   });
 });

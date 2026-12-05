@@ -42,6 +42,20 @@ describe('ProcessamentoImagensSharp (RNF17)', () => {
     },
   );
 
+  it('com largura máxima própria (capa, 1600 px), reduz até ela e não amplia', async () => {
+    const reduzida = await processamento.converterParaWebp(
+      await imagem(2400, 600, 'png'),
+      1600,
+    );
+    const menor = await processamento.converterParaWebp(
+      await imagem(1000, 200, 'png'),
+      1600,
+    );
+
+    expect((await dimensoes(reduzida)).width).toBe(1600);
+    expect((await dimensoes(menor)).width).toBe(1000);
+  });
+
   it('não amplia imagem menor que 800 px', async () => {
     const webp = await processamento.converterParaWebp(
       await imagem(300, 120, 'png'),

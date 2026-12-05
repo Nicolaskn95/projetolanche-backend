@@ -138,4 +138,35 @@ export const COR_PRINCIPAL_PADRAO = '#C2410C';
 export const corHexSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida. Use o formato #RRGGBB.');
+
+/** Padrões decorativos do fundo do cardápio (RF35). `nenhum` = fundo liso, o padrão. */
+export const PADROES_FUNDO = [
+  'nenhum',
+  'bolinhas',
+  'pontilhado',
+  'quadriculado',
+  'listras',
+  'xadrez',
+  'ondas',
+  'losangos',
+  'circulos',
+] as const;
+export const padraoFundoSchema = z.enum(PADROES_FUNDO, 'Padrão de fundo inválido.');
+export type PadraoFundo = z.infer<typeof padraoFundoSchema>;
+/** Padrão das lojas que ainda não escolheram (e dos documentos antigos, sem o campo). */
+export const PADRAO_FUNDO_PADRAO: PadraoFundo = 'nenhum';
+
+/**
+ * Estilos do cabeçalho do cardápio (RF36). `toldo` = faixa na cor da loja com borda de toldo (o de sempre).
+ * - `capa`: foto de capa larga com o logo sobreposto na borda de baixo.
+ * - `compacto`: barra baixa com logo pequeno e nome, que fica fixa no topo ao rolar.
+ * - `cartao`: cartão flutuante com logo, nome e situação, sobre a capa ou a cor da loja.
+ * - `parallax`: capa alta que rola mais devagar que o conteúdo.
+ * Sem foto de capa, `capa`, `cartao` e `parallax` usam a cor principal (com o padrão de fundo, se houver).
+ */
+export const ESTILOS_CABECALHO = ['toldo', 'capa', 'compacto', 'cartao', 'parallax'] as const;
+export const estiloCabecalhoSchema = z.enum(ESTILOS_CABECALHO, 'Estilo de cabeçalho inválido.');
+export type EstiloCabecalho = z.infer<typeof estiloCabecalhoSchema>;
+/** Estilo das lojas que ainda não escolheram (e dos documentos antigos, sem o campo). */
+export const ESTILO_CABECALHO_PADRAO: EstiloCabecalho = 'toldo';
 export type CorHex = z.infer<typeof corHexSchema>;

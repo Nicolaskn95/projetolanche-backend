@@ -2,14 +2,20 @@ import { Controller, UploadedFile } from '@nestjs/common';
 
 import {
   rotaAtualizarCorPrincipal,
+  rotaAtualizarEstiloCabecalho,
+  rotaAtualizarPadraoFundo,
   rotaAtualizarDadosLoja,
   rotaAtualizarHorariosLoja,
   rotaAtualizarRegrasPedido,
   rotaDefinirLojaPausada,
+  rotaEnviarCapa,
   rotaEnviarLogo,
   rotaObterLoja,
+  rotaRemoverCapa,
   rotaRemoverLogo,
   type AtualizarCorPrincipalEntrada,
+  type AtualizarEstiloCabecalhoEntrada,
+  type AtualizarPadraoFundoEntrada,
   type AtualizarDadosLojaEntrada,
   type AtualizarHorariosLojaEntrada,
   type AtualizarRegrasPedidoEntrada,
@@ -23,7 +29,10 @@ import { TenantAtual } from '../../../../compartilhado/tenant/tenant-atual.decor
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
 import { ConfigurarLoja } from '../../aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
-import { TrocarLogo } from '../../aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
+import {
+  TrocarCapa,
+  TrocarLogo,
+} from '../../aplicacao/casos-de-uso/trocar-imagem-loja.caso-de-uso';
 
 /**
  * Rotas de `/api/painel/loja` (RF23, RF12, RF24, RF25). A loja é sempre a do token de acesso: nenhuma rota
@@ -34,6 +43,7 @@ export class LojaControlador {
   constructor(
     private readonly configurarLoja: ConfigurarLoja,
     private readonly trocarLogo: TrocarLogo,
+    private readonly trocarCapa: TrocarCapa,
   ) {}
 
   @Rota(rotaObterLoja)
@@ -68,6 +78,24 @@ export class LojaControlador {
     return this.configurarLoja.atualizar(tenantId, entrada);
   }
 
+  @Rota(rotaAtualizarPadraoFundo)
+  atualizarPadraoFundo(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaAtualizarPadraoFundo, 'corpo')
+    entrada: AtualizarPadraoFundoEntrada,
+  ): Promise<LojaPainel> {
+    return this.configurarLoja.atualizar(tenantId, entrada);
+  }
+
+  @Rota(rotaAtualizarEstiloCabecalho)
+  atualizarEstiloCabecalho(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaAtualizarEstiloCabecalho, 'corpo')
+    entrada: AtualizarEstiloCabecalhoEntrada,
+  ): Promise<LojaPainel> {
+    return this.configurarLoja.atualizar(tenantId, entrada);
+  }
+
   @Rota(rotaDefinirLojaPausada)
   definirPausada(
     @TenantAtual() tenantId: TenantId,
@@ -98,5 +126,19 @@ export class LojaControlador {
   @Rota(rotaRemoverLogo)
   removerLogo(@TenantAtual() tenantId: TenantId): Promise<void> {
     return this.trocarLogo.remover(tenantId);
+  }
+
+  @Rota(rotaEnviarCapa)
+  @ReceberImagem(rotaEnviarCapa)
+  enviarCapa(
+    @TenantAtual() tenantId: TenantId,
+    @UploadedFile() arquivo: ArquivoEnviado | undefined,
+  ): Promise<LojaPainel> {
+    return this.trocarCapa.enviar(tenantId, arquivo);
+  }
+
+  @Rota(rotaRemoverCapa)
+  removerCapa(@TenantAtual() tenantId: TenantId): Promise<void> {
+    return this.trocarCapa.remover(tenantId);
   }
 }

@@ -82,11 +82,25 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     tenantId: TenantId,
     logoChave: string | null,
   ): Promise<Loja | null> {
+    return this.substituirChave(tenantId, { logoChave });
+  }
+
+  substituirCapa(
+    tenantId: TenantId,
+    capaChave: string | null,
+  ): Promise<Loja | null> {
+    return this.substituirChave(tenantId, { capaChave });
+  }
+
+  private substituirChave(
+    tenantId: TenantId,
+    chave: Partial<Pick<Loja, 'logoChave' | 'capaChave'>>,
+  ): Promise<Loja | null> {
     this.aoGravar();
     const posicao = this.lojas.findIndex((loja) => loja.id === tenantId);
     if (posicao === -1) return Promise.resolve(null);
     const anterior = this.lojas[posicao];
-    this.lojas[posicao] = { ...anterior, logoChave };
+    this.lojas[posicao] = { ...anterior, ...chave };
     return Promise.resolve(anterior);
   }
 

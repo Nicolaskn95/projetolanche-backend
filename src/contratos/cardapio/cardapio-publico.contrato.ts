@@ -13,6 +13,8 @@ import { z } from 'zod';
 import {
   centavosSchema,
   corHexSchema,
+  estiloCabecalhoSchema,
+  padraoFundoSchema,
   dataHoraSchema,
   formatoSlugSchema,
   idSchema,
@@ -57,6 +59,12 @@ export const lojaPublicaSchema = z.object({
   logoUrl: z.url().nullable(),
   /** Cor injetada na variável CSS `--cor-principal` (RNF07). */
   corPrincipal: corHexSchema,
+  /** RF35: padrão decorativo do fundo do cardápio. */
+  padraoFundo: padraoFundoSchema,
+  /** RF36: estilo do cabeçalho do cardápio. */
+  estiloCabecalho: estiloCabecalhoSchema,
+  /** RF36: URL absoluta da foto de capa, ou `null`. */
+  capaUrl: z.url().nullable(),
   telefone: telefoneSchema.nullable(),
   endereco: enderecoLojaSchema.nullable(),
   horarios: horariosSemanaSchema,

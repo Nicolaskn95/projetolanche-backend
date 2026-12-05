@@ -7,9 +7,14 @@ import type { ProcessamentoImagens } from '../../src/compartilhado/imagens/proce
 export class ProcessamentoImagensFalso implements ProcessamentoImagens {
   falhar = false;
   recebidos: Buffer[] = [];
+  larguras: (number | undefined)[] = [];
 
-  converterParaWebp(conteudo: Buffer): Promise<Buffer> {
+  converterParaWebp(
+    conteudo: Buffer,
+    larguraMaximaPx?: number,
+  ): Promise<Buffer> {
     this.recebidos.push(conteudo);
+    this.larguras.push(larguraMaximaPx);
     if (this.falhar) {
       return Promise.reject(
         new Error('Input buffer contains unsupported image format'),

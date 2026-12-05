@@ -1,7 +1,10 @@
 import { lojaPainelSchema } from '../../../../../../src/contratos';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { ConfigurarLoja } from '../../../../../../src/modulos/lojas/aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
-import { TrocarLogo } from '../../../../../../src/modulos/lojas/aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
+import {
+  TrocarCapa,
+  TrocarLogo,
+} from '../../../../../../src/modulos/lojas/aplicacao/casos-de-uso/trocar-imagem-loja.caso-de-uso';
 import {
   novaLoja,
   type Loja,
@@ -114,5 +117,75 @@ describe('TrocarLogo (RF12, RNF17)', () => {
         NAO_AUTENTICADO,
       );
     });
+  });
+});
+
+describe('TrocarCapa (RF36, RNF17)', () => {
+  let repositorio: RepositorioLojasMemoria;
+  let imagens: ReturnType<typeof gravacaoImagensEmMemoria>;
+  let capa: TrocarCapa;
+  let logo: TrocarLogo;
+  let configurar: ConfigurarLoja;
+  let ana: Loja;
+  let outra: Loja;
+
+  beforeEach(async () => {
+    repositorio = new RepositorioLojasMemoria();
+    imagens = gravacaoImagensEmMemoria();
+    capa = new TrocarCapa(repositorio, imagens.gravacao);
+    logo = new TrocarLogo(repositorio, imagens.gravacao);
+    configurar = new ConfigurarLoja(repositorio, imagens.gravacao);
+    ana = await repositorio.inserir(
+      novaLoja({ nome: 'Lanche da Ana', slug: 'lanche-da-ana' }),
+    );
+    outra = await repositorio.inserir(
+      novaLoja({ nome: 'Outra Loja', slug: 'outra-loja' }),
+    );
+  });
+
+  const chaves = () => [...imagens.armazenamento.arquivos.keys()].sort();
+
+  it('grava em <tenantId>/capa/, devolve a loja com a capaUrl e não mexe no logo nem na outra loja', async () => {
+    await logo.enviar(ana.id, PNG);
+
+    const loja = await capa.enviar(ana.id, PNG);
+
+    expect(lojaPainelSchema.parse(loja)).toEqual(loja);
+    expect(loja.capaUrl).toBe(`${URL_BASE}/${ana.id}/capa/id2.webp`);
+    expect(loja.logoUrl).toBe(`${URL_BASE}/${ana.id}/logo/id1.webp`);
+    expect((await configurar.obter(outra.id)).capaUrl).toBeNull();
+  });
+
+  it('reprocessa a capa com 1600 px de largura máxima e o logo com a largura padrão', async () => {
+    await capa.enviar(ana.id, PNG);
+    await logo.enviar(ana.id, PNG);
+
+    expect(imagens.processamento.larguras).toEqual([1600, undefined]);
+  });
+
+  it('trocar a capa remove o arquivo anterior; remover apaga só a capa', async () => {
+    await logo.enviar(ana.id, PNG);
+    await capa.enviar(ana.id, PNG);
+    await capa.enviar(ana.id, PNG);
+    expect(chaves()).toEqual([
+      `${ana.id}/capa/id3.webp`,
+      `${ana.id}/logo/id1.webp`,
+    ]);
+
+    await capa.remover(ana.id);
+
+    expect(chaves()).toEqual([`${ana.id}/logo/id1.webp`]);
+    expect((await configurar.obter(ana.id)).capaUrl).toBeNull();
+  });
+
+  it('remover sem capa termina sem erro; arquivo recusado não muda nada; loja inexistente é NAO_AUTENTICADO', async () => {
+    await expect(capa.remover(ana.id)).resolves.toBeUndefined();
+    await expect(
+      capa.enviar(ana.id, { buffer: Buffer.from('GIF89a') }),
+    ).rejects.toMatchObject({ codigo: 'FORMATO_IMAGEM_INVALIDO' });
+    await expect(capa.enviar(INEXISTENTE, PNG)).rejects.toMatchObject(
+      NAO_AUTENTICADO,
+    );
+    expect(chaves()).toEqual([]);
   });
 });

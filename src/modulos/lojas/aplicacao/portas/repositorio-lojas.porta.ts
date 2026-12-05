@@ -23,6 +23,11 @@ export interface RepositorioLojas extends ConexaoPixLoja {
     tenantId: TenantId,
     logoChave: string | null,
   ): Promise<Loja | null>;
+  /** Como `substituirLogo`, para a chave da foto de capa (RF36). */
+  substituirCapa(
+    tenantId: TenantId,
+    capaChave: string | null,
+  ): Promise<Loja | null>;
 }
 
 export const REPOSITORIO_LOJAS = Symbol('REPOSITORIO_LOJAS');

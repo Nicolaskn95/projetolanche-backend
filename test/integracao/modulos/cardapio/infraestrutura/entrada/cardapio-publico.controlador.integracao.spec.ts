@@ -216,6 +216,25 @@ describe('GET /api/publico/lojas/:slug/cardapio (RF01, RF02; aplicação inteira
       .set('Authorization', `Bearer ${ana}`)
       .send({ corPrincipal: '#1D4ED8' })
       .expect(200);
+    await request(app.getHttpServer())
+      .put('/api/painel/loja/padrao-fundo')
+      .set('Authorization', `Bearer ${ana}`)
+      .send({ padraoFundo: 'ondas' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .put('/api/painel/loja/estilo-cabecalho')
+      .set('Authorization', `Bearer ${ana}`)
+      .send({ estiloCabecalho: 'capa' })
+      .expect(200);
+    const comCapa = lojaPainelSchema.parse(
+      (
+        await request(app.getHttpServer())
+          .put('/api/painel/loja/capa')
+          .set('Authorization', `Bearer ${ana}`)
+          .attach('arquivo', await imagem(200), 'capa.png')
+          .expect(200)
+      ).body,
+    );
     const comLogo = lojaPainelSchema.parse(
       (
         await request(app.getHttpServer())
@@ -231,13 +250,24 @@ describe('GET /api/publico/lojas/:slug/cardapio (RF01, RF02; aplicação inteira
       const deBeto = await cardapioDe('lanche-pub-beto');
 
       expect(deAna.loja.corPrincipal).toBe('#1D4ED8');
+      expect(deAna.loja.padraoFundo).toBe('ondas');
+      expect(deAna.loja.estiloCabecalho).toBe('capa');
+      expect(deAna.loja.capaUrl).toBe(comCapa.capaUrl);
+      expect(deAna.loja.capaUrl).not.toBeNull();
       expect(deAna.loja.logoUrl).toBe(comLogo.logoUrl);
       expect(deAna.loja.logoUrl).not.toBeNull();
       expect(deBeto.loja.corPrincipal).toBe('#C2410C');
+      expect(deBeto.loja.padraoFundo).toBe('nenhum');
+      expect(deBeto.loja.estiloCabecalho).toBe('toldo');
+      expect(deBeto.loja.capaUrl).toBeNull();
       expect(deBeto.loja.logoUrl).toBeNull();
     } finally {
       await request(app.getHttpServer())
         .delete('/api/painel/loja/logo')
+        .set('Authorization', `Bearer ${ana}`)
+        .expect(204);
+      await request(app.getHttpServer())
+        .delete('/api/painel/loja/capa')
         .set('Authorization', `Bearer ${ana}`)
         .expect(204);
     }

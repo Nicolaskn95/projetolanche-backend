@@ -83,9 +83,12 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
     await cadastrar('beto');
     await repositorio.atualizar(ana.id, {
       corPrincipal: '#123ABC',
+      padraoFundo: 'listras',
+      estiloCabecalho: 'cartao',
       telefone: '11987654321',
     });
     await repositorio.substituirLogo(ana.id, `${ana.id}/logo/x.webp`);
+    await repositorio.substituirCapa(ana.id, `${ana.id}/capa/y.webp`);
 
     const loja = await servico.obter(ana.id, LIGADO);
 
@@ -95,6 +98,9 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       slug: 'ana',
       logoUrl: `${URL_IMAGENS_TESTE}/${ana.id}/logo/x.webp`,
       corPrincipal: '#123ABC',
+      padraoFundo: 'listras',
+      estiloCabecalho: 'cartao',
+      capaUrl: `${URL_IMAGENS_TESTE}/${ana.id}/capa/y.webp`,
       telefone: '11987654321',
       endereco: null,
       horarios: ana.horarios,

@@ -12,6 +12,8 @@ import {
   centavosSchema,
   cepSchema,
   corHexSchema,
+  estiloCabecalhoSchema,
+  padraoFundoSchema,
   horaSchema,
   idSchema,
   telefoneSchema,
@@ -147,6 +149,12 @@ export const lojaPainelSchema = z.object({
   /** URL pública do logo em WebP, ou `null` se a loja ainda não enviou. */
   logoUrl: z.url().nullable(),
   corPrincipal: corHexSchema,
+  /** RF35: padrão decorativo do fundo do cardápio. */
+  padraoFundo: padraoFundoSchema,
+  /** RF36: estilo do cabeçalho do cardápio. */
+  estiloCabecalho: estiloCabecalhoSchema,
+  /** RF36: URL pública da foto de capa em WebP, ou `null` se a loja não enviou. */
+  capaUrl: z.url().nullable(),
   /** `null` até o lojista preencher os dados da loja. */
   telefone: telefoneSchema.nullable(),
   /** `null` até o lojista preencher os dados da loja. */
@@ -187,6 +195,16 @@ export const atualizarCorPrincipalEntradaSchema = z.object({
   corPrincipal: corHexSchema,
 });
 export type AtualizarCorPrincipalEntrada = z.infer<typeof atualizarCorPrincipalEntradaSchema>;
+
+export const atualizarPadraoFundoEntradaSchema = z.object({
+  padraoFundo: padraoFundoSchema,
+});
+export type AtualizarPadraoFundoEntrada = z.infer<typeof atualizarPadraoFundoEntradaSchema>;
+
+export const atualizarEstiloCabecalhoEntradaSchema = z.object({
+  estiloCabecalho: estiloCabecalhoSchema,
+});
+export type AtualizarEstiloCabecalhoEntrada = z.infer<typeof atualizarEstiloCabecalhoEntradaSchema>;
 
 export const definirLojaPausadaEntradaSchema = z.object({
   pausada: z.boolean(),
@@ -248,6 +266,16 @@ export const rotaAtualizarCorPrincipal = {
   erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;
 
+export const rotaAtualizarPadraoFundo = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/padrao-fundo',
+  acesso: 'lojista',
+  descricao: 'Define o padrão decorativo do fundo do cardápio da loja (RF35).',
+  entrada: { corpo: atualizarPadraoFundoEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
 export const rotaEnviarLogo = {
   metodo: 'PUT',
   caminho: '/api/painel/loja/logo',
@@ -271,6 +299,44 @@ export const rotaRemoverLogo = {
   acesso: 'lojista',
   descricao:
     'Remove o logo da loja e o arquivo do armazenamento. Responde 204 mesmo que a loja não tenha logo.',
+  entrada: {},
+  saida: { status: 204 },
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL],
+} as const satisfies DefinicaoRota;
+
+export const rotaAtualizarEstiloCabecalho = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/estilo-cabecalho',
+  acesso: 'lojista',
+  descricao: 'Define o estilo do cabeçalho do cardápio da loja (RF36).',
+  entrada: { corpo: atualizarEstiloCabecalhoEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
+export const rotaEnviarCapa = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/capa',
+  acesso: 'lojista',
+  descricao:
+    'Envia ou troca a foto de capa da loja (RF36), em multipart/form-data, com as mesmas regras do logo ' +
+    '(comum/imagens.ts, RNF17), exceto a largura máxima, que é `LARGURA_MAXIMA_CAPA_PX`. O arquivo anterior é removido do armazenamento. Sem o arquivo: VALIDACAO com campo `arquivo`.',
+  entrada: { arquivo: { campo: CAMPO_ARQUIVO_IMAGEM } },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [
+    ...ERROS_ROTA_ALTERACAO_PAINEL,
+    'VALIDACAO',
+    'IMAGEM_MUITO_GRANDE',
+    'FORMATO_IMAGEM_INVALIDO',
+  ],
+} as const satisfies DefinicaoRota;
+
+export const rotaRemoverCapa = {
+  metodo: 'DELETE',
+  caminho: '/api/painel/loja/capa',
+  acesso: 'lojista',
+  descricao:
+    'Remove a foto de capa da loja e o arquivo do armazenamento. Responde 204 mesmo que a loja não tenha capa.',
   entrada: {},
   saida: { status: 204 },
   erros: [...ERROS_ROTA_ALTERACAO_PAINEL],

@@ -8,10 +8,13 @@ import type { ProcessamentoImagens } from './processamento-imagens.porta';
  * 800 px de largura sem ampliar e grava em WebP, sem os metadados do original.
  */
 export class ProcessamentoImagensSharp implements ProcessamentoImagens {
-  converterParaWebp(conteudo: Buffer): Promise<Buffer> {
+  converterParaWebp(
+    conteudo: Buffer,
+    larguraMaximaPx: number = LARGURA_MAXIMA_IMAGEM_PX,
+  ): Promise<Buffer> {
     return sharp(conteudo)
       .autoOrient()
-      .resize({ width: LARGURA_MAXIMA_IMAGEM_PX, withoutEnlargement: true })
+      .resize({ width: larguraMaximaPx, withoutEnlargement: true })
       .webp()
       .toBuffer();
   }

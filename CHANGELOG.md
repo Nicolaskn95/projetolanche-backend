@@ -6,6 +6,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- `padraoFundo` da loja (RF35) e rota `PUT /api/painel/loja/padrao-fundo`.
+- `estiloCabecalho` e foto de capa da loja (RF36): rotas `PUT /api/painel/loja/estilo-cabecalho`, `PUT` e `DELETE /api/painel/loja/capa`; capa reprocessada até 1600 px e protegida da limpeza de imagens órfãs.
+
 ## [1.0.0-rc.1] - 2026-12-01
 
 Candidata à 1.0.0 (etapa 7: LGPD, observabilidade e implantação). Publica as imagens para a implantação de produção; vira `1.0.0` depois das conferências de produção.

@@ -73,10 +73,10 @@ describe('painel somente leitura (aplicação inteira, contra o MongoDB de teste
     await app.close();
   });
 
-  it('a lista do contrato tem as 37 rotas da E6-3 (b) e nenhuma das que continuam abertas', () => {
+  it('a lista do contrato tem as 41 rotas da E6-3 (b) e nenhuma das que continuam abertas', () => {
     const nomes = fechadas.map(({ nome }) => nome);
 
-    expect(nomes).toHaveLength(37);
+    expect(nomes).toHaveLength(41);
     expect(nomes).not.toEqual(expect.arrayContaining(abertasComLojaBloqueada));
     expect(
       rotas.filter(({ nome }) => abertasComLojaBloqueada.includes(nome)),

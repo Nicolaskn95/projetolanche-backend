@@ -43,13 +43,14 @@ export class GravacaoImagens {
   async gravar(
     arquivo: ArquivoEnviado | undefined,
     pasta: string,
+    larguraMaximaPx?: number,
   ): Promise<string> {
     if (arquivo === undefined) throw arquivoAusente();
     if (tipoPeloConteudo(arquivo.buffer) === null) {
       throw formatoImagemInvalido();
     }
     const webp = await this.processamento
-      .converterParaWebp(arquivo.buffer)
+      .converterParaWebp(arquivo.buffer, larguraMaximaPx)
       .catch(() => {
         throw formatoImagemInvalido();
       });
@@ -66,8 +67,9 @@ export class GravacaoImagens {
     arquivo: ArquivoEnviado | undefined,
     pasta: string,
     dono: ChaveDaImagem<D>,
+    larguraMaximaPx?: number,
   ): Promise<{ anterior: D; chave: string }> {
-    const chave = await this.gravar(arquivo, pasta);
+    const chave = await this.gravar(arquivo, pasta, larguraMaximaPx);
     const anterior = await dono.trocar(chave).catch(async (erro: unknown) => {
       await this.remover(chave);
       throw erro;

@@ -6,7 +6,10 @@ import { GravacaoImagens } from '../../compartilhado/imagens/gravacao-imagens';
 import { ImagensModule } from '../../compartilhado/imagens/imagens.module';
 import { REFERENCIAS_IMAGENS_LOJAS } from '../../compartilhado/imagens/referencias-imagens.porta';
 import { ConfigurarLoja } from './aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
-import { TrocarLogo } from './aplicacao/casos-de-uso/trocar-logo.caso-de-uso';
+import {
+  TrocarCapa,
+  TrocarLogo,
+} from './aplicacao/casos-de-uso/trocar-imagem-loja.caso-de-uso';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import { RESOLUCAO_TENANT } from '../../compartilhado/tenant/resolucao-tenant.porta';
 import { CONEXAO_PIX_LOJA } from './aplicacao/portas/conexao-pix-loja.porta';
@@ -94,7 +97,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       useFactory: (repositorio: RepositorioLojas, relogio: Relogio) =>
         new ServicoLojasParaPedido(repositorio, relogio),
     },
-    ...[ConfigurarLoja, TrocarLogo].map((CasoDeUso) => ({
+    ...[ConfigurarLoja, TrocarLogo, TrocarCapa].map((CasoDeUso) => ({
       provide: CasoDeUso,
       inject: [REPOSITORIO_LOJAS, GravacaoImagens],
       useFactory: (repositorio: RepositorioLojas, imagens: GravacaoImagens) =>

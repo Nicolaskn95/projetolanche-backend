@@ -69,6 +69,9 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
         slug: 'lanche-da-ana',
         logoUrl: null,
         corPrincipal: '#C2410C',
+        padraoFundo: 'nenhum',
+        estiloCabecalho: 'toldo',
+        capaUrl: null,
         telefone: null,
         endereco: null,
         horarios: ana.horarios,
@@ -194,6 +197,36 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
       await expect(
         configurar.atualizar(INEXISTENTE, { corPrincipal: '#1D4ED8' }),
       ).rejects.toMatchObject(NAO_AUTENTICADO);
+    });
+  });
+
+  describe('atualizar com o estilo do cabeçalho (RF36)', () => {
+    it('troca só o estilo, sem tocar nas outras lojas', async () => {
+      const loja = await configurar.atualizar(ana.id, {
+        estiloCabecalho: 'compacto',
+      });
+
+      expect(loja).toEqual({
+        ...(await configurar.obter(ana.id)),
+        estiloCabecalho: 'compacto',
+      });
+      expect(loja.padraoFundo).toBe('nenhum');
+      expect((await configurar.obter(outra.id)).estiloCabecalho).toBe('toldo');
+    });
+  });
+
+  describe('atualizar com o padrão de fundo (RF35)', () => {
+    it('troca só o padrão de fundo, sem tocar nas outras lojas', async () => {
+      const loja = await configurar.atualizar(ana.id, {
+        padraoFundo: 'bolinhas',
+      });
+
+      expect(loja).toEqual({
+        ...(await configurar.obter(ana.id)),
+        padraoFundo: 'bolinhas',
+      });
+      expect(loja.corPrincipal).toBe('#C2410C');
+      expect((await configurar.obter(outra.id)).padraoFundo).toBe('nenhum');
     });
   });
 

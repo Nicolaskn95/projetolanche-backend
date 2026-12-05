@@ -26,12 +26,25 @@ export function dadosVisiveisDe(
   loja: Loja,
   urls: UrlsImagens,
 ): Omit<LojaPainel, 'id' | keyof RegrasPedidoPainel> {
-  const { nome, slug, logoChave, corPrincipal, telefone, endereco } = loja;
+  const {
+    nome,
+    slug,
+    logoChave,
+    corPrincipal,
+    padraoFundo,
+    estiloCabecalho,
+    capaChave,
+    telefone,
+    endereco,
+  } = loja;
   return {
     nome,
     slug,
     logoUrl: urls.urlPublica(logoChave),
     corPrincipal,
+    padraoFundo,
+    estiloCabecalho,
+    capaUrl: urls.urlPublica(capaChave),
     telefone,
     endereco,
     horarios: loja.horarios,

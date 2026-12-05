@@ -1,6 +1,7 @@
 import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
 import {
   novaLoja,
+  pastaCapa,
   pastaLogo,
 } from '../../../../../src/modulos/lojas/dominio/loja';
 
@@ -10,6 +11,9 @@ describe('novaLoja', () => {
       nome: 'Lanche do Zé',
       slug: 'lanche-do-ze',
       corPrincipal: '#C2410C',
+      padraoFundo: 'nenhum',
+      estiloCabecalho: 'toldo',
+      capaChave: null,
       logoChave: null,
       situacao: 'teste',
       telefone: null,
@@ -36,6 +40,14 @@ describe('pastaLogo', () => {
   it('organiza o logo pelo tenantId (RNF17, seção 10)', () => {
     expect(pastaLogo(tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa'))).toBe(
       'aaaaaaaaaaaaaaaaaaaaaaaa/logo',
+    );
+  });
+});
+
+describe('pastaCapa', () => {
+  it('organiza a capa pelo tenantId (RNF17)', () => {
+    expect(pastaCapa(tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa'))).toBe(
+      'aaaaaaaaaaaaaaaaaaaaaaaa/capa',
     );
   });
 });

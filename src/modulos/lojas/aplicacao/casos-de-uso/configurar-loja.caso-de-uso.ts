@@ -1,7 +1,9 @@
 import type {
   AtualizarCorPrincipalEntrada,
   AtualizarDadosLojaEntrada,
+  AtualizarEstiloCabecalhoEntrada,
   AtualizarHorariosLojaEntrada,
+  AtualizarPadraoFundoEntrada,
   AtualizarRegrasPedidoEntrada,
   DefinirLojaPausadaEntrada,
   LojaPainel,
@@ -41,6 +43,8 @@ export class ConfigurarLoja {
     entrada:
       | AtualizarDadosLojaEntrada
       | AtualizarCorPrincipalEntrada
+      | AtualizarPadraoFundoEntrada
+      | AtualizarEstiloCabecalhoEntrada
       | DefinirLojaPausadaEntrada
       | AtualizarRegrasPedidoEntrada,
   ): Promise<LojaPainel> {

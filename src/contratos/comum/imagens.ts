@@ -18,3 +18,10 @@ export const TAMANHO_MAXIMO_IMAGEM_BYTES = 10_485_760;
 
 /** Largura máxima da imagem gravada, em pixels. */
 export const LARGURA_MAXIMA_IMAGEM_PX = 800;
+
+/**
+ * Largura máxima da foto de capa da loja (RF36), em pixels: a capa ocupa a largura da tela,
+ * inclusive no computador, por isso o limite é maior que o do logo e das fotos de produto.
+ * Valem as demais regras (tipos, tamanho máximo, WebP), no navegador e no back-end.
+ */
+export const LARGURA_MAXIMA_CAPA_PX = 1600;

@@ -22,6 +22,9 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     slug,
     logoChave,
     corPrincipal,
+    padraoFundo,
+    estiloCabecalho,
+    capaChave,
     situacao,
     horarios,
     telefone,
@@ -39,6 +42,9 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     slug,
     logoChave,
     corPrincipal,
+    padraoFundo,
+    estiloCabecalho,
+    capaChave,
     situacao,
     horarios,
     telefone,
@@ -87,14 +93,28 @@ export class RepositorioLojasMongodb
     );
   }
 
-  async substituirLogo(
+  substituirLogo(
     tenantId: TenantId,
     logoChave: string | null,
+  ): Promise<Loja | null> {
+    return this.substituirChave(tenantId, { logoChave });
+  }
+
+  substituirCapa(
+    tenantId: TenantId,
+    capaChave: string | null,
+  ): Promise<Loja | null> {
+    return this.substituirChave(tenantId, { capaChave });
+  }
+
+  private async substituirChave(
+    tenantId: TenantId,
+    chave: { logoChave: string | null } | { capaChave: string | null },
   ): Promise<Loja | null> {
     return converterSeExiste(
       await this.modelo.findByIdAndUpdate(
         tenantId,
-        { $set: { logoChave } },
+        { $set: chave },
         { returnDocument: 'before' },
       ),
       paraLoja,

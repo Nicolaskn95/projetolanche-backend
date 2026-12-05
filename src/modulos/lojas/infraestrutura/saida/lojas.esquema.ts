@@ -2,6 +2,12 @@ import { Schema } from 'mongoose';
 
 import {
   COR_PRINCIPAL_PADRAO,
+  ESTILO_CABECALHO_PADRAO,
+  ESTILOS_CABECALHO,
+  type EstiloCabecalho,
+  PADRAO_FUNDO_PADRAO,
+  PADROES_FUNDO,
+  type PadraoFundo,
   DIAS_SEMANA,
   PROVEDORES_PIX,
   type EnderecoLoja,
@@ -19,6 +25,9 @@ export interface DocumentoLoja {
   slug: string;
   logoChave: string | null;
   corPrincipal: string;
+  padraoFundo: PadraoFundo;
+  estiloCabecalho: EstiloCabecalho;
+  capaChave: string | null;
   telefone: string | null;
   endereco: EnderecoLoja | null;
   horarios: HorariosSemana;
@@ -104,6 +113,19 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
       required: true,
       default: COR_PRINCIPAL_PADRAO,
     },
+    padraoFundo: {
+      type: String,
+      enum: PADROES_FUNDO,
+      required: true,
+      default: PADRAO_FUNDO_PADRAO,
+    },
+    estiloCabecalho: {
+      type: String,
+      enum: ESTILOS_CABECALHO,
+      required: true,
+      default: ESTILO_CABECALHO_PADRAO,
+    },
+    capaChave: textoOpcional,
     telefone: textoOpcional,
     endereco: { type: enderecoEsquema, default: null },
     horarios: { type: horariosEsquema, required: true },

@@ -131,6 +131,9 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
         slug: 'lanche-ana',
         logoUrl: null,
         corPrincipal: '#C2410C',
+        padraoFundo: 'nenhum',
+        estiloCabecalho: 'toldo',
+        capaUrl: null,
         telefone: null,
         endereco: null,
         horarios: SEMANA_VAZIA,
@@ -161,6 +164,19 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
         pedidoMinimo: 0,
         tempoEstimadoEntregaMinutos: null,
         tempoEstimadoRetiradaMinutos: null,
+      });
+    });
+
+    it('RF35: loja gravada antes do padrão de fundo, sem o campo no documento, sai com nenhum', async () => {
+      await app
+        .get<Model<unknown>>(getModelToken(MODELO_LOJAS), { strict: false })
+        .collection.updateOne(
+          { _id: new Types.ObjectId(ana.lojaId) },
+          { $unset: { padraoFundo: '' } },
+        );
+
+      expect(lojaDa(await obter(ana.token))).toMatchObject({
+        padraoFundo: 'nenhum',
       });
     });
 
@@ -356,6 +372,148 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
 
       expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
         'corPrincipal',
+      ]);
+    });
+  });
+
+  describe('PUT /api/painel/loja/estilo-cabecalho (RF36)', () => {
+    it('troca o estilo e devolve a loja inteira; a outra loja segue em toldo', async () => {
+      const loja = lojaDa(
+        await atualizar('estilo-cabecalho', ana.token, {
+          estiloCabecalho: 'parallax',
+        }),
+      );
+
+      expect(loja).toEqual({
+        ...lojaDa(await obter(ana.token)),
+        estiloCabecalho: 'parallax',
+      });
+      expect(lojaDa(await obter(beto.token)).estiloCabecalho).toBe('toldo');
+    });
+
+    it('responde 400 VALIDACAO para estilo fora da lista', async () => {
+      const erro = erroDa(
+        await atualizar('estilo-cabecalho', ana.token, {
+          estiloCabecalho: 'vitrine',
+        }),
+        400,
+        'VALIDACAO',
+      );
+
+      expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
+        'estiloCabecalho',
+      ]);
+    });
+
+    it('loja gravada antes do RF36, sem os campos no documento, sai com toldo e sem capa', async () => {
+      await app
+        .get<Model<unknown>>(getModelToken(MODELO_LOJAS), { strict: false })
+        .collection.updateOne(
+          { _id: new Types.ObjectId(ana.lojaId) },
+          { $unset: { estiloCabecalho: '', capaChave: '' } },
+        );
+
+      expect(lojaDa(await obter(ana.token))).toMatchObject({
+        estiloCabecalho: 'toldo',
+        capaUrl: null,
+      });
+    });
+  });
+
+  describe('capa (RF36, RNF17)', () => {
+    const caminho = '/api/painel/loja/capa';
+    const enviar = (token: string) =>
+      request(app.getHttpServer())
+        .put(caminho)
+        .set('Authorization', `Bearer ${token}`);
+    const remover = (token: string) =>
+      request(app.getHttpServer())
+        .delete(caminho)
+        .set('Authorization', `Bearer ${token}`);
+    const capaUrlDe = (resposta: request.Response): string => {
+      const { capaUrl } = lojaDa(resposta);
+      expect(capaUrl).not.toBeNull();
+      return capaUrl as string;
+    };
+
+    it('PUT grava o WebP de até 1600 px em <tenantId>/capa/, sem tocar no logo nem na outra loja', async () => {
+      const resposta = await enviar(ana.token).attach(
+        'arquivo',
+        await imagem(2400),
+        { filename: 'capa.png', contentType: 'image/png' },
+      );
+
+      const capaUrl = capaUrlDe(resposta);
+      expect(capaUrl).toContain(`/${ana.lojaId}/capa/`);
+      expect(lojaDa(resposta)).toEqual({
+        ...lojaDa(await obter(ana.token)),
+        capaUrl,
+      });
+      expect(lojaDa(resposta).logoUrl).toBeNull();
+      expect(
+        await sharp((await baixar(capaUrl)).conteudo).metadata(),
+      ).toMatchObject({ format: 'webp', width: 1600 });
+      expect(lojaDa(await obter(beto.token)).capaUrl).toBeNull();
+    });
+
+    it('trocar a capa remove o arquivo anterior; DELETE responde 204, apaga o arquivo e repete 204', async () => {
+      const primeira = capaUrlDe(
+        await enviar(ana.token).attach('arquivo', await imagem(400), 'a.png'),
+      );
+      const segunda = capaUrlDe(
+        await enviar(ana.token).attach('arquivo', await imagem(500), 'b.png'),
+      );
+      expect((await baixar(primeira)).status).toBe(404);
+
+      const resposta = await remover(ana.token);
+
+      expect(resposta.status).toBe(204);
+      expect((await baixar(segunda)).status).toBe(404);
+      expect(lojaDa(await obter(ana.token)).capaUrl).toBeNull();
+      expect((await remover(ana.token)).status).toBe(204);
+    });
+
+    it('sem arquivo: 400 VALIDACAO; GIF: 415 FORMATO_IMAGEM_INVALIDO; sem token: 401', async () => {
+      erroDa(await enviar(ana.token).field('nome', 'capa'), 400, 'VALIDACAO');
+      erroDa(
+        await enviar(ana.token).attach('arquivo', await imagem(100, 'gif'), {
+          filename: 'capa.png',
+          contentType: 'image/png',
+        }),
+        415,
+        'FORMATO_IMAGEM_INVALIDO',
+      );
+      erroDa(
+        await request(app.getHttpServer()).delete(caminho),
+        401,
+        'NAO_AUTENTICADO',
+      );
+      expect(lojaDa(await obter(ana.token)).capaUrl).toBeNull();
+    });
+  });
+
+  describe('PUT /api/painel/loja/padrao-fundo (RF35)', () => {
+    it('troca o padrão de fundo e devolve a loja inteira', async () => {
+      const loja = lojaDa(
+        await atualizar('padrao-fundo', ana.token, { padraoFundo: 'bolinhas' }),
+      );
+
+      expect(loja).toEqual({
+        ...lojaDa(await obter(ana.token)),
+        padraoFundo: 'bolinhas',
+      });
+      expect(lojaDa(await obter(beto.token)).padraoFundo).toBe('nenhum');
+    });
+
+    it('responde 400 VALIDACAO para valor fora da lista', async () => {
+      const erro = erroDa(
+        await atualizar('padrao-fundo', ana.token, { padraoFundo: 'espiral' }),
+        400,
+        'VALIDACAO',
+      );
+
+      expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
+        'padraoFundo',
       ]);
     });
   });

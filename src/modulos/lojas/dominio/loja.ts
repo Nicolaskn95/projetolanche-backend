@@ -1,5 +1,9 @@
 import {
   COR_PRINCIPAL_PADRAO,
+  ESTILO_CABECALHO_PADRAO,
+  PADRAO_FUNDO_PADRAO,
+  type EstiloCabecalho,
+  type PadraoFundo,
   type Centavos,
   type EnderecoLoja,
   type HorariosSemana,
@@ -22,6 +26,12 @@ export interface Loja {
   readonly nome: string;
   readonly slug: Slug;
   readonly corPrincipal: string;
+  /** Padrão decorativo do fundo do cardápio (RF35). */
+  readonly padraoFundo: PadraoFundo;
+  /** Estilo do cabeçalho do cardápio (RF36). */
+  readonly estiloCabecalho: EstiloCabecalho;
+  /** Chave da foto de capa (RF36); `null` até o lojista enviar. */
+  readonly capaChave: string | null;
   /** Chave do logo no armazenamento (RF12); `null` até o lojista enviar. A URL é montada na saída. */
   readonly logoChave: string | null;
   readonly situacao: SituacaoLoja;
@@ -53,6 +63,8 @@ export type AlteracoesLoja = Partial<
     | 'endereco'
     | 'horarios'
     | 'corPrincipal'
+    | 'padraoFundo'
+    | 'estiloCabecalho'
     | 'pausada'
     | 'pedidoMinimo'
     | 'tempoEstimadoEntregaMinutos'
@@ -86,6 +98,9 @@ export function novaLoja(dados: DadosLojaNova): LojaNova {
     nome: dados.nome,
     slug: dados.slug,
     corPrincipal: COR_PRINCIPAL_PADRAO,
+    padraoFundo: PADRAO_FUNDO_PADRAO,
+    estiloCabecalho: ESTILO_CABECALHO_PADRAO,
+    capaChave: null,
     logoChave: null,
     situacao: 'teste',
     horarios,
@@ -102,4 +117,9 @@ export function novaLoja(dados: DadosLojaNova): LojaNova {
 /** Pasta dos arquivos de logo da loja: `<tenantId>/logo` (ARQUITETURA.md, seção 10). */
 export function pastaLogo(tenantId: TenantId): string {
   return `${tenantId}/logo`;
+}
+
+/** Pasta dos arquivos de capa da loja: `<tenantId>/capa`. */
+export function pastaCapa(tenantId: TenantId): string {
+  return `${tenantId}/capa`;
 }

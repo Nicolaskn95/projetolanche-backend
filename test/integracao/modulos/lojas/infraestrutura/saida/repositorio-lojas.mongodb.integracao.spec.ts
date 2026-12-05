@@ -51,6 +51,9 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
       slug: 'lanche-do-ze',
       situacao: 'teste',
       corPrincipal: '#C2410C',
+      padraoFundo: 'nenhum',
+      estiloCabecalho: 'toldo',
+      capaChave: null,
       logoChave: null,
       telefone: null,
       endereco: null,
@@ -273,6 +276,12 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
     });
     expect(await repositorio.buscarPorId(criada.id)).toEqual(criada);
     expect((await modelo.findById(criada.id).lean())?.logoChave).toBeNull();
+
+    const capa = `${criada.id}/capa/a.webp`;
+    expect(await repositorio.substituirCapa(criada.id, capa)).toEqual(criada);
+    expect(await repositorio.buscarPorId(criada.id)).toMatchObject({
+      capaChave: capa,
+    });
   });
 
   it('isolamento (RNF14): substituir o logo com o tenantId de outra loja não altera nada e devolve null', async () => {
