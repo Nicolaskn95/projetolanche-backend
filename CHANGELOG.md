@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.2] - 2026-12-05
+
+Segunda candidata à 1.0.0: acrescenta a personalização do cardápio pedida pelo dono depois da rc.1 (RF35, RF36). Publica as imagens para a implantação de produção.
+
 ### Adicionado
 
 - `padraoFundo` da loja (RF35) e rota `PUT /api/painel/loja/padrao-fundo`.
@@ -131,7 +135,8 @@ Etapa 0: fundação.
 - Base compartilhada: configuração, erros, rotas, tempo, banco e filas.
 - Rota `GET /api/saude`.
 
-[Não lançado]: v1.0.0-rc.1...HEAD
+[Não lançado]: v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: v0.6.0...v1.0.0-rc.1
 [0.6.0]: v0.5.0...v0.6.0
 [0.5.0]: v0.4.0...v0.5.0
