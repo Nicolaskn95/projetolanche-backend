@@ -22,8 +22,8 @@ const ehRota = (valor: unknown): valor is DefinicaoRota =>
 const rotas = Object.entries(contratos as Record<string, unknown>)
   .filter((entrada): entrada is [string, DefinicaoRota] => ehRota(entrada[1]))
   .map(([nome, definicao]) => ({ nome, definicao }));
-/** Rotas da rc.3 já no contrato e ainda sem controlador: cada fatia a tira daqui (B72 para as faixas). */
-const aindaSemControlador = ['rotaAtualizarFaixasAceite'];
+/** Rotas da rc.3 já no contrato e ainda sem controlador: cada fatia a tira daqui. */
+const aindaSemControlador: string[] = [];
 const fechadas = rotas.filter(
   ({ nome, definicao }) =>
     definicao.erros.includes('PAINEL_SOMENTE_LEITURA') &&
@@ -77,10 +77,10 @@ describe('painel somente leitura (aplicação inteira, contra o MongoDB de teste
     await app.close();
   });
 
-  it('a lista do contrato tem as 42 rotas da E6-3 (b) e nenhuma das que continuam abertas', () => {
+  it('a lista do contrato tem as 43 rotas da E6-3 (b) e nenhuma das que continuam abertas', () => {
     const nomes = fechadas.map(({ nome }) => nome);
 
-    expect(nomes).toHaveLength(42);
+    expect(nomes).toHaveLength(43);
     expect(nomes).not.toEqual(expect.arrayContaining(abertasComLojaBloqueada));
     expect(
       rotas.filter(({ nome }) => abertasComLojaBloqueada.includes(nome)),

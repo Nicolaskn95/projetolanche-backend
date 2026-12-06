@@ -318,4 +318,26 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
       ).rejects.toMatchObject(NAO_AUTENTICADO);
     });
   });
+  describe('atualizar as faixas da coluna Novo (item 14)', () => {
+    it('substitui as faixas da loja da sessão e mantém o resto, sem tocar em outra loja', async () => {
+      const antes = await configurar.obter(ana.id);
+      const faixasAceite = { percentualAmarelo: 0, percentualVermelho: 99 };
+
+      const loja = await configurar.atualizar(ana.id, { faixasAceite });
+
+      expect(loja).toEqual({ ...antes, faixasAceite });
+      expect((await configurar.obter(outra.id)).faixasAceite).toEqual({
+        percentualAmarelo: 20,
+        percentualVermelho: 40,
+      });
+    });
+
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(
+        configurar.atualizar(INEXISTENTE, {
+          faixasAceite: { percentualAmarelo: 10, percentualVermelho: 50 },
+        }),
+      ).rejects.toMatchObject(NAO_AUTENTICADO);
+    });
+  });
 });

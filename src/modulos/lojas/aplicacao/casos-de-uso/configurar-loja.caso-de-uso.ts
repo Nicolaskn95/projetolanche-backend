@@ -1,6 +1,7 @@
 import type {
   AtualizarCorPrincipalEntrada,
   AtualizarDadosLojaEntrada,
+  AtualizarFaixasAceiteEntrada,
   AtualizarEstiloCabecalhoEntrada,
   AtualizarHorariosLojaEntrada,
   AtualizarPadraoFundoEntrada,
@@ -48,7 +49,8 @@ export class ConfigurarLoja {
       | AtualizarEstiloCabecalhoEntrada
       | DefinirLojaPausadaEntrada
       | AtualizarRegrasPedidoEntrada
-      | AtualizarPrazoAceiteEntrada,
+      | AtualizarPrazoAceiteEntrada
+      | AtualizarFaixasAceiteEntrada,
   ): Promise<LojaPainel> {
     return this.gravar(tenantId, entrada);
   }

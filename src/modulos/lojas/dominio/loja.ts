@@ -78,6 +78,7 @@ export type AlteracoesLoja = Partial<
     | 'tempoEstimadoEntregaMinutos'
     | 'tempoEstimadoRetiradaMinutos'
     | 'prazoAceiteMinutos'
+    | 'faixasAceite'
   >
 >;
 

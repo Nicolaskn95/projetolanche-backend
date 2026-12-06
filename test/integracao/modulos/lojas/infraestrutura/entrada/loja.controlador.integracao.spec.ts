@@ -466,6 +466,50 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
     );
   });
 
+  describe('PUT /api/painel/loja/faixas-aceite (item 14)', () => {
+    it('a loja nova começa com 20 e 40; aceita 0 e 99 e não mexe na outra loja', async () => {
+      expect(lojaDa(await obter(ana.token)).faixasAceite).toEqual({
+        percentualAmarelo: 20,
+        percentualVermelho: 40,
+      });
+
+      const faixasAceite = { percentualAmarelo: 0, percentualVermelho: 99 };
+      const loja = lojaDa(
+        await atualizar('faixas-aceite', ana.token, { faixasAceite }),
+      );
+
+      expect(loja.faixasAceite).toEqual(faixasAceite);
+      expect(lojaDa(await obter(ana.token)).faixasAceite).toEqual(faixasAceite);
+      expect(lojaDa(await obter(beto.token)).faixasAceite).toEqual({
+        percentualAmarelo: 20,
+        percentualVermelho: 40,
+      });
+    });
+
+    it.each([
+      [30, 30],
+      [50, 40],
+      [20, 100],
+      [-1, 40],
+      [20.5, 40],
+    ])(
+      'responde 400 VALIDACAO para amarelo %s e vermelho %s',
+      async (percentualAmarelo, percentualVermelho) => {
+        erroDa(
+          await atualizar('faixas-aceite', ana.token, {
+            faixasAceite: { percentualAmarelo, percentualVermelho },
+          }),
+          400,
+          'VALIDACAO',
+        );
+        expect(lojaDa(await obter(ana.token)).faixasAceite).toEqual({
+          percentualAmarelo: 20,
+          percentualVermelho: 40,
+        });
+      },
+    );
+  });
+
   describe('PUT /api/painel/loja/estilo-cabecalho (RF36)', () => {
     it('troca o estilo e devolve a loja inteira; a outra loja segue em toldo', async () => {
       const loja = lojaDa(
