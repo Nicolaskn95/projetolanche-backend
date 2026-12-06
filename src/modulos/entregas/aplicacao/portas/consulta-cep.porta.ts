@@ -1,11 +1,12 @@
-import type { Cep, EnderecoCep } from '../../../../contratos';
+import type { Cep } from '../../../../contratos';
+import type { ResultadoCep } from '../../dominio/resultado-cep';
 
 /**
- * Endereço de um CEP pelo ViaCEP, com cache (RF16, RNF16). Nunca lança: `null` quando o CEP não tem
- * bairro, não existe ou o serviço está indisponível, e o cliente escolhe o bairro na lista.
+ * Endereço de um CEP pelo serviço de CEP, com cache (RF16, RF23, RNF16). Nunca lança: a falha do
+ * serviço é o resultado `indisponivel`.
  */
 export interface ConsultaCep {
-  consultar(cep: Cep): Promise<EnderecoCep | null>;
+  consultar(cep: Cep): Promise<ResultadoCep>;
 }
 
 export const CONSULTA_CEP = Symbol('CONSULTA_CEP');

@@ -31,8 +31,9 @@ export class EntregaPublica {
 
   async consultarCep(slug: string, cep: Cep): Promise<SituacaoCep> {
     const tenantId = await this.resolucao.porSlug(slug);
-    const endereco = await this.ceps.consultar(cep);
-    if (endereco === null) return ESCOLHER_BAIRRO;
+    const resultado = await this.ceps.consultar(cep);
+    if (resultado.situacao !== 'com_bairro') return ESCOLHER_BAIRRO;
+    const { endereco } = resultado;
     const zona = await this.zonas.buscarPorLugar(
       tenantId,
       normalizarLugar(endereco.cidade, endereco.bairro),

@@ -27,6 +27,9 @@ const ENDERECO_CENTRO = {
   uf: 'SP',
 };
 
+const COM_BAIRRO = { situacao: 'com_bairro', endereco: ENDERECO_CENTRO };
+const INDISPONIVEL = { situacao: 'indisponivel' };
+
 const nunca = <T>() => new Promise<T>(() => undefined);
 const depois = <T>(ms: number, valor: T) =>
   new Promise<T>((resolver) => setTimeout(() => resolver(valor), ms));
@@ -76,7 +79,7 @@ describe('ConsultaCepViaCep (ViaCEP com cache no Redis, RNF16; seção 11.9)', (
   });
 
   it('sem cache: consulta o ViaCEP e guarda a resposta em viacep:<cep> por 30 dias', async () => {
-    expect(await consulta.consultar(CEP)).toEqual(ENDERECO_CENTRO);
+    expect(await consulta.consultar(CEP)).toEqual(COM_BAIRRO);
 
     expect(fonte.buscados).toEqual([CEP]);
     expect(cache.guardados.get(CHAVE)).toEqual({
@@ -88,7 +91,7 @@ describe('ConsultaCepViaCep (ViaCEP com cache no Redis, RNF16; seção 11.9)', (
   it('com cache: responde sem chegar ao ViaCEP', async () => {
     await consulta.consultar(CEP);
 
-    expect(await consulta.consultar(CEP)).toEqual(ENDERECO_CENTRO);
+    expect(await consulta.consultar(CEP)).toEqual(COM_BAIRRO);
     expect(fonte.buscados).toEqual([CEP]);
   });
 
@@ -96,29 +99,33 @@ describe('ConsultaCepViaCep (ViaCEP com cache no Redis, RNF16; seção 11.9)', (
     fonte.responder = () =>
       Promise.resolve({ status: 200, texto: '{"erro": "true"}' });
 
-    expect(await consulta.consultar(CEP)).toBeNull();
-    expect(await consulta.consultar(CEP)).toBeNull();
+    expect(await consulta.consultar(CEP)).toEqual({
+      situacao: 'nao_encontrado',
+    });
+    expect(await consulta.consultar(CEP)).toEqual({
+      situacao: 'nao_encontrado',
+    });
     expect(fonte.buscados).toEqual([CEP]);
   });
 
   it.each([
     ['status 500', () => Promise.resolve({ status: 500, texto: 'falhou' })],
     ['falha de rede', () => Promise.reject(new Error('ECONNREFUSED'))],
-  ])('%s: null, e a falha não é guardada', async (_caso, responder) => {
+  ])('%s: indisponível, e a falha não é guardada', async (_caso, responder) => {
     fonte.responder = responder;
 
-    expect(await consulta.consultar(CEP)).toBeNull();
+    expect(await consulta.consultar(CEP)).toEqual(INDISPONIVEL);
     expect(cache.guardados.size).toBe(0);
   });
 
-  it('ViaCEP que não responde em 2 s: null, sem guardar', async () => {
+  it('ViaCEP que não responde em 2 s: indisponível, sem guardar', async () => {
     jest.useFakeTimers();
     fonte.responder = nunca;
 
     const resultado = consulta.consultar(CEP);
     await jest.advanceTimersByTimeAsync(2000);
 
-    expect(await resultado).toBeNull();
+    expect(await resultado).toEqual(INDISPONIVEL);
     expect(cache.guardados.size).toBe(0);
   });
 
@@ -129,13 +136,13 @@ describe('ConsultaCepViaCep (ViaCEP com cache no Redis, RNF16; seção 11.9)', (
     const resultado = consulta.consultar(CEP);
     await jest.advanceTimersByTimeAsync(1999);
 
-    expect(await resultado).toEqual(ENDERECO_CENTRO);
+    expect(await resultado).toEqual(COM_BAIRRO);
   });
 
   it('cache com texto estragado: consulta o ViaCEP de novo', async () => {
     cache.guardados.set(CHAVE, { texto: '{', validade: 1 });
 
-    expect(await consulta.consultar(CEP)).toEqual(ENDERECO_CENTRO);
+    expect(await consulta.consultar(CEP)).toEqual(COM_BAIRRO);
     expect(fonte.buscados).toEqual([CEP]);
   });
 
@@ -143,7 +150,7 @@ describe('ConsultaCepViaCep (ViaCEP com cache no Redis, RNF16; seção 11.9)', (
     it('leitura que falha: consulta o ViaCEP', async () => {
       cache.ler = () => Promise.reject(new Error('Redis fora do ar'));
 
-      expect(await consulta.consultar(CEP)).toEqual(ENDERECO_CENTRO);
+      expect(await consulta.consultar(CEP)).toEqual(COM_BAIRRO);
       expect(registro.erros).toEqual([
         expect.stringContaining('Cache do ViaCEP indisponível'),
       ]);
@@ -156,13 +163,13 @@ describe('ConsultaCepViaCep (ViaCEP com cache no Redis, RNF16; seção 11.9)', (
       const resultado = consulta.consultar(CEP);
       await jest.advanceTimersByTimeAsync(TEMPO_LIMITE_CURTO_MS);
 
-      expect(await resultado).toEqual(ENDERECO_CENTRO);
+      expect(await resultado).toEqual(COM_BAIRRO);
     });
 
     it('gravação que falha: devolve o endereço mesmo assim', async () => {
       cache.gravar = () => Promise.reject(new Error('Redis fora do ar'));
 
-      expect(await consulta.consultar(CEP)).toEqual(ENDERECO_CENTRO);
+      expect(await consulta.consultar(CEP)).toEqual(COM_BAIRRO);
       expect(registro.erros).toHaveLength(1);
     });
 
@@ -173,7 +180,7 @@ describe('ConsultaCepViaCep (ViaCEP com cache no Redis, RNF16; seção 11.9)', (
       const resultado = consulta.consultar(CEP);
       await jest.advanceTimersByTimeAsync(TEMPO_LIMITE_CURTO_MS);
 
-      expect(await resultado).toEqual(ENDERECO_CENTRO);
+      expect(await resultado).toEqual(COM_BAIRRO);
     });
   });
 });

@@ -1,18 +1,13 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import type { Redis } from 'ioredis';
 
 import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
-import {
-  CONFIGURACAO,
-  type Configuracao,
-} from '../../compartilhado/configuracao/configuracao';
-import { CONEXAO_REDIS } from '../../compartilhado/filas/conexao-redis';
 import {
   RESOLUCAO_TENANT,
   type ResolucaoTenant,
 } from '../../compartilhado/tenant/resolucao-tenant.porta';
 import { LojasModule } from '../lojas/lojas.module';
+import { ConsultaCepModule } from './consulta-cep.module';
 import { EntregaPublica } from './aplicacao/casos-de-uso/entrega-publica.caso-de-uso';
 import { GerirZonasEntrega } from './aplicacao/casos-de-uso/gerir-zonas-entrega.caso-de-uso';
 import {
@@ -26,9 +21,6 @@ import {
 import { ZONAS_ENTREGA } from './aplicacao/portas/zonas-entrega.porta';
 import { EntregaPublicaControlador } from './infraestrutura/entrada/entrega-publica.controlador';
 import { ZonasEntregaControlador } from './infraestrutura/entrada/zonas-entrega.controlador';
-import { CacheTextoRedis } from './infraestrutura/saida/cache-texto.redis';
-import { ConsultaCepViaCep } from './infraestrutura/saida/consulta-cep.viacep';
-import { FonteViaCepFetch } from './infraestrutura/saida/fonte-viacep.fetch';
 import { RepositorioZonasEntregaMongodb } from './infraestrutura/saida/repositorio-zonas-entrega.mongodb';
 import {
   MODELO_ZONAS_ENTREGA,
@@ -46,6 +38,7 @@ import {
       { name: MODELO_ZONAS_ENTREGA, schema: zonasEntregaEsquema },
     ]),
     LojasModule,
+    ConsultaCepModule,
   ],
   controllers: [ZonasEntregaControlador, EntregaPublicaControlador],
   providers: [
@@ -61,15 +54,6 @@ import {
         new GerirZonasEntrega(repositorio),
     },
     { provide: ZONAS_ENTREGA, useExisting: GerirZonasEntrega },
-    {
-      provide: CONSULTA_CEP,
-      inject: [CONFIGURACAO, CONEXAO_REDIS],
-      useFactory: (configuracao: Configuracao, redis: Redis) =>
-        new ConsultaCepViaCep(
-          new FonteViaCepFetch(configuracao.viacepUrl),
-          new CacheTextoRedis(redis),
-        ),
-    },
     {
       provide: EntregaPublica,
       inject: [RESOLUCAO_TENANT, REPOSITORIO_ZONAS_ENTREGA, CONSULTA_CEP],

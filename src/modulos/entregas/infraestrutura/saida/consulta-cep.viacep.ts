@@ -1,16 +1,16 @@
 import { Logger } from '@nestjs/common';
 
-import type { Cep, EnderecoCep } from '../../../../contratos';
+import type { Cep } from '../../../../contratos';
 import {
   comTempoLimite,
   TEMPO_LIMITE_CURTO_MS,
 } from '../../../../compartilhado/tempo/com-tempo-limite';
 import type { ConsultaCep } from '../../aplicacao/portas/consulta-cep.porta';
 import {
-  converterRespostaViaCep,
-  type RespostaHttp,
-  type ResultadoViaCep,
-} from './resposta-viacep';
+  CEP_INDISPONIVEL,
+  type ResultadoCep,
+} from '../../dominio/resultado-cep';
+import { converterRespostaViaCep, type RespostaHttp } from './resposta-viacep';
 
 /** Chamada HTTP ao ViaCEP (`VIACEP_URL + "/" + cep + "/json/"`). */
 export interface FonteViaCep {
@@ -42,35 +42,27 @@ export class ConsultaCepViaCep implements ConsultaCep {
     private readonly cache: CacheTexto,
   ) {}
 
-  async consultar(cep: Cep): Promise<EnderecoCep | null> {
+  async consultar(cep: Cep): Promise<ResultadoCep> {
     const chave = `viacep:${cep}`;
     const guardado = await this.doCache(cep, chave);
-    const resultado =
-      guardado === null ? await this.doViaCep(cep, chave) : guardado;
-    return resultado === null ? null : resultado.endereco;
+    return guardado === null ? this.doViaCep(cep, chave) : guardado;
   }
 
-  private async doCache(
-    cep: Cep,
-    chave: string,
-  ): Promise<ResultadoViaCep | null> {
+  private async doCache(cep: Cep, chave: string): Promise<ResultadoCep | null> {
     const texto = await this.semFalhar(this.cache.ler(chave), null);
-    return texto === null
-      ? null
-      : converterRespostaViaCep(cep, { status: 200, texto });
+    if (texto === null) return null;
+    const resultado = converterRespostaViaCep(cep, { status: 200, texto });
+    return resultado.situacao === 'indisponivel' ? null : resultado;
   }
 
-  private async doViaCep(
-    cep: Cep,
-    chave: string,
-  ): Promise<ResultadoViaCep | null> {
+  private async doViaCep(cep: Cep, chave: string): Promise<ResultadoCep> {
     const resposta = await comTempoLimite(
       this.fonte.buscar(cep),
       TEMPO_LIMITE_VIACEP_MS,
     ).catch(() => null);
-    if (resposta === null) return null;
+    if (resposta === null) return CEP_INDISPONIVEL;
     const resultado = converterRespostaViaCep(cep, resposta);
-    if (resultado !== null) {
+    if (resultado.situacao !== 'indisponivel') {
       await this.semFalhar(
         this.cache.gravar(chave, resposta.texto, VALIDADE_CACHE_CEP_SEGUNDOS),
         undefined,

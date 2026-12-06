@@ -2,6 +2,7 @@ import { Controller, UploadedFile } from '@nestjs/common';
 
 import {
   rotaAtualizarCorPrincipal,
+  rotaConsultarCepPainel,
   rotaAtualizarEstiloCabecalho,
   rotaAtualizarPadraoFundo,
   rotaAtualizarPrazoAceite,
@@ -15,6 +16,8 @@ import {
   rotaRemoverCapa,
   rotaRemoverLogo,
   type AtualizarCorPrincipalEntrada,
+  type ConsultaCepPainel,
+  type ParametrosConsultaCepPainel,
   type AtualizarEstiloCabecalhoEntrada,
   type AtualizarPadraoFundoEntrada,
   type AtualizarPrazoAceiteEntrada,
@@ -30,6 +33,7 @@ import { Rota } from '../../../../compartilhado/rotas/rota.decorator';
 import { TenantAtual } from '../../../../compartilhado/tenant/tenant-atual.decorator';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { Entrada } from '../../../../compartilhado/validacao/entrada.decorator';
+import { ConsultarCepPainel } from '../../aplicacao/casos-de-uso/consultar-cep-painel.caso-de-uso';
 import { ConfigurarLoja } from '../../aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
 import {
   TrocarCapa,
@@ -46,11 +50,20 @@ export class LojaControlador {
     private readonly configurarLoja: ConfigurarLoja,
     private readonly trocarLogo: TrocarLogo,
     private readonly trocarCapa: TrocarCapa,
+    private readonly consultarCepPainel: ConsultarCepPainel,
   ) {}
 
   @Rota(rotaObterLoja)
   obter(@TenantAtual() tenantId: TenantId): Promise<LojaPainel> {
     return this.configurarLoja.obter(tenantId);
+  }
+
+  @Rota(rotaConsultarCepPainel)
+  consultarCep(
+    @Entrada(rotaConsultarCepPainel, 'parametros')
+    { cep }: ParametrosConsultaCepPainel,
+  ): Promise<ConsultaCepPainel> {
+    return this.consultarCepPainel.consultar(cep);
   }
 
   @Rota(rotaAtualizarDadosLoja)

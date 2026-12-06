@@ -5,6 +5,12 @@ import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongo
 import { GravacaoImagens } from '../../compartilhado/imagens/gravacao-imagens';
 import { ImagensModule } from '../../compartilhado/imagens/imagens.module';
 import { REFERENCIAS_IMAGENS_LOJAS } from '../../compartilhado/imagens/referencias-imagens.porta';
+import {
+  CONSULTA_CEP,
+  type ConsultaCep,
+} from '../entregas/aplicacao/portas/consulta-cep.porta';
+import { ConsultaCepModule } from '../entregas/consulta-cep.module';
+import { ConsultarCepPainel } from './aplicacao/casos-de-uso/consultar-cep-painel.caso-de-uso';
 import { ConfigurarLoja } from './aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
 import {
   TrocarCapa,
@@ -49,6 +55,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
   imports: [
     MongooseModule.forFeature([{ name: MODELO_LOJAS, schema: lojasEsquema }]),
     ImagensModule,
+    ConsultaCepModule,
   ],
   controllers: [LojaControlador],
   providers: [
@@ -96,6 +103,11 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       inject: [REPOSITORIO_LOJAS, RELOGIO],
       useFactory: (repositorio: RepositorioLojas, relogio: Relogio) =>
         new ServicoLojasParaPedido(repositorio, relogio),
+    },
+    {
+      provide: ConsultarCepPainel,
+      inject: [CONSULTA_CEP],
+      useFactory: (ceps: ConsultaCep) => new ConsultarCepPainel(ceps),
     },
     ...[ConfigurarLoja, TrocarLogo, TrocarCapa].map((CasoDeUso) => ({
       provide: CasoDeUso,
