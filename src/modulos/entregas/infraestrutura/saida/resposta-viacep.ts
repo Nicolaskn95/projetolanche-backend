@@ -4,6 +4,7 @@ import { lerJson } from '../../../../compartilhado/http/ler-json';
 import { ufSchema, type Cep } from '../../../../contratos';
 import {
   CEP_INDISPONIVEL,
+  resultadoComEndereco,
   type ResultadoCep,
 } from '../../dominio/resultado-cep';
 
@@ -47,8 +48,5 @@ export function converterRespostaViaCep(
   const corpo = respostaViaCepSchema.safeParse(lerJson(resposta.texto));
   if (!corpo.success) return CEP_INDISPONIVEL;
   if (corpo.data === null) return { situacao: 'nao_encontrado' };
-  const { bairro, ...resto } = corpo.data;
-  return bairro === ''
-    ? { situacao: 'sem_bairro', endereco: { cep, ...resto } }
-    : { situacao: 'com_bairro', endereco: { cep, bairro, ...resto } };
+  return resultadoComEndereco(cep, corpo.data);
 }

@@ -76,6 +76,9 @@ const ambienteSchema = z
     ARMAZENAMENTO_URL_PUBLICA: urlBaseSchema,
     // A consulta é VIACEP_URL + "/" + cep + "/json/" (ARQUITETURA.md, seção 9.2; RF16).
     VIACEP_URL: urlBaseSchema,
+    // Reservas do ViaCEP, nesta ordem (RNF16): BRASILAPI_URL + "/" + cep e OPENCEP_URL + "/" + cep.
+    BRASILAPI_URL: urlBaseSchema,
+    OPENCEP_URL: urlBaseSchema,
     // Etapa 3 (seção 9.2): PIX.
     URL_API_PUBLICA: urlBaseSchema,
     CRIPTOGRAFIA_CHAVE_CREDENCIAIS: chaveAes256Schema,
@@ -206,6 +209,10 @@ export interface Configuracao {
   readonly armazenamento: ConfiguracaoArmazenamento;
   /** Base da API do ViaCEP, sem barra no fim (RF16, RNF16). */
   readonly viacepUrl: string;
+  /** Base da BrasilAPI (`/api/cep/v1`), sem barra no fim: a 2ª da cadeia de CEP (RNF16). */
+  readonly brasilapiUrl: string;
+  /** Base da OpenCEP (`/v1`), sem barra no fim: a 3ª da cadeia de CEP (RNF16). */
+  readonly opencepUrl: string;
   /** Endereço público da API, sem barra no fim: base da URL de notificação do provedor PIX. */
   readonly urlApiPublica: string;
   /** Chave AES-256-GCM das credenciais OAuth dos lojistas: 32 bytes em base64 (RNF08). */
@@ -263,6 +270,8 @@ export function lerConfiguracao(
       urlPublica: variaveis.ARMAZENAMENTO_URL_PUBLICA,
     },
     viacepUrl: variaveis.VIACEP_URL,
+    brasilapiUrl: variaveis.BRASILAPI_URL,
+    opencepUrl: variaveis.OPENCEP_URL,
     urlApiPublica: variaveis.URL_API_PUBLICA,
     criptografiaChaveCredenciais: variaveis.CRIPTOGRAFIA_CHAVE_CREDENCIAIS,
     mercadoPago: {

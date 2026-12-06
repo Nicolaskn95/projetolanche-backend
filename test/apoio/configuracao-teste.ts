@@ -25,6 +25,8 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     urlPublica: 'http://imagens.teste/projetolanche',
   },
   viacepUrl: 'http://nao-usado/ws',
+  brasilapiUrl: 'http://127.0.0.1:9/brasilapi',
+  opencepUrl: 'http://127.0.0.1:9/opencep',
   urlApiPublica: 'http://api.teste',
   criptografiaChaveCredenciais: Buffer.alloc(32, 7).toString('base64'),
   mercadoPago: {

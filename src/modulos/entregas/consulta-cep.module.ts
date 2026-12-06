@@ -8,11 +8,14 @@ import {
 import { CONEXAO_REDIS } from '../../compartilhado/filas/conexao-redis';
 import { CONSULTA_CEP } from './aplicacao/portas/consulta-cep.porta';
 import { CacheTextoRedis } from './infraestrutura/saida/cache-texto.redis';
-import { ConsultaCepViaCep } from './infraestrutura/saida/consulta-cep.viacep';
-import { FonteViaCepFetch } from './infraestrutura/saida/fonte-viacep.fetch';
+import { ConsultaCepEncadeada } from './infraestrutura/saida/consulta-cep.encadeada';
+import { FonteCepFetch } from './infraestrutura/saida/fonte-cep.fetch';
+import { converterRespostaBrasilApi } from './infraestrutura/saida/resposta-brasilapi';
+import { converterRespostaOpenCep } from './infraestrutura/saida/resposta-opencep';
+import { converterRespostaViaCep } from './infraestrutura/saida/resposta-viacep';
 
 /**
- * A porta CONSULTA_CEP (serviço de CEP com cache, RNF16) para quem precisa dela: a consulta do
+ * A porta CONSULTA_CEP (cadeia ViaCEP, BrasilAPI e OpenCEP com cache, RNF16) para quem precisa dela: a consulta do
  * cliente no checkout (entregas) e a do endereço da loja no painel (lojas). Fica à parte para o
  * módulo lojas não depender do módulo entregas, que já depende dele.
  */
@@ -22,8 +25,27 @@ import { FonteViaCepFetch } from './infraestrutura/saida/fonte-viacep.fetch';
       provide: CONSULTA_CEP,
       inject: [CONFIGURACAO, CONEXAO_REDIS],
       useFactory: (configuracao: Configuracao, redis: Redis) =>
-        new ConsultaCepViaCep(
-          new FonteViaCepFetch(configuracao.viacepUrl),
+        new ConsultaCepEncadeada(
+          [
+            {
+              fonte: new FonteCepFetch(
+                (cep) => `${configuracao.viacepUrl}/${cep}/json/`,
+              ),
+              converter: converterRespostaViaCep,
+            },
+            {
+              fonte: new FonteCepFetch(
+                (cep) => `${configuracao.brasilapiUrl}/${cep}`,
+              ),
+              converter: converterRespostaBrasilApi,
+            },
+            {
+              fonte: new FonteCepFetch(
+                (cep) => `${configuracao.opencepUrl}/${cep}`,
+              ),
+              converter: converterRespostaOpenCep,
+            },
+          ],
           new CacheTextoRedis(redis),
         ),
     },

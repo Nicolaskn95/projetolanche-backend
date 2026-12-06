@@ -26,6 +26,8 @@ const ambienteValido = {
   ARMAZENAMENTO_ESTILO_CAMINHO: 'true',
   ARMAZENAMENTO_URL_PUBLICA: 'http://localhost:9000/projetolanche',
   VIACEP_URL: 'https://viacep.com.br/ws',
+  BRASILAPI_URL: 'https://brasilapi.com.br/api/cep/v1',
+  OPENCEP_URL: 'https://opencep.com/v1',
   URL_API_PUBLICA: 'http://localhost:3001',
   CRIPTOGRAFIA_CHAVE_CREDENCIAIS: Buffer.alloc(32, 7).toString('base64'),
   MERCADO_PAGO_ID_CLIENTE: 'id-cliente',
@@ -90,6 +92,8 @@ describe('lerConfiguracao', () => {
         urlPublica: 'http://localhost:9000/projetolanche',
       },
       viacepUrl: 'https://viacep.com.br/ws',
+      brasilapiUrl: 'https://brasilapi.com.br/api/cep/v1',
+      opencepUrl: 'https://opencep.com/v1',
       urlApiPublica: 'http://localhost:3001',
       criptografiaChaveCredenciais: Buffer.alloc(32, 7).toString('base64'),
       mercadoPago: {
@@ -353,6 +357,10 @@ describe('lerConfiguracao', () => {
     ['EMAIL_REMETENTE', 'sem-arroba'],
     ['VIACEP_URL', ''],
     ['VIACEP_URL', 'viacep.com.br/ws'],
+    ['BRASILAPI_URL', ''],
+    ['BRASILAPI_URL', 'https://brasilapi.com.br/api/cep/v1/'],
+    ['OPENCEP_URL', ''],
+    ['OPENCEP_URL', 'opencep.com/v1'],
   ])('recusa %s com o valor %p', (variavel, valor) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),

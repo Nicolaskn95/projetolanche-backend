@@ -58,7 +58,7 @@ describe('rotas públicas de entrega (aplicação inteira, MongoDB e Redis de te
   }
 
   async function limparCache(): Promise<void> {
-    const chaves = await redis.keys('viacep:*');
+    const chaves = await redis.keys('cep:*');
     if (chaves.length > 0) await redis.del(...chaves);
   }
 
@@ -227,7 +227,7 @@ describe('rotas públicas de entrega (aplicação inteira, MongoDB e Redis de te
     it('o cache dura 30 dias', async () => {
       await consultar('lanche-ana', CEP_CENTRO);
 
-      expect(await redis.ttl(`viacep:${CEP_CENTRO}`)).toBe(30 * 24 * 60 * 60);
+      expect(await redis.ttl(`cep:${CEP_CENTRO}`)).toBe(30 * 24 * 60 * 60);
     });
 
     it('alterar a taxa da zona muda a resposta seguinte do mesmo CEP já em cache (RF11)', async () => {

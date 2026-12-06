@@ -17,3 +17,21 @@ export type ResultadoCep =
   | { readonly situacao: 'indisponivel' };
 
 export const CEP_INDISPONIVEL: ResultadoCep = { situacao: 'indisponivel' };
+
+/** Endereço já no vocabulário do domínio; `bairro` vazio quando o serviço não o devolveu. */
+export interface EnderecoConvertido {
+  readonly logradouro: string | null;
+  readonly bairro: string;
+  readonly cidade: string;
+  readonly uf: EnderecoCep['uf'];
+}
+
+/** `com_bairro` ou `sem_bairro` conforme o serviço devolveu (ou não) o bairro (RF16). */
+export function resultadoComEndereco(
+  cep: EnderecoCep['cep'],
+  { bairro, ...resto }: EnderecoConvertido,
+): ResultadoCep {
+  return bairro === ''
+    ? { situacao: 'sem_bairro', endereco: { cep, ...resto } }
+    : { situacao: 'com_bairro', endereco: { cep, bairro, ...resto } };
+}

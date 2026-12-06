@@ -1,6 +1,6 @@
 import type { Redis } from 'ioredis';
 
-import type { CacheTexto } from './consulta-cep.viacep';
+import type { CacheTexto } from './consulta-cep.encadeada';
 
 /** Cache de textos no Redis da aplicação, com validade em segundos (RNF16). */
 export class CacheTextoRedis implements CacheTexto {

@@ -33,7 +33,13 @@ export async function subirAplicacao(
   relogio?: Relogio,
   substituicoes: readonly (readonly [symbol, unknown])[] = [],
 ): Promise<INestApplication<App>> {
-  const configuracao = { ...lerConfiguracao(process.env), ...ajustes };
+  // Os serviços de CEP reserva nunca chegam à rede real nos testes: a porta 9 recusa a conexão.
+  const configuracao = {
+    ...lerConfiguracao(process.env),
+    brasilapiUrl: 'http://127.0.0.1:9/brasilapi',
+    opencepUrl: 'http://127.0.0.1:9/opencep',
+    ...ajustes,
+  };
   const construtor = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CONFIGURACAO)
     .useValue(configuracao)

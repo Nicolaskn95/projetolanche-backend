@@ -49,7 +49,7 @@ describe('GET /api/painel/loja/cep/:cep (item 12; aplicação inteira, Redis de 
   }
 
   async function limparCache(): Promise<void> {
-    const chaves = await redis.keys('viacep:*');
+    const chaves = await redis.keys('cep:*');
     if (chaves.length > 0) await redis.del(...chaves);
   }
 
