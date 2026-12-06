@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq';
 import {
   FILA_ENVIO_WHATSAPP,
   idJobMensagemEntregador,
+  idJobMensagemEntregadorCancelamento,
   idJobMensagemStatus,
   JOBS_ENVIO_WHATSAPP,
   OPCOES_JOB_ENVIO_WHATSAPP,
@@ -53,6 +54,19 @@ export class AgendadorMensagensBullmq implements AgendadorMensagens {
       JOBS_ENVIO_WHATSAPP.mensagemEntregador,
       { tenantId, pedidoId },
       idJobMensagemEntregador(pedidoId),
+      numeroPedido,
+    );
+  }
+
+  agendarMensagemEntregadorCancelamento(
+    tenantId: TenantId,
+    pedidoId: string,
+    numeroPedido: number,
+  ): Promise<void> {
+    return this.agendar(
+      JOBS_ENVIO_WHATSAPP.mensagemEntregadorCancelamento,
+      { tenantId, pedidoId },
+      idJobMensagemEntregadorCancelamento(pedidoId),
       numeroPedido,
     );
   }

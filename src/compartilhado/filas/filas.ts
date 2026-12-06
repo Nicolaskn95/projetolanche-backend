@@ -69,6 +69,7 @@ export const JOBS_CONEXOES_WHATSAPP = {
 export const JOBS_ENVIO_WHATSAPP = {
   mensagemStatus: 'mensagem-status',
   mensagemEntregador: 'mensagem-entregador',
+  mensagemEntregadorCancelamento: 'mensagem-entregador-cancelamento',
 } as const;
 
 /** Filas das assinaturas do SaaS (etapa 6, seção 11.41 do ARQUITETURA.md). */
@@ -220,6 +221,11 @@ export function idJobMensagemStatus(pedidoId: string, status: string): string {
 /** `jobId` da mensagem ao entregador: um por pedido, sem `:` (seção 11.26). */
 export function idJobMensagemEntregador(pedidoId: string): string {
   return `entregador-${pedidoId}`;
+}
+
+/** `jobId` do aviso de cancelamento ao entregador: um por pedido, sem `:` (RF28). */
+export function idJobMensagemEntregadorCancelamento(pedidoId: string): string {
+  return `entregador-cancelado-${pedidoId}`;
 }
 
 const VINTE_E_QUATRO_HORAS_S = 24 * 60 * 60;

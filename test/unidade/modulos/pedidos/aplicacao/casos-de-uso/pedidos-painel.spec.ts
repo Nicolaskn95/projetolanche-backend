@@ -565,6 +565,55 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(mensagens.mensagens.map((m) => m.status)).toEqual(['cancelado']);
     });
 
+    describe('aviso ao motoboy no cancelamento (RF28 ampliado)', () => {
+      const COM_ENTREGADOR = {
+        entregador: {
+          entregadorId: 'e-1',
+          nome: 'Zé Moto',
+          whatsapp: '11955554444',
+        },
+      };
+
+      it('saiu_para_entrega com entregador: agenda o aviso ao motoboy além da mensagem ao cliente', async () => {
+        gravar({ status: 'saiu_para_entrega', ...COM_ENTREGADOR });
+
+        await cancelar.executar(ANA, 'pedido-1', 'Moto quebrou.');
+
+        expect(mensagens.avisosCancelamentoEntregador).toEqual([
+          { tenantId: ANA, pedidoId: 'pedido-1', numeroPedido: 12 },
+        ]);
+        expect(mensagens.mensagens.map((m) => m.status)).toEqual(['cancelado']);
+      });
+
+      it('saiu_para_entrega sem entregador: só o cliente é avisado', async () => {
+        gravar({ status: 'saiu_para_entrega' });
+
+        await cancelar.executar(ANA, 'pedido-1', 'Moto quebrou.');
+
+        expect(mensagens.avisosCancelamentoEntregador).toEqual([]);
+        expect(mensagens.mensagens.map((m) => m.status)).toEqual(['cancelado']);
+      });
+
+      it.each(['confirmado', 'em_preparo'] as const)(
+        'cancelar em %s não avisa o motoboy',
+        async (status) => {
+          gravar({ status, ...COM_ENTREGADOR });
+
+          await cancelar.executar(ANA, 'pedido-1', 'Sem gás.');
+
+          expect(mensagens.avisosCancelamentoEntregador).toEqual([]);
+        },
+      );
+
+      it('avançar para outro status não avisa o motoboy', async () => {
+        gravar({ status: 'em_preparo', tipo: 'delivery', ...COM_ENTREGADOR });
+
+        await avancar.executar(ANA, 'pedido-1', 'saiu_para_entrega', null);
+
+        expect(mensagens.avisosCancelamentoEntregador).toEqual([]);
+      });
+    });
+
     it('E2-4: cancelar no novo é TRANSICAO_STATUS_INVALIDA', async () => {
       gravar();
 

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import type { Job } from 'bullmq';
 
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import type { EnviarMensagemEntregadorCancelamento } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-entregador-cancelamento.caso-de-uso';
 import type { EnviarMensagemEntregador } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import type {
   EnviarMensagemStatus,
@@ -25,6 +26,7 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
   let registro: RegistroFalso;
   let chamadas: unknown[][];
   let chamadasEntregador: unknown[][];
+  let chamadasCancelamento: unknown[][];
   let resultado: () => Promise<ResultadoMensagemStatus | null>;
   let consumidor: ConsumidorEnvioWhatsapp;
 
@@ -33,6 +35,7 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
     Logger.overrideLogger(registro);
     chamadas = [];
     chamadasEntregador = [];
+    chamadasCancelamento = [];
     resultado = () =>
       Promise.resolve({ decisao: 'concluir', numeroPedido: 12 });
     consumidor = new ConsumidorEnvioWhatsapp(
@@ -48,6 +51,12 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
           return resultado();
         },
       } as unknown as EnviarMensagemEntregador,
+      {
+        executar: (...argumentos: unknown[]) => {
+          chamadasCancelamento.push(argumentos);
+          return resultado();
+        },
+      } as unknown as EnviarMensagemEntregadorCancelamento,
     );
   });
 
@@ -72,6 +81,14 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
     await consumidor.process(job('mensagem-entregador'));
 
     expect(chamadasEntregador).toEqual([[ANA, 'ped-1']]);
+    expect(chamadas).toEqual([]);
+  });
+
+  it('RF28: o job mensagem-entregador-cancelamento chama só o caso de uso do aviso de cancelamento', async () => {
+    await consumidor.process(job('mensagem-entregador-cancelamento'));
+
+    expect(chamadasCancelamento).toEqual([[ANA, 'ped-1']]);
+    expect(chamadasEntregador).toEqual([]);
     expect(chamadas).toEqual([]);
   });
 

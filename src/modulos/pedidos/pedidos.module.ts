@@ -84,6 +84,7 @@ import { CancelarPedidoLoja } from './aplicacao/casos-de-uso/cancelar-pedido-loj
 import { EstornarPagamentoPix } from './aplicacao/casos-de-uso/estornar-pagamento-pix.caso-de-uso';
 import { ExpirarPagamentoPix } from './aplicacao/casos-de-uso/expirar-pagamento-pix.caso-de-uso';
 import { VarrerPagamentosPix } from './aplicacao/casos-de-uso/varrer-pagamentos-pix.caso-de-uso';
+import { EnviarMensagemEntregadorCancelamento } from './aplicacao/casos-de-uso/enviar-mensagem-entregador-cancelamento.caso-de-uso';
 import { EnviarMensagemEntregador } from './aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import { EnviarMensagemStatus } from './aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import { CriarPedido } from './aplicacao/casos-de-uso/criar-pedido.caso-de-uso';
@@ -447,6 +448,15 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         lojas: LojasParaPedido,
         envio: EnvioWhatsapp,
       ) => new EnviarMensagemEntregador(pedidos, lojas, envio),
+    },
+    {
+      provide: EnviarMensagemEntregadorCancelamento,
+      inject: [REPOSITORIO_PEDIDOS, LOJAS_PARA_PEDIDO, ENVIO_WHATSAPP],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        lojas: LojasParaPedido,
+        envio: EnvioWhatsapp,
+      ) => new EnviarMensagemEntregadorCancelamento(pedidos, lojas, envio),
     },
     {
       provide: CancelarPorFaltaDeResposta,

@@ -15,6 +15,7 @@ import {
   type PagamentosDoEncerramento,
 } from './gravacao-do-encerramento';
 import {
+  agendarAvisoDeCancelamentoAoEntregador,
   agendarMensagemDaMudanca,
   agendarMensagemDoEntregador,
 } from './mensagem-ao-cliente';
@@ -133,6 +134,12 @@ export class MudancaNoPainel {
       mudanca.registro.status,
     );
     await agendarMensagemDoEntregador(
+      this.mensagens,
+      tenantId,
+      pedido,
+      mudanca,
+    );
+    await agendarAvisoDeCancelamentoAoEntregador(
       this.mensagens,
       tenantId,
       pedido,

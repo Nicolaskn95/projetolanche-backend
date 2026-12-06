@@ -18,6 +18,7 @@ import {
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { StatusPedido } from '../../../../contratos';
 import { EnviarMensagemEntregador } from '../../aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
+import { EnviarMensagemEntregadorCancelamento } from '../../aplicacao/casos-de-uso/enviar-mensagem-entregador-cancelamento.caso-de-uso';
 import {
   EnviarMensagemStatus,
   type ResultadoMensagemStatus,
@@ -93,6 +94,7 @@ export class ConsumidorEnvioWhatsapp
   constructor(
     private readonly enviarStatus: EnviarMensagemStatus,
     private readonly enviarEntregador: EnviarMensagemEntregador,
+    private readonly enviarEntregadorCancelamento: EnviarMensagemEntregadorCancelamento,
   ) {
     super();
   }
@@ -110,6 +112,9 @@ export class ConsumidorEnvioWhatsapp
     const { tenantId, pedidoId } = job.data;
     if (job.name === JOBS_ENVIO_WHATSAPP.mensagemEntregador) {
       return this.enviarEntregador.executar(tenantId, pedidoId);
+    }
+    if (job.name === JOBS_ENVIO_WHATSAPP.mensagemEntregadorCancelamento) {
+      return this.enviarEntregadorCancelamento.executar(tenantId, pedidoId);
     }
     if (job.name === JOBS_ENVIO_WHATSAPP.mensagemStatus) {
       const { status } = job.data as DadosMensagemStatus;

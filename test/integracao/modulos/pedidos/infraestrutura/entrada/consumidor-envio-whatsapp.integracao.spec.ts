@@ -8,6 +8,7 @@ import { FilasModule } from '../../../../../../src/compartilhado/filas/filas.mod
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import type { StatusPedido } from '../../../../../../src/contratos';
 import type { LojasParaPedido } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
+import { EnviarMensagemEntregadorCancelamento } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-entregador-cancelamento.caso-de-uso';
 import { EnviarMensagemEntregador } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-entregador.caso-de-uso';
 import { EnviarMensagemStatus } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import {
@@ -76,6 +77,14 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
         {
           provide: EnviarMensagemEntregador,
           useValue: new EnviarMensagemEntregador(pedidos, lojas, envio),
+        },
+        {
+          provide: EnviarMensagemEntregadorCancelamento,
+          useValue: new EnviarMensagemEntregadorCancelamento(
+            pedidos,
+            lojas,
+            envio,
+          ),
         },
         ConsumidorEnvioWhatsapp,
         AgendadorMensagensBullmq,
@@ -324,6 +333,43 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
 
       const job = await fila.getJob('entregador-p-ent');
       expect(await job?.getState()).toBe('delayed');
+    });
+  });
+
+  describe('aviso de cancelamento ao entregador (RF28 ampliado)', () => {
+    const CANCELADO = {
+      tipo: 'delivery' as const,
+      status: 'cancelado' as const,
+      motivoCancelamento: 'Cliente desistiu.',
+      entregador: {
+        entregadorId: 'e-1',
+        nome: 'Zé Moto',
+        whatsapp: '11955554444',
+      },
+    };
+
+    it('envia ao 55 + WhatsApp do entregador o texto com o motivo, uma vez só mesmo repetindo o agendamento (jobId)', async () => {
+      gravar('p-can', CANCELADO);
+
+      await agendador.agendarMensagemEntregadorCancelamento(ANA, 'p-can', 12);
+      await agendador.agendarMensagemEntregadorCancelamento(ANA, 'p-can', 12);
+      await esperar(() => evolution.recebidas.length > 0);
+      await new Promise((resolver) => setTimeout(resolver, 300));
+
+      expect(evolution.recebidas).toHaveLength(1);
+      expect(evolution.recebidas[0].corpo).toEqual({
+        number: '5511955554444',
+        text: 'Lanche Ana: a entrega do pedido #12 foi cancelada.\nMotivo: Cliente desistiu.',
+      });
+    });
+
+    it('RNF14: job da loja Ana com pedido da loja Beto não envia nada', async () => {
+      gravar('p-beto', CANCELADO, BETO);
+
+      await agendador.agendarMensagemEntregadorCancelamento(ANA, 'p-beto', 12);
+      await new Promise((resolver) => setTimeout(resolver, 500));
+
+      expect(evolution.recebidas).toEqual([]);
     });
   });
 });

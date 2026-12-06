@@ -1,5 +1,6 @@
 import type { StatusPedido } from '../../../contratos';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
+import type { Pedido } from '../dominio/pedido';
 import type { MudancaDeStatus } from '../dominio/mudanca-status';
 import { statusTemMensagem } from '../dominio/mensagem-status';
 import type { AgendadorMensagens } from './portas/agendador-mensagens.porta';
@@ -35,4 +36,24 @@ export async function agendarMensagemDoEntregador(
 ): Promise<void> {
   if (mudanca.campos.entregador === undefined) return;
   await agendador.agendarMensagemEntregador(tenantId, pedido.id, pedido.numero);
+}
+
+/**
+ * Cancelamento de pedido em `saiu_para_entrega` com entregador (a cópia lida antes da mudança):
+ * agenda o aviso ao motoboy com o motivo (RF28). Em qualquer outro status ou sem entregador, nada.
+ */
+export async function agendarAvisoDeCancelamentoAoEntregador(
+  agendador: AgendadorMensagens,
+  tenantId: TenantId,
+  pedidoLido: Pedido,
+  mudanca: MudancaDeStatus,
+): Promise<void> {
+  if (mudanca.registro.status !== 'cancelado') return;
+  if (pedidoLido.status !== 'saiu_para_entrega') return;
+  if (pedidoLido.entregador === null) return;
+  await agendador.agendarMensagemEntregadorCancelamento(
+    tenantId,
+    pedidoLido.id,
+    pedidoLido.numero,
+  );
 }

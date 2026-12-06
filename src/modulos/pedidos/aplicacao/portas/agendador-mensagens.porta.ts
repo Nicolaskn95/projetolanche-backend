@@ -20,6 +20,12 @@ export interface AgendadorMensagens {
     pedidoId: string,
     numeroPedido: number,
   ): Promise<void>;
+  /** Um job por pedido (`jobId` `entregador-cancelado-<pedidoId>`): o aviso ao motoboy do cancelamento (RF28). */
+  agendarMensagemEntregadorCancelamento(
+    tenantId: TenantId,
+    pedidoId: string,
+    numeroPedido: number,
+  ): Promise<void>;
 }
 
 export const AGENDADOR_MENSAGENS = Symbol('AGENDADOR_MENSAGENS');

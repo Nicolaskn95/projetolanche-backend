@@ -67,6 +67,17 @@ describe('AgendadorMensagensBullmq (fila envio-whatsapp, seção 11.24)', () => 
     ]);
   });
 
+  it('RF28: o aviso de cancelamento ao entregador tem o jobId entregador-cancelado-<pedidoId>', async () => {
+    await agendador.agendarMensagemEntregadorCancelamento(ANA, 'ped-1', 12);
+
+    expect(adicionados).toHaveLength(1);
+    expect(adicionados[0].nome).toBe('mensagem-entregador-cancelamento');
+    expect(adicionados[0].dados).toEqual({ tenantId: ANA, pedidoId: 'ped-1' });
+    expect(adicionados[0].opcoes).toMatchObject({
+      jobId: 'entregador-cancelado-ped-1',
+    });
+  });
+
   it('RNF04: a fila fora ao agendar a mensagem do entregador não lança; o log leva a loja e o número', async () => {
     adicionar = () => Promise.reject(new Error('Redis fora'));
 

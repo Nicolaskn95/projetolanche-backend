@@ -18,6 +18,26 @@ export class AgendadorMensagensMemoria implements AgendadorMensagens {
     numeroPedido: number;
   }[] = [];
 
+  /** Os pedidos com aviso de cancelamento ao entregador agendado. */
+  readonly avisosCancelamentoEntregador: {
+    tenantId: TenantId;
+    pedidoId: string;
+    numeroPedido: number;
+  }[] = [];
+
+  agendarMensagemEntregadorCancelamento(
+    tenantId: TenantId,
+    pedidoId: string,
+    numeroPedido: number,
+  ): Promise<void> {
+    this.avisosCancelamentoEntregador.push({
+      tenantId,
+      pedidoId,
+      numeroPedido,
+    });
+    return Promise.resolve();
+  }
+
   agendarMensagemEntregador(
     tenantId: TenantId,
     pedidoId: string,

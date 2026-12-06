@@ -104,6 +104,7 @@ describe('filas do WhatsApp (seção 11.26)', () => {
     expect(Object.values(JOBS_ENVIO_WHATSAPP)).toEqual([
       'mensagem-status',
       'mensagem-entregador',
+      'mensagem-entregador-cancelamento',
     ]);
   });
 
