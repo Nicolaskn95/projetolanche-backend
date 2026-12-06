@@ -37,14 +37,18 @@ describe('converterRespostaViaCep (ARQUITETURA.md, seção 11.9, item 3)', () =>
   it('logradouro vazio (CEP único da cidade) vira null', () => {
     expect(respondeu({ ...encontrado, logradouro: '' })).toEqual({
       situacao: 'com_bairro',
-      endereco: expect.objectContaining({ logradouro: null }),
+      endereco: expect.objectContaining({
+        logradouro: null,
+      }) as unknown,
     });
   });
 
   it('logradouro só com espaços também vira null', () => {
     expect(respondeu({ ...encontrado, logradouro: '  ' })).toEqual({
       situacao: 'com_bairro',
-      endereco: expect.objectContaining({ logradouro: null }),
+      endereco: expect.objectContaining({
+        logradouro: null,
+      }) as unknown,
     });
   });
 
