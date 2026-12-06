@@ -63,13 +63,13 @@ describe('converterRespostaBrasilApi (RNF16; seção 9.4)', () => {
     },
   );
 
-  it('404 é CEP não encontrado', () => {
+  it('404 (service_error, mesmo com CEP válido) é indisponível, não "não encontrado"', () => {
     expect(
       respondeu({ name: 'CepPromiseError', type: 'service_error' }, 404),
-    ).toEqual({ situacao: 'nao_encontrado' });
+    ).toEqual({ situacao: 'indisponivel' });
   });
 
-  it.each([400, 429, 500, 503])('status %i é indisponível', (status) => {
+  it.each([400, 404, 429, 500, 503])('status %i é indisponível', (status) => {
     expect(respondeu(encontrado, status)).toEqual({
       situacao: 'indisponivel',
     });

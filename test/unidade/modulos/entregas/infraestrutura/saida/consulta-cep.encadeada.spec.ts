@@ -168,12 +168,21 @@ describe('ConsultaCepEncadeada (ViaCEP, BrasilAPI e OpenCEP com cache, RNF16; se
     expect(opencep.buscados).toEqual([]);
   });
 
-  it('BrasilAPI não encontrado (404) depois do ViaCEP fora: não chega à OpenCEP', async () => {
+  it('BrasilAPI 404 (service_error) depois do ViaCEP fora: segue para a OpenCEP', async () => {
     viacep.responder = fora;
     brasilapi.responder = () => Promise.resolve({ status: 404, texto: '{}' });
 
+    expect(await consulta.consultar(CEP)).toEqual(COM_BAIRRO);
+    expect(opencep.buscados).toEqual([CEP]);
+  });
+
+  it('BrasilAPI 404 e OpenCEP 404: não encontrado, resposta final da OpenCEP', async () => {
+    viacep.responder = fora;
+    brasilapi.responder = () => Promise.resolve({ status: 404, texto: '{}' });
+    opencep.responder = () =>
+      Promise.resolve({ status: 404, texto: '{"error":true}' });
+
     expect(await consulta.consultar(CEP)).toEqual(NAO_ENCONTRADO);
-    expect(opencep.buscados).toEqual([]);
   });
 
   it('os três fora: indisponível, sem guardar', async () => {

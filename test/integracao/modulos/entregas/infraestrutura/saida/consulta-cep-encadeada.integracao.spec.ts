@@ -133,11 +133,11 @@ describe('cadeia de CEP: ViaCEP, BrasilAPI e OpenCEP (RNF16; aplicação inteira
     expect(chamadas()).toEqual({ viacep: 1, brasilapi: 0, opencep: 0 });
   });
 
-  it('BrasilAPI "não encontrado" (404) com o ViaCEP fora: a OpenCEP não é chamada', async () => {
+  it('BrasilAPI 404 (service_error) com o ViaCEP fora: a OpenCEP decide, e o 404 dela é final', async () => {
     viacep.responder(OUTRO_CEP, FORA);
 
     expect(await painel(OUTRO_CEP)).toEqual({ situacao: 'nao_encontrado' });
-    expect(chamadas()).toEqual({ viacep: 1, brasilapi: 1, opencep: 0 });
+    expect(chamadas()).toEqual({ viacep: 1, brasilapi: 1, opencep: 1 });
   });
 
   it('os três fora: escolher_bairro no público e indisponivel no painel', async () => {
