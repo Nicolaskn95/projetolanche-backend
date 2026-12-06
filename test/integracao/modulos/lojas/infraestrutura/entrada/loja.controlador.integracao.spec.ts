@@ -271,6 +271,51 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
       ]);
     });
 
+    it.each(['123', 'S/N', '1234567890'])(
+      'RF23 (B78): número %s é aceito e gravado como veio',
+      async (numero) => {
+        const loja = lojaDa(
+          await atualizar('dados', ana.token, {
+            ...DADOS,
+            endereco: { ...DADOS.endereco, numero },
+          }),
+        );
+
+        expect(loja.endereco?.numero).toBe(numero);
+      },
+    );
+
+    it.each(['12A', 's/n', 'Km 5', '', '12345678901'])(
+      'RF23 (B78): número "%s" responde 400 VALIDACAO no campo endereco.numero e não grava',
+      async (numero) => {
+        const erro = erroDa(
+          await atualizar('dados', ana.token, {
+            ...DADOS,
+            endereco: { ...DADOS.endereco, numero },
+          }),
+          400,
+          'VALIDACAO',
+        );
+
+        expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
+          'endereco.numero',
+        ]);
+        expect(lojaDa(await obter(ana.token)).endereco).toBeNull();
+      },
+    );
+
+    it('RF23 (B78): loja gravada antes da rc.3, com número em texto livre, continua sendo lida', async () => {
+      lojaDa(await atualizar('dados', ana.token, DADOS));
+      await app
+        .get<Model<unknown>>(getModelToken(MODELO_LOJAS), { strict: false })
+        .collection.updateOne(
+          { _id: new Types.ObjectId(ana.lojaId) },
+          { $set: { 'endereco.numero': 'Km 5' } },
+        );
+
+      expect(lojaDa(await obter(ana.token)).endereco?.numero).toBe('Km 5');
+    });
+
     it('responde 401 NAO_AUTENTICADO sem token de acesso', async () => {
       erroDa(
         await request(app.getHttpServer())

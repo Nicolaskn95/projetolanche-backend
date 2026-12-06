@@ -309,6 +309,23 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
       });
     });
 
+    it.each(['123', 'S/N'])(
+      'RF16 (B78): Delivery com número %s grava o endereço como veio',
+      async (numero) => {
+        await criado(
+          'lanche-ped-ana',
+          entrada({
+            entrega: {
+              tipo: 'delivery',
+              endereco: { ...ENDERECO, numero },
+            },
+          }),
+        );
+        const [documento] = await pedidos.find({}).lean();
+        expect(documento).toMatchObject({ endereco: { numero } });
+      },
+    );
+
     it('RF05 e RF06 (E2-8): Retirada com Dinheiro e troco, sem configuração da loja', async () => {
       const pedido = await criado(
         'lanche-ped-ana',
@@ -611,6 +628,29 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
       }
       await nadaGravado();
     });
+
+    it.each(['12A', 's/n', 'Km 5', '', '12345678901'])(
+      'RF16 (B78): número "%s" no endereço do Delivery responde 400 VALIDACAO em entrega.endereco.numero',
+      async (numero) => {
+        const erro = erroDa(
+          await enviar(
+            'lanche-ped-ana',
+            entrada({
+              entrega: {
+                tipo: 'delivery',
+                endereco: { ...ENDERECO, numero },
+              },
+            }),
+          ),
+          400,
+          'VALIDACAO',
+        );
+        expect(erro.detalhes.map((d) => d.campo)).toEqual([
+          'entrega.endereco.numero',
+        ]);
+        await nadaGravado();
+      },
+    );
 
     it('RF20: bairro sem zona responde 422 BAIRRO_NAO_ATENDIDO no campo do bairro', async () => {
       const erro = erroDa(
