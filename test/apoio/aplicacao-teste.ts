@@ -4,6 +4,13 @@ import { Test } from '@nestjs/testing';
 import type { App } from 'supertest/types';
 
 import { AppModule } from '../../src/app.module';
+import { SESSAO_ATIVA } from '../../src/compartilhado/autenticacao/sessao-ativa.porta';
+import { SessaoAtiva } from '../../src/modulos/autenticacao/aplicacao/sessao-ativa';
+import {
+  REPOSITORIO_SESSOES,
+  type RepositorioSessoes,
+} from '../../src/modulos/autenticacao/aplicacao/portas/repositorio-sessoes.porta';
+import { comSessaoFixaDeTeste } from './sessao-ativa-de-teste';
 import {
   CONFIGURACAO,
   lerConfiguracao,
@@ -29,7 +36,13 @@ export async function subirAplicacao(
   const configuracao = { ...lerConfiguracao(process.env), ...ajustes };
   const construtor = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CONFIGURACAO)
-    .useValue(configuracao);
+    .useValue(configuracao)
+    .overrideProvider(SESSAO_ATIVA)
+    .useFactory({
+      inject: [REPOSITORIO_SESSOES, RELOGIO],
+      factory: (sessoes: RepositorioSessoes, relogioApp: Relogio) =>
+        comSessaoFixaDeTeste(new SessaoAtiva(sessoes, relogioApp)),
+    });
   if (relogio !== undefined) {
     construtor.overrideProvider(RELOGIO).useValue(relogio);
   }

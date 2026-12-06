@@ -57,19 +57,23 @@ describe('novaSessao', () => {
   });
 });
 
+const SID = '0000000000000000000000cc';
+
 describe('conteudoTokenAcesso', () => {
-  it('leva o tenantId do lojista', () => {
-    expect(conteudoTokenAcesso(lojista)).toEqual({
+  it('leva o tenantId do lojista e o sid da sessão', () => {
+    expect(conteudoTokenAcesso(lojista, SID)).toEqual({
       sub: '0000000000000000000000aa',
       papel: 'lojista',
       tenantId: TENANT,
+      sid: SID,
     });
   });
 
   it('não leva tenantId para o Super Admin', () => {
-    expect(conteudoTokenAcesso(superAdmin)).toEqual({
+    expect(conteudoTokenAcesso(superAdmin, SID)).toEqual({
       sub: '0000000000000000000000bb',
       papel: 'super_admin',
+      sid: SID,
     });
   });
 });

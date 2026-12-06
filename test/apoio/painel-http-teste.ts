@@ -14,7 +14,7 @@ import { lerConfiguracao } from '../../src/compartilhado/configuracao/configurac
 import { MODELO_SESSOES } from '../../src/modulos/autenticacao/infraestrutura/saida/sessoes.esquema';
 import { MODELO_USUARIOS } from '../../src/modulos/autenticacao/infraestrutura/saida/usuarios.esquema';
 import { MODELO_LOJAS } from '../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
-import { assinarToken } from './controlador-acesso-teste';
+import { assinarTokenDeTeste } from './sessao-ativa-de-teste';
 
 export type Metodo = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
@@ -94,7 +94,7 @@ export function erroDa(
 /** Token de acesso válido do Super Admin, que não entra nas rotas do lojista. */
 export function tokenSuperAdmin(): string {
   const { jwtSegredo } = lerConfiguracao(process.env);
-  return assinarToken(
+  return assinarTokenDeTeste(
     { sub: 'aaaaaaaaaaaaaaaaaaaaaaaa', papel: 'super_admin' },
     { segredo: jwtSegredo, iat: Math.floor(Date.now() / 1000) },
   );

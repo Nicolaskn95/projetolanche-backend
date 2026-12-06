@@ -20,4 +20,8 @@ export class EmissorTempoRealSocketio implements EmissorTempoReal {
   ): void {
     this.servidor.of(namespace).to(sala).emit(nomeEvento, carga);
   }
+
+  desconectar(namespace: string, sala: string): void {
+    this.servidor.of(namespace).in(sala).disconnectSockets(true);
+  }
 }

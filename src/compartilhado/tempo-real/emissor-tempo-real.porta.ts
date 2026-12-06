@@ -9,6 +9,8 @@ export interface EmissorTempoReal {
     nomeEvento: string,
     carga: unknown,
   ): void;
+  /** Derruba as conexões que estão na sala do canal (RF39: sessão encerrada). */
+  desconectar(namespace: string, sala: string): void;
 }
 
 export const EMISSOR_TEMPO_REAL = Symbol('EMISSOR_TEMPO_REAL');

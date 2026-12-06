@@ -56,6 +56,6 @@ export class CanalAcompanhamentoSocketio implements OnGatewayInit<Namespace> {
       slug,
       tokenAcompanhamento,
     );
-    return { sala: salaDoPedido(pedido.id), expiraEm: null };
+    return { salas: [salaDoPedido(pedido.id)], expiraEm: null };
   }
 }

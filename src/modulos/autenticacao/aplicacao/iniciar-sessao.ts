@@ -29,7 +29,7 @@ export class IniciarSessao {
 
   async executar(titular: Titular): Promise<SessaoIniciada> {
     const renovacao = this.tokensRenovacao.gerar();
-    await this.sessoes.criar(
+    const sid = await this.sessoes.criar(
       novaSessao(
         titular,
         renovacao.hash,
@@ -38,19 +38,20 @@ export class IniciarSessao {
       ),
     );
     return {
-      sessao: emitirSessao(this.emissorTokenAcesso, titular),
+      sessao: emitirSessao(this.emissorTokenAcesso, titular, sid),
       tokenRenovacao: renovacao.token,
     };
   }
 }
 
-/** Token de acesso novo, com os dados atuais do titular, e o corpo da sessão (sessaoSchema). */
+/** Token de acesso novo (com o `sid` da sessão) e os dados atuais do titular: o corpo da sessão (sessaoSchema). */
 export function emitirSessao(
   emissorTokenAcesso: EmissorTokenAcesso,
   titular: Titular,
+  sid: string,
 ): Sessao {
   return montarSessao(
     titular,
-    emissorTokenAcesso.emitir(conteudoTokenAcesso(titular)),
+    emissorTokenAcesso.emitir(conteudoTokenAcesso(titular, sid)),
   );
 }

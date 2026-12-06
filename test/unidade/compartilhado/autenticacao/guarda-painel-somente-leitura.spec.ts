@@ -7,6 +7,7 @@ import {
   assinarToken,
   subirAplicacaoAcesso,
 } from '../../../apoio/controlador-acesso-teste';
+import { SessoesAtivasMemoria } from '../../../apoio/sessoes-ativas.memoria';
 import { SituacaoLojaMemoria } from '../../../apoio/situacao-loja.memoria';
 
 const TENANT = '65a1b2c3d4e5f60718293a4b';
@@ -14,16 +15,24 @@ const LOJISTA = {
   sub: '0000000000000000000000aa',
   papel: 'lojista',
   tenantId: TENANT,
+  sid: '0000000000000000000000c1',
 };
-const SUPER_ADMIN = { sub: '0000000000000000000000bb', papel: 'super_admin' };
+const SUPER_ADMIN = {
+  sub: '0000000000000000000000bb',
+  papel: 'super_admin',
+  sid: '0000000000000000000000c2',
+};
 const CRIADA_EM = new Date('2026-01-01T00:00:00Z');
 
 describe('guarda do painel somente leitura (HTTP, com o controlador de teste)', () => {
   const lojas = new SituacaoLojaMemoria();
+  const sessoes = new SessoesAtivasMemoria();
   let app: INestApplication<App>;
 
   beforeAll(async () => {
-    app = await subirAplicacaoAcesso(lojas);
+    sessoes.ativar(LOJISTA.sid, LOJISTA.sub);
+    sessoes.ativar(SUPER_ADMIN.sid, SUPER_ADMIN.sub);
+    app = await subirAplicacaoAcesso(lojas, sessoes);
   });
   afterAll(async () => {
     await app.close();

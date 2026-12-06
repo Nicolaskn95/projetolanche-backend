@@ -26,7 +26,7 @@ import {
 import { PROVEDOR_WHATSAPP } from '../../../../../../src/modulos/whatsapp/aplicacao/portas/provedor-whatsapp.porta';
 import { ProvedorWhatsappEvolution } from '../../../../../../src/modulos/whatsapp/infraestrutura/saida/provedor-whatsapp.evolution';
 import { subirAplicacao } from '../../../../../apoio/aplicacao-teste';
-import { assinarToken } from '../../../../../apoio/controlador-acesso-teste';
+import { assinarTokenDeTeste } from '../../../../../apoio/sessao-ativa-de-teste';
 import { subirMercadoPagoSimulado as subirEvolutionSimulada } from '../../../../../apoio/mercado-pago-simulado';
 import { RegistroFalso } from '../../../../../apoio/registro.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
@@ -513,7 +513,7 @@ describe('rotas do WhatsApp do painel (aplicação inteira, MongoDB de teste e E
     it.each(rotas)(
       '%s %s: 403 ACESSO_NEGADO para o Super Admin',
       async (metodo, caminho) => {
-        const token = assinarToken(
+        const token = assinarTokenDeTeste(
           { sub: 'aaaaaaaaaaaaaaaaaaaaaaaa', papel: 'super_admin' },
           {
             segredo: configuracao.jwtSegredo,

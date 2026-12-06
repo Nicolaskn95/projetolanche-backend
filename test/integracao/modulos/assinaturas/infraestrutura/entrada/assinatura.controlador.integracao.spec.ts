@@ -311,10 +311,13 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
     let token: string;
     /** O token de acesso vence com o relógio adiantado: assina de novo no instante do relógio. */
     const situacaoAgora = () => {
-      const { sub, papel, tenantId } = decode(token) as Record<string, unknown>;
+      const { sub, papel, tenantId, sid } = decode(token) as Record<
+        string,
+        unknown
+      >;
       return obter(
         assinarToken(
-          { sub, papel, tenantId },
+          { sub, papel, tenantId, sid },
           {
             segredo: lerConfiguracao(process.env).jwtSegredo,
             iat: Math.floor(relogio.agora().getTime() / 1000),

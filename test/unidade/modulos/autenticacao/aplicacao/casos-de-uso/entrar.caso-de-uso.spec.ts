@@ -38,6 +38,7 @@ describe('Entrar', () => {
         sub: usuario.id,
         papel: 'lojista',
         tenantId: loja.id,
+        sid: mundo.sessoes.idDaUltima,
       }),
       validadeSegundos: 900,
       papel: 'lojista',
@@ -69,6 +70,7 @@ describe('Entrar', () => {
       tokenAcesso: JSON.stringify({
         sub: '0000000000000000000000bb',
         papel: 'super_admin',
+        sid: mundo.sessoes.idDaUltima,
       }),
       validadeSegundos: 900,
       papel: 'super_admin',

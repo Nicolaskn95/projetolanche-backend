@@ -8,7 +8,7 @@ import {
   type RespostaErro,
 } from '../../src/contratos';
 import { lerConfiguracao } from '../../src/compartilhado/configuracao/configuracao';
-import { assinarToken } from './controlador-acesso-teste';
+import { assinarTokenDeTeste } from './sessao-ativa-de-teste';
 
 /** Põe a aplicação para ouvir numa porta livre e devolve o endereço base. */
 export async function escutar(app: INestApplication<App>): Promise<string> {
@@ -106,7 +106,7 @@ export function tokenLojista(
   tenantId: string,
   { iat, validadeSegundos }: { iat: number; validadeSegundos?: number },
 ): string {
-  return assinarToken(
+  return assinarTokenDeTeste(
     { sub: 'aaaaaaaaaaaaaaaaaaaaaaaa', papel: 'lojista', tenantId },
     { segredo: lerConfiguracao(process.env).jwtSegredo, iat, validadeSegundos },
   );

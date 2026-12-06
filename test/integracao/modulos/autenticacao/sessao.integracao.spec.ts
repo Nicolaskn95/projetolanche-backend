@@ -113,6 +113,9 @@ describe('renovação e saída (aplicação inteira, contra o MongoDB de teste)'
         sub: sessao.usuario.id,
         papel: 'lojista',
         tenantId: sessao.loja.id,
+        sid: (
+          await sessoes.findOne({ usuarioId: sessao.usuario.id }).lean()
+        )?._id.toHexString(),
       });
       const [gravada] = await sessoes.find().lean();
       expect(gravada.expiraEm.getTime()).toBeGreaterThanOrEqual(

@@ -36,8 +36,8 @@ class SocketFalso implements SocketDoCanal {
 
   constructor(readonly handshake: { readonly auth: unknown }) {}
 
-  join(sala: string): void {
-    this.salas.push(sala);
+  join(salas: string[]): void {
+    this.salas.push(...salas);
   }
 
   disconnect(fechar: boolean): void {
@@ -66,24 +66,24 @@ describe('protegerCanal (ARQUITETURA.md, seção 11.12)', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('aceita a conexão e a põe na sala escolhida pelo servidor a partir da autenticação', async () => {
+  it('aceita a conexão e a põe nas salas escolhidas pelo servidor a partir da autenticação', async () => {
     const vistos: string[] = [];
     const canal = canalCom(({ nome }) => {
       vistos.push(nome);
-      return { sala: `sala-${nome}`, expiraEm: null };
+      return { salas: [`sala-${nome}`, `outra-${nome}`], expiraEm: null };
     });
     const socket = new SocketFalso({ auth: { nome: 'ana' } });
 
     expect(await canal.conectar(socket)).toBeUndefined();
     expect(vistos).toEqual(['ana']);
-    expect(socket.salas).toEqual(['sala-ana']);
+    expect(socket.salas).toEqual(['sala-ana', 'outra-ana']);
   });
 
   it('auth fora do esquema: recusa com VALIDACAO, sem autenticar', async () => {
     const vistos: string[] = [];
     const canal = canalCom(({ nome }) => {
       vistos.push(nome);
-      return { sala: 's', expiraEm: null };
+      return { salas: ['s'], expiraEm: null };
     });
     const socket = new SocketFalso({ auth: {} });
 
@@ -108,7 +108,7 @@ describe('protegerCanal (ARQUITETURA.md, seção 11.12)', () => {
 
   it('RNF08: encerra a conexão no instante de expiraEm, nem antes nem depois', async () => {
     const canal = canalCom(() => ({
-      sala: 's',
+      salas: ['s'],
       expiraEm: new Date(AGORA.getTime() + 5000),
     }));
     const socket = new SocketFalso({ auth: { nome: 'a' } });
@@ -121,7 +121,7 @@ describe('protegerCanal (ARQUITETURA.md, seção 11.12)', () => {
   });
 
   it('sem expiraEm a conexão não tem prazo', async () => {
-    const canal = canalCom(() => ({ sala: 's', expiraEm: null }));
+    const canal = canalCom(() => ({ salas: ['s'], expiraEm: null }));
     const socket = new SocketFalso({ auth: { nome: 'a' } });
     await canal.conectar(socket);
 
@@ -131,7 +131,7 @@ describe('protegerCanal (ARQUITETURA.md, seção 11.12)', () => {
 
   it('a conexão que cai antes do prazo não deixa temporizador pendente', async () => {
     const canal = canalCom(() => ({
-      sala: 's',
+      salas: ['s'],
       expiraEm: new Date(AGORA.getTime() + 5000),
     }));
     const socket = new SocketFalso({ auth: { nome: 'a' } });

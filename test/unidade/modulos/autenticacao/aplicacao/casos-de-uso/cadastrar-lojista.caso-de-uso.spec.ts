@@ -38,6 +38,7 @@ describe('CadastrarLojista', () => {
         sub: usuario.id,
         papel: 'lojista',
         tenantId: loja.id,
+        sid: mundo.sessoes.idDaUltima,
       }),
       validadeSegundos: 900,
       papel: 'lojista',
@@ -58,6 +59,7 @@ describe('CadastrarLojista', () => {
 
     expect(mundo.sessoes.sessoes).toEqual([
       {
+        id: mundo.sessoes.idDaUltima,
         usuarioId: mundo.usuarios.usuarios[0].id,
         tenantId: mundo.lojas.lojas[0].id,
         tokenHash: 'sha256(token-renovacao-1)',

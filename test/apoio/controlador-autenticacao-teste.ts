@@ -14,6 +14,13 @@ import {
 } from '../../src/compartilhado/limite-requisicoes/contador-requisicoes.porta';
 import { CadastrarLojista } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { Entrar } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/entrar.caso-de-uso';
+import { TrocarSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/trocar-senha.caso-de-uso';
+import { SessaoAtiva } from '../../src/modulos/autenticacao/aplicacao/sessao-ativa';
+import { AutenticacaoCompartilhadaModule } from '../../src/compartilhado/autenticacao/autenticacao-compartilhada.module';
+import { SESSAO_ATIVA } from '../../src/compartilhado/autenticacao/sessao-ativa.porta';
+import { ConfiguracaoModule } from '../../src/compartilhado/configuracao/configuracao.module';
+import { TempoModule } from '../../src/compartilhado/tempo/tempo.module';
+import { RELOGIO } from '../../src/compartilhado/tempo/relogio.porta';
 import { RedefinirSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/redefinir-senha.caso-de-uso';
 import { RenovarSessao } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
 import { Sair } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/sair.caso-de-uso';
@@ -29,6 +36,7 @@ export async function subirControladorAutenticacao(
   logger: LoggerService,
 ): Promise<INestApplication<App>> {
   const modulo = await Test.createTestingModule({
+    imports: [ConfiguracaoModule, TempoModule, AutenticacaoCompartilhadaModule],
     controllers: [AutenticacaoControlador],
     providers: [
       { provide: CadastrarLojista, useValue: mundo.cadastrarLojista },
@@ -40,14 +48,23 @@ export async function subirControladorAutenticacao(
         useValue: mundo.solicitarRecuperacaoSenha,
       },
       { provide: RedefinirSenha, useValue: mundo.redefinirSenha },
-      { provide: CONFIGURACAO, useValue: configuracao },
+      { provide: TrocarSenha, useValue: mundo.trocarSenha },
+      {
+        provide: SESSAO_ATIVA,
+        useValue: new SessaoAtiva(mundo.sessoes, mundo.relogio),
+      },
       {
         provide: CONTADOR_REQUISICOES,
         useValue: new ContadorRequisicoesMemoria(),
       },
       { provide: TEMPO_LIMITE_CONTADOR_MS, useValue: 1000 },
     ],
-  }).compile();
+  })
+    .overrideProvider(CONFIGURACAO)
+    .useValue(configuracao)
+    .overrideProvider(RELOGIO)
+    .useValue(mundo.relogio)
+    .compile();
   const app = modulo.createNestApplication<NestExpressApplication>({ logger });
   configurarAplicacao(app, configuracao);
   await app.init();

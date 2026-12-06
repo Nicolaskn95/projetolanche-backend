@@ -1,5 +1,6 @@
 import { CadastrarLojista } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/cadastrar-lojista.caso-de-uso';
 import { Entrar } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/entrar.caso-de-uso';
+import { TrocarSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/trocar-senha.caso-de-uso';
 import { RedefinirSenha } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/redefinir-senha.caso-de-uso';
 import { RenovarSessao } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
 import { Sair } from '../../src/modulos/autenticacao/aplicacao/casos-de-uso/sair.caso-de-uso';
@@ -11,6 +12,8 @@ import { IniciarSessao } from '../../src/modulos/autenticacao/aplicacao/iniciar-
 import { ServicoLojas } from '../../src/modulos/lojas/aplicacao/servico-lojas';
 import { RepositorioAssinaturasMemoria } from './repositorio-assinaturas.memoria';
 import { EmissorTokenAcessoFalso } from './emissor-token-acesso.falso';
+import { EncerradorConexoesSessaoFalso } from './encerrador-conexoes-sessao.falso';
+import { RegistroFalso } from './registro.falso';
 import { FilaEmailFalsa } from './fila-email.falsa';
 import { HashSenhaFalso } from './hash-senha.falso';
 import { RelogioFixo } from './relogio.fixo';
@@ -39,6 +42,8 @@ export function autenticacaoEmMemoria() {
   const tokensSenhaAleatoria = new TokensOpacosFalso('senha-aleatoria');
   const tokensRedefinicao = new RepositorioTokensRedefinicaoMemoria();
   const filaEmail = new FilaEmailFalsa();
+  const encerradorConexoes = new EncerradorConexoesSessaoFalso();
+  const registro = new RegistroFalso();
   const iniciarSessao = new IniciarSessao(
     emissor,
     tokens,
@@ -69,6 +74,8 @@ export function autenticacaoEmMemoria() {
     relogio,
     tokensRedefinicao,
     filaEmail,
+    encerradorConexoes,
+    registro,
     cadastrarLojista: new CadastrarLojista(
       gravarConta,
       hashSenha,
@@ -107,6 +114,14 @@ export function autenticacaoEmMemoria() {
       tokensLink,
       hashSenha,
       relogio,
+    ),
+    trocarSenha: new TrocarSenha(
+      unidade,
+      usuarios,
+      sessoes,
+      hashSenha,
+      encerradorConexoes,
+      registro,
     ),
   };
 }

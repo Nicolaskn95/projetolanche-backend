@@ -2,6 +2,7 @@ import type { CanActivate, Type } from '@nestjs/common';
 
 import type { Acesso, DefinicaoRota } from '../../contratos';
 import { GuardaPainelSomenteLeitura } from './guarda-painel-somente-leitura';
+import { GuardaSessaoAtiva } from './guarda-sessao-ativa';
 import { GuardaPapel } from './guarda-papel';
 import { GuardaTokenAcesso } from './guarda-token-acesso';
 
@@ -13,7 +14,7 @@ export function guardasDoAcesso(
   acesso: Acesso,
 ): (CanActivate | Type<CanActivate>)[] {
   if (acesso === 'lojista' || acesso === 'super_admin') {
-    return [GuardaTokenAcesso, new GuardaPapel(acesso)];
+    return [GuardaTokenAcesso, GuardaSessaoAtiva, new GuardaPapel(acesso)];
   }
   return [];
 }

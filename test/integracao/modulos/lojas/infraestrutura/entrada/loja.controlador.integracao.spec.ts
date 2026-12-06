@@ -18,7 +18,7 @@ import { MODELO_SESSOES } from '../../../../../../src/modulos/autenticacao/infra
 import { MODELO_USUARIOS } from '../../../../../../src/modulos/autenticacao/infraestrutura/saida/usuarios.esquema';
 import { MODELO_LOJAS } from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
 import { subirAplicacao } from '../../../../../apoio/aplicacao-teste';
-import { assinarToken } from '../../../../../apoio/controlador-acesso-teste';
+import { assinarTokenDeTeste } from '../../../../../apoio/sessao-ativa-de-teste';
 import { baixar, imagem } from '../../../../../apoio/imagens-teste';
 
 const SEMANA_VAZIA: HorariosSemana = {
@@ -202,7 +202,7 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
 
     it('responde 403 ACESSO_NEGADO para o Super Admin', async () => {
       const { jwtSegredo } = lerConfiguracao(process.env);
-      const token = assinarToken(
+      const token = assinarTokenDeTeste(
         { sub: 'aaaaaaaaaaaaaaaaaaaaaaaa', papel: 'super_admin' },
         { segredo: jwtSegredo, iat: Math.floor(Date.now() / 1000) },
       );

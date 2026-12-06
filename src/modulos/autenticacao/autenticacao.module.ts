@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
@@ -17,6 +17,12 @@ import {
   FILA_EMAIL,
   type FilaEmail,
 } from '../../compartilhado/email/fila-email.porta';
+import { SESSAO_ATIVA } from '../../compartilhado/autenticacao/sessao-ativa.porta';
+import {
+  EMISSOR_TEMPO_REAL,
+  type EmissorTempoReal,
+} from '../../compartilhado/tempo-real/emissor-tempo-real.porta';
+import { TempoRealModule } from '../../compartilhado/tempo-real/tempo-real.module';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import {
   TOKENS_ALEATORIOS,
@@ -39,6 +45,8 @@ import { Entrar } from './aplicacao/casos-de-uso/entrar.caso-de-uso';
 import { RedefinirSenha } from './aplicacao/casos-de-uso/redefinir-senha.caso-de-uso';
 import { RenovarSessao } from './aplicacao/casos-de-uso/renovar-sessao.caso-de-uso';
 import { Sair } from './aplicacao/casos-de-uso/sair.caso-de-uso';
+import { TrocarSenha } from './aplicacao/casos-de-uso/trocar-senha.caso-de-uso';
+import { SessaoAtiva } from './aplicacao/sessao-ativa';
 import { SolicitarRecuperacaoSenha } from './aplicacao/casos-de-uso/solicitar-recuperacao-senha.caso-de-uso';
 import { IniciarSessao } from './aplicacao/iniciar-sessao';
 import { MontagemEmailAutenticacao } from './aplicacao/montagem-email-autenticacao';
@@ -46,6 +54,10 @@ import {
   EMISSOR_TOKEN_ACESSO,
   type EmissorTokenAcesso,
 } from './aplicacao/portas/emissor-token-acesso.porta';
+import {
+  ENCERRADOR_CONEXOES_SESSAO,
+  type EncerradorConexoesSessao,
+} from './aplicacao/portas/encerrador-conexoes-sessao.porta';
 import {
   HASH_SENHA,
   type HashSenha,
@@ -72,6 +84,7 @@ import {
 } from './aplicacao/portas/tokens-opacos.porta';
 import { AutenticacaoControlador } from './infraestrutura/entrada/autenticacao.controlador';
 import { EmissorTokenAcessoJwt } from './infraestrutura/saida/emissor-token-acesso.jwt';
+import { EncerradorConexoesSessaoTempoReal } from './infraestrutura/saida/encerrador-conexoes-sessao.tempo-real';
 import { HashSenhaArgon2 } from './infraestrutura/saida/hash-senha.argon2';
 import { RepositorioSessoesMongodb } from './infraestrutura/saida/repositorio-sessoes.mongodb';
 import { RepositorioTokensRedefinicaoMongodb } from './infraestrutura/saida/repositorio-tokens-redefinicao.mongodb';
@@ -95,6 +108,7 @@ import {
     LojasModule,
     AssinaturasModule,
     EmailModule,
+    TempoRealModule,
     MongooseModule.forFeature([
       { name: MODELO_USUARIOS, schema: usuariosEsquema },
       { name: MODELO_SESSOES, schema: sessoesEsquema },
@@ -313,6 +327,43 @@ import {
       ) => new SolicitarRecuperacaoSenha(usuarios, emissorLink, filaEmail),
     },
     {
+      provide: ENCERRADOR_CONEXOES_SESSAO,
+      inject: [EMISSOR_TEMPO_REAL],
+      useFactory: (emissor: EmissorTempoReal) =>
+        new EncerradorConexoesSessaoTempoReal(emissor),
+    },
+    {
+      provide: SESSAO_ATIVA,
+      inject: [REPOSITORIO_SESSOES, RELOGIO],
+      useFactory: (sessoes: RepositorioSessoes, relogio: Relogio) =>
+        new SessaoAtiva(sessoes, relogio),
+    },
+    {
+      provide: TrocarSenha,
+      inject: [
+        UNIDADE_TRABALHO,
+        REPOSITORIO_USUARIOS,
+        REPOSITORIO_SESSOES,
+        HASH_SENHA,
+        ENCERRADOR_CONEXOES_SESSAO,
+      ],
+      useFactory: (
+        unidade: UnidadeTrabalho,
+        usuarios: RepositorioUsuarios,
+        sessoes: RepositorioSessoes,
+        hashSenha: HashSenha,
+        encerrador: EncerradorConexoesSessao,
+      ) =>
+        new TrocarSenha(
+          unidade,
+          usuarios,
+          sessoes,
+          hashSenha,
+          encerrador,
+          new Logger(TrocarSenha.name),
+        ),
+    },
+    {
       provide: RedefinirSenha,
       inject: [
         UNIDADE_TRABALHO,
@@ -343,6 +394,6 @@ import {
         ),
     },
   ],
-  exports: [LOJISTAS_DA_LOJA, CONTAS_LOJISTA_PARA_ADMINISTRACAO],
+  exports: [LOJISTAS_DA_LOJA, CONTAS_LOJISTA_PARA_ADMINISTRACAO, SESSAO_ATIVA],
 })
 export class AutenticacaoModule {}

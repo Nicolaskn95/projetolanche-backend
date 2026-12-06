@@ -6,16 +6,16 @@ import { converterErro } from '../erros/converter-erro';
 import type { Relogio } from '../tempo/relogio.porta';
 import { registrarErro } from '../observabilidade/registrar-erro';
 
-/** Conexão autenticada: a sala em que entra e, se tiver, o instante em que o servidor a encerra. */
+/** Conexão autenticada: as salas em que entra e, se tiver, o instante em que o servidor a encerra. */
 export interface ConexaoAceita {
-  readonly sala: string;
+  readonly salas: readonly string[];
   readonly expiraEm: Date | null;
 }
 
 /** O que o canal usa do socket do Socket.io. */
 export interface SocketDoCanal {
   readonly handshake: { readonly auth: unknown };
-  join(sala: string): unknown;
+  join(salas: string[]): unknown;
   disconnect(fechar: boolean): unknown;
   once(evento: 'disconnect', ouvinte: () => void): unknown;
 }
@@ -57,10 +57,10 @@ async function aceitar<Auth>(
   autenticar: (auth: Auth) => ConexaoAceita | Promise<ConexaoAceita>,
   relogio: Relogio,
 ): Promise<void> {
-  const { sala, expiraEm } = await autenticar(
+  const { salas, expiraEm } = await autenticar(
     esquema.parse(socket.handshake.auth),
   );
-  await socket.join(sala);
+  await socket.join([...salas]);
   if (expiraEm !== null) encerrarNo(socket, expiraEm, relogio);
 }
 

@@ -127,6 +127,9 @@ describe('cadastro e login (aplicação inteira, contra o MongoDB de teste)', ()
         sub: sessao.usuario.id,
         papel: 'lojista',
         tenantId: sessao.loja.id,
+        sid: (
+          await sessoes.findOne({ usuarioId: sessao.usuario.id }).lean()
+        )?._id.toHexString(),
       });
       expect(lido.exp! - lido.iat!).toBe(900);
       expect(sessao.validadeSegundos).toBe(900);
@@ -243,6 +246,9 @@ describe('cadastro e login (aplicação inteira, contra o MongoDB de teste)', ()
       expect(conteudoTokenAcessoSchema.parse(lido)).toEqual({
         sub: sessao.usuario.id,
         papel: 'super_admin',
+        sid: (
+          await sessoes.findOne({ usuarioId: sessao.usuario.id }).lean()
+        )?._id.toHexString(),
       });
     });
   });

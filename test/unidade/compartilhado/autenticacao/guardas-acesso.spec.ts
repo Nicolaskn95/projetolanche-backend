@@ -3,6 +3,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 
 import { respostaErroSchema } from '../../../../src/contratos';
+import { SessoesAtivasMemoria } from '../../../apoio/sessoes-ativas.memoria';
 import {
   AGORA_SEGUNDOS,
   assinarToken,
@@ -10,18 +11,31 @@ import {
 } from '../../../apoio/controlador-acesso-teste';
 
 const TENANT = '65a1b2c3d4e5f60718293a4b';
+const SID_LOJISTA = '0000000000000000000000c1';
+const SID_SUPER_ADMIN = '0000000000000000000000c2';
 const LOJISTA = {
   sub: '0000000000000000000000aa',
   papel: 'lojista',
   tenantId: TENANT,
+  sid: SID_LOJISTA,
 };
-const SUPER_ADMIN = { sub: '0000000000000000000000bb', papel: 'super_admin' };
+const SUPER_ADMIN = {
+  sub: '0000000000000000000000bb',
+  papel: 'super_admin',
+  sid: SID_SUPER_ADMIN,
+};
 
 describe('guardas de acesso (HTTP, com o controlador de teste)', () => {
   let app: INestApplication<App>;
+  const sessoes = new SessoesAtivasMemoria();
 
   beforeAll(async () => {
-    app = await subirAplicacaoAcesso();
+    app = await subirAplicacaoAcesso(undefined, sessoes);
+  });
+
+  beforeEach(() => {
+    sessoes.ativar(SID_LOJISTA, LOJISTA.sub);
+    sessoes.ativar(SID_SUPER_ADMIN, SUPER_ADMIN.sub);
   });
 
   afterAll(async () => {
@@ -47,6 +61,19 @@ describe('guardas de acesso (HTTP, com o controlador de teste)', () => {
       expect(resposta.body).toEqual({ tenantId: TENANT, sessao: LOJISTA });
     });
 
+    it('na requisição seguinte ao encerramento da sessão, mesmo com o token ainda válido', async () => {
+      const token = `Bearer ${assinarToken(LOJISTA)}`;
+      expect((await painel(token)).status).toBe(200);
+
+      sessoes.encerrar(SID_LOJISTA);
+
+      const resposta = await painel(token);
+      expect(resposta.status).toBe(401);
+      expect(respostaErroSchema.parse(resposta.body).codigo).toBe(
+        'NAO_AUTENTICADO',
+      );
+    });
+
     it('vale até o último segundo da validade', async () => {
       const token = assinarToken(LOJISTA, { iat: AGORA_SEGUNDOS - 899 });
 
@@ -69,6 +96,18 @@ describe('guardas de acesso (HTTP, com o controlador de teste)', () => {
       [
         'com conteúdo fora do conteudoTokenAcessoSchema',
         `Bearer ${assinarToken({ sub: LOJISTA.sub, papel: 'lojista' })}`,
+      ],
+      [
+        'com token sem sid (anterior à rc.3)',
+        `Bearer ${assinarToken({ sub: LOJISTA.sub, papel: 'lojista', tenantId: TENANT })}`,
+      ],
+      [
+        'com sid de sessão que não existe',
+        `Bearer ${assinarToken({ ...LOJISTA, sid: '0000000000000000000000ff' })}`,
+      ],
+      [
+        'com sid de sessão de outro usuário',
+        `Bearer ${assinarToken({ ...LOJISTA, sub: '0000000000000000000000dd' })}`,
       ],
     ])('responde 401 NAO_AUTENTICADO %s', async (_caso, autorizacao) => {
       const resposta = await painel(autorizacao);

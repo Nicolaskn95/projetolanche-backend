@@ -25,3 +25,9 @@ export const tokenRedefinicaoInvalido = fabricaErro(
   'TOKEN_REDEFINICAO_INVALIDO',
   'Este link de redefinição de senha é inválido ou expirou. Peça um novo.',
 );
+
+/** Troca de senha pelo perfil com a senha atual errada (RF39): sem mais detalhes. */
+export const senhaAtualIncorreta = fabricaErro(
+  'SENHA_ATUAL_INCORRETA',
+  'A senha atual está incorreta.',
+);

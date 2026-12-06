@@ -27,6 +27,11 @@ export interface SessaoGravada extends PrazoSessao {
   readonly tokenHash: string;
 }
 
+/** Sessão já gravada: o `id` vai no token de acesso como `sid` (B74). */
+export interface SessaoExistente extends SessaoGravada {
+  readonly id: string;
+}
+
 export interface TokenAcessoEmitido {
   readonly token: string;
   readonly validadeSegundos: number;
@@ -66,10 +71,13 @@ export function sessaoVigente(
 }
 
 /** O tenantId do lojista vai no token de acesso e de nenhum outro lugar (RNF08). */
-export function conteudoTokenAcesso(titular: Titular): ConteudoTokenAcesso {
+export function conteudoTokenAcesso(
+  titular: Titular,
+  sid: string,
+): ConteudoTokenAcesso {
   const sub = titular.usuario.id;
-  if (titular.loja === null) return { sub, papel: 'super_admin' };
-  return { sub, papel: 'lojista', tenantId: titular.usuario.tenantId };
+  if (titular.loja === null) return { sub, papel: 'super_admin', sid };
+  return { sub, papel: 'lojista', tenantId: titular.usuario.tenantId, sid };
 }
 
 /** Corpo da sessão devolvida ao front-end (sessaoSchema). Nunca leva o hash da senha. */

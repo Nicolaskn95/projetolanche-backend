@@ -87,9 +87,16 @@ describe('RepositorioSessoesMongodb (MongoDB de teste)', () => {
     await repositorio.criar(sessao);
     await repositorio.criar({ ...sessao, tokenHash: 'b'.repeat(64) });
 
-    expect(await repositorio.buscarPorTokenHash(sessao.tokenHash)).toEqual(
-      sessao,
-    );
+    const id = await repositorio.criar({
+      ...sessao,
+      tokenHash: 'd'.repeat(64),
+    });
+
+    expect(await repositorio.buscarPorTokenHash(sessao.tokenHash)).toEqual({
+      ...sessao,
+      id: expect.stringMatching(/^[0-9a-f]{24}$/) as string,
+    });
+    expect((await repositorio.buscarPorTokenHash('d'.repeat(64)))?.id).toBe(id);
   });
 
   it('lê a sessão do Super Admin com tenantId null', async () => {
@@ -115,11 +122,10 @@ describe('RepositorioSessoesMongodb (MongoDB de teste)', () => {
 
     await repositorio.prorrogarPorTokenHash(sessao.tokenHash, prazo);
 
-    expect(await repositorio.buscarPorTokenHash(sessao.tokenHash)).toEqual({
-      ...sessao,
-      ...prazo,
-    });
-    expect(await repositorio.buscarPorTokenHash(outra.tokenHash)).toEqual(
+    expect(
+      await repositorio.buscarPorTokenHash(sessao.tokenHash),
+    ).toMatchObject({ ...sessao, ...prazo });
+    expect(await repositorio.buscarPorTokenHash(outra.tokenHash)).toMatchObject(
       outra,
     );
   });
@@ -149,7 +155,53 @@ describe('RepositorioSessoesMongodb (MongoDB de teste)', () => {
 
     expect(
       await repositorio.buscarPorTokenHash(outroUsuario.tokenHash),
-    ).toEqual(outroUsuario);
+    ).toMatchObject(outroUsuario);
+    expect(await modelo.countDocuments()).toBe(1);
+  });
+
+  it('grava a sessão e devolve o _id dela, e a encontra por ele (a guarda do token, RF39)', async () => {
+    const id = await repositorio.criar(sessao);
+
+    expect(await repositorio.buscarPorId(id)).toEqual({ ...sessao, id });
+    expect(
+      await repositorio.buscarPorId('0000000000000000000000ff'),
+    ).toBeNull();
+  });
+
+  it('revoga as outras sessões do usuário, devolve os ids delas e mantém a informada e as de outro usuário', async () => {
+    const mantida = await repositorio.criar(sessao);
+    const outraA = await repositorio.criar({
+      ...sessao,
+      tokenHash: 'b'.repeat(64),
+    });
+    const outraB = await repositorio.criar({
+      ...sessao,
+      tokenHash: 'c'.repeat(64),
+    });
+    const doOutroUsuario = await repositorio.criar({
+      ...sessao,
+      usuarioId: '0000000000000000000000bb',
+      tokenHash: 'e'.repeat(64),
+    });
+
+    const revogadas = await repositorio.revogarOutrasDoUsuario(
+      sessao.usuarioId,
+      mantida,
+    );
+
+    expect([...revogadas].sort()).toEqual([outraA, outraB].sort());
+    expect(await repositorio.buscarPorId(mantida)).not.toBeNull();
+    expect(await repositorio.buscarPorId(doOutroUsuario)).not.toBeNull();
+    expect(await repositorio.buscarPorId(outraA)).toBeNull();
+    expect(await repositorio.buscarPorId(outraB)).toBeNull();
+  });
+
+  it('sem outras sessões, não revoga nada e devolve lista vazia', async () => {
+    const mantida = await repositorio.criar(sessao);
+
+    expect(
+      await repositorio.revogarOutrasDoUsuario(sessao.usuarioId, mantida),
+    ).toEqual([]);
     expect(await modelo.countDocuments()).toBe(1);
   });
 });

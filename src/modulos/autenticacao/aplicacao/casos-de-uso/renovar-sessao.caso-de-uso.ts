@@ -28,18 +28,20 @@ export class RenovarSessao {
   async executar(tokenRenovacao: string | null): Promise<SessaoIniciada> {
     if (tokenRenovacao === null) throw sessaoInvalida();
     const tokenHash = this.tokensRenovacao.hashDe(tokenRenovacao);
-    const titular = await this.titularDaSessao(tokenHash);
+    const { titular, sid } = await this.titularDaSessao(tokenHash);
     await this.sessoes.prorrogarPorTokenHash(
       tokenHash,
       prazoSessao(this.relogio.agora(), this.validadeSessaoDias),
     );
     return {
-      sessao: emitirSessao(this.emissorTokenAcesso, titular),
+      sessao: emitirSessao(this.emissorTokenAcesso, titular, sid),
       tokenRenovacao,
     };
   }
 
-  private async titularDaSessao(tokenHash: string): Promise<Titular> {
+  private async titularDaSessao(
+    tokenHash: string,
+  ): Promise<{ titular: Titular; sid: string }> {
     const sessao = await this.sessoes.buscarPorTokenHash(tokenHash);
     if (sessao === null || !sessaoVigente(sessao, this.relogio.agora()))
       throw sessaoInvalida();
@@ -47,6 +49,6 @@ export class RenovarSessao {
     const titular =
       usuario === null ? null : await titularDe(usuario, this.lojas);
     if (titular === null) throw sessaoInvalida();
-    return titular;
+    return { titular, sid: sessao.id };
   }
 }

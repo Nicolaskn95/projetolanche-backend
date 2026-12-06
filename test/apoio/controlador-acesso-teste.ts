@@ -16,7 +16,9 @@ import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
 import { RELOGIO } from '../../src/compartilhado/tempo/relogio.porta';
 import { TempoModule } from '../../src/compartilhado/tempo/tempo.module';
 import { SITUACAO_PAINEL } from '../../src/compartilhado/autenticacao/situacao-painel.porta';
+import { SESSAO_ATIVA } from '../../src/compartilhado/autenticacao/sessao-ativa.porta';
 import { CONFIGURACAO_TESTE } from './configuracao-teste';
+import { SessoesAtivasMemoria } from './sessoes-ativas.memoria';
 import { RegistroFalso } from './registro.falso';
 import { SituacaoLojaMemoria } from './situacao-loja.memoria';
 import { RelogioFixo } from './relogio.fixo';
@@ -102,11 +104,15 @@ export function assinarToken(
 /** Sobe só a camada HTTP com as guardas reais e o controlador de teste, sem banco. */
 export async function subirAplicacaoAcesso(
   lojas = new SituacaoLojaMemoria(),
+  sessoes = new SessoesAtivasMemoria(),
 ): Promise<INestApplication<App>> {
   const modulo = await Test.createTestingModule({
     imports: [ConfiguracaoModule, TempoModule, AutenticacaoCompartilhadaModule],
     controllers: [ControladorAcessoTeste],
-    providers: [{ provide: SITUACAO_PAINEL, useValue: lojas }],
+    providers: [
+      { provide: SITUACAO_PAINEL, useValue: lojas },
+      { provide: SESSAO_ATIVA, useValue: sessoes },
+    ],
   })
     .overrideProvider(CONFIGURACAO)
     .useValue(CONFIGURACAO_TESTE)
