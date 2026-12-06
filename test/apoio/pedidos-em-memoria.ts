@@ -214,6 +214,29 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
     );
   }
 
+  /** Como a consulta do MongoDB: `falta_resposta` com `canceladoEm` desde `desde`, mais recente primeiro. */
+  listarCanceladosAutomaticamenteDesde(
+    tenantId: TenantId,
+    desde: Date,
+  ): Promise<Pedido[]> {
+    return Promise.resolve(
+      this.pedidos
+        .filter(
+          (p) =>
+            p.tenantId === tenantId &&
+            p.origemCancelamento === 'falta_resposta' &&
+            p.canceladoEm !== null &&
+            p.canceladoEm >= desde,
+        )
+        .sort(
+          (a, b) =>
+            (b.canceladoEm as Date).getTime() -
+            (a.canceladoEm as Date).getTime(),
+        )
+        .map(semTenant),
+    );
+  }
+
   /**
    * Atualização condicional, como o filtro `{ _id, tenantId, status }` do MongoDB, mais
    * `limiteAceiteEm` até `limiteAceiteAte` quando a mudança o exige.

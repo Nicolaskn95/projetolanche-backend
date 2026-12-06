@@ -6,6 +6,7 @@ import {
   rotaContarEntregasPorEntregador,
   rotaObterFaturamentoMes,
   rotaListarEstornosPix,
+  rotaListarCanceladosAutomaticamente,
   rotaListarPedidosPainel,
   rotaRecusarPedido,
   type AvancarStatusPedidoEntrada,
@@ -14,6 +15,7 @@ import {
   type ObterFaturamentoEntrada,
   type ContarEntregasPorEntregadorEntrada,
   type ListaEstornosPix,
+  type ListaCanceladosAutomaticamente,
   type ListaPedidosPainel,
   type MotivoPedidoEntrada,
   type ParametrosPedidoPainel,
@@ -27,6 +29,7 @@ import { AvancarStatusPedido } from '../../aplicacao/casos-de-uso/avancar-status
 import { CancelarPedidoLoja } from '../../aplicacao/casos-de-uso/cancelar-pedido-loja.caso-de-uso';
 import { ObterFaturamentoMes } from '../../aplicacao/casos-de-uso/obter-faturamento-mes.caso-de-uso';
 import { ContarEntregasPorEntregador } from '../../aplicacao/casos-de-uso/contar-entregas-por-entregador.caso-de-uso';
+import { ListarCanceladosAutomaticamente } from '../../aplicacao/casos-de-uso/listar-cancelados-automaticamente.caso-de-uso';
 import { ListarEstornosPix } from '../../aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from '../../aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { RecusarPedido } from '../../aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
@@ -40,6 +43,7 @@ export class PedidosPainelControlador {
   constructor(
     private readonly listarPedidos: ListarPedidosPainel,
     private readonly listarEstornos: ListarEstornosPix,
+    private readonly listarCancelados: ListarCanceladosAutomaticamente,
     private readonly avancarStatus: AvancarStatusPedido,
     private readonly recusarPedido: RecusarPedido,
     private readonly cancelarPedido: CancelarPedidoLoja,
@@ -57,6 +61,13 @@ export class PedidosPainelControlador {
     @TenantAtual() tenantId: TenantId,
   ): Promise<ListaEstornosPix> {
     return this.listarEstornos.executar(tenantId);
+  }
+
+  @Rota(rotaListarCanceladosAutomaticamente)
+  listarCanceladosAutomaticamente(
+    @TenantAtual() tenantId: TenantId,
+  ): Promise<ListaCanceladosAutomaticamente> {
+    return this.listarCancelados.executar(tenantId);
   }
 
   @Rota(rotaAvancarStatusPedido)

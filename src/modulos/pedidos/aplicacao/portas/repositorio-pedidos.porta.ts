@@ -75,6 +75,14 @@ export interface RepositorioPedidos {
    */
   listarComAceiteVencido(agora: Date): Promise<PedidoComAceiteVencido[]>;
   /**
+   * Os pedidos da loja cancelados por falta de resposta (`origemCancelamento: 'falta_resposta'`)
+   * com `canceladoEm` desde `desde`, do mais recente ao mais antigo (RF38, seção 11.19).
+   */
+  listarCanceladosAutomaticamenteDesde(
+    tenantId: TenantId,
+    desde: Date,
+  ): Promise<Pedido[]>;
+  /**
    * Grava a mudança só se o pedido da loja ainda estiver em `mudanca.de` (atualização condicional,
    * ARQUITETURA.md, seção 11.11, passo 3) e, quando `mudanca.limiteAceiteAte` vier, com
    * `limiteAceiteEm` até ele (seção 5.7). `false`: alguém mudou o pedido depois da leitura.

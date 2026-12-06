@@ -186,6 +186,8 @@ pedidosEsquema.index({ tenantId: 1, concluidoEm: -1 });
 pedidosEsquema.index({ status: 1, limiteAceiteEm: 1 });
 /** Histórico de pedidos do cliente (RF13). */
 pedidosEsquema.index({ tenantId: 1, clienteId: 1, criadoEm: -1, _id: -1 });
+/** Lista de cancelados automaticamente de hoje (RF38). */
+pedidosEsquema.index({ tenantId: 1, origemCancelamento: 1, canceladoEm: -1 });
 pedidosEsquema.index({
   tenantId: 1,
   'entregador.entregadorId': 1,

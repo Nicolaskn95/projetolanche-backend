@@ -93,6 +93,7 @@ import { ContarEntregasPorEntregador } from './aplicacao/casos-de-uso/contar-ent
 import { ExcluirDadosCliente } from './aplicacao/casos-de-uso/excluir-dados-cliente.caso-de-uso';
 import { ReaplicarExclusoes } from './aplicacao/casos-de-uso/reaplicar-exclusoes.caso-de-uso';
 import { ListarPedidosCliente } from './aplicacao/casos-de-uso/listar-pedidos-cliente.caso-de-uso';
+import { ListarCanceladosAutomaticamente } from './aplicacao/casos-de-uso/listar-cancelados-automaticamente.caso-de-uso';
 import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.caso-de-uso';
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
@@ -531,6 +532,15 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
         pagamentos: PagamentosPix,
       ) => new ListarPedidosPainel(pedidos, relogio, pagamentos),
+    },
+    {
+      provide: ListarCanceladosAutomaticamente,
+      inject: [REPOSITORIO_PEDIDOS, RELOGIO, PAGAMENTOS_PIX],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        relogio: Relogio,
+        pagamentos: PagamentosPix,
+      ) => new ListarCanceladosAutomaticamente(pedidos, relogio, pagamentos),
     },
     {
       provide: ListarEstornosPix,

@@ -171,6 +171,21 @@ export class RepositorioPedidosMongodb
     }));
   }
 
+  /** Pelo índice `{ tenantId, origemCancelamento, canceladoEm }` (seção 4.10), `canceladoEm` decrescente. */
+  async listarCanceladosAutomaticamenteDesde(
+    tenantId: TenantId,
+    desde: Date,
+  ): Promise<Pedido[]> {
+    const documentos = await this.modelo
+      .find({
+        tenantId,
+        origemCancelamento: 'falta_resposta',
+        canceladoEm: { $gte: desde },
+      })
+      .sort({ canceladoEm: -1, _id: -1 });
+    return documentos.map(paraPedido);
+  }
+
   async mudarStatus(
     tenantId: TenantId,
     pedidoId: string,

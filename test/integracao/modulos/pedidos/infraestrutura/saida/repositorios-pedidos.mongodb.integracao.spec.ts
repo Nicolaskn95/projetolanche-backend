@@ -629,6 +629,46 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       ]);
     });
 
+    it('RF38: cancelados por falta de resposta desde o instante, mais recente primeiro, só da loja; declara o índice (seção 4.10)', async () => {
+      const DESDE = new Date('2026-11-20T03:00:00.000Z');
+      const cancelado = (n: number, campos: Partial<PedidoNovo>) =>
+        pedido({
+          numero: n,
+          chaveIdempotencia: `7c9e6679-7425-40de-944b-e07fc1f9${String(n).padStart(4, '0')}`,
+          tokenAcompanhamento: String(n).padStart(43, 'K'),
+          status: 'cancelado',
+          origemCancelamento: 'falta_resposta',
+          ...campos,
+        });
+      const antigo = await pedidos.inserir(
+        ANA,
+        cancelado(1, { canceladoEm: DESDE }),
+      );
+      const recente = await pedidos.inserir(
+        ANA,
+        cancelado(2, { canceladoEm: new Date('2026-11-20T21:00:00.000Z') }),
+      );
+      await pedidos.inserir(
+        ANA,
+        cancelado(3, { canceladoEm: new Date(DESDE.getTime() - 1) }),
+      );
+      await pedidos.inserir(
+        ANA,
+        cancelado(4, { origemCancelamento: 'lojista', canceladoEm: DESDE }),
+      );
+      await pedidos.inserir(BETO, cancelado(5, { canceladoEm: DESDE }));
+
+      const lista = await pedidos.listarCanceladosAutomaticamenteDesde(
+        ANA,
+        DESDE,
+      );
+
+      expect(lista.map((p) => p.id)).toEqual([recente.id, antigo.id]);
+      expect(
+        (await modelo.collection.indexes()).map((i) => i.key),
+      ).toContainEqual({ tenantId: 1, origemCancelamento: 1, canceladoEm: -1 });
+    });
+
     it('a mudança exige o limite até o instante: limite depois dele não grava', async () => {
       const gravado = await pedidos.inserir(ANA, comPrazo());
       const mudanca = cancelamentoPorFaltaDeResposta(gravado, DEPOIS)!;

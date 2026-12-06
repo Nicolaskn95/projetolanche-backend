@@ -6,6 +6,7 @@ import type { App } from 'supertest/types';
 
 import {
   entregadorSchema,
+  listaCanceladosAutomaticamenteSchema,
   listaEstornosPixSchema,
   listaPedidosPainelSchema,
   pedidoPainelSchema,
@@ -740,6 +741,63 @@ describe('pedidos no painel (aplicação inteira, MongoDB e Redis de teste)', ()
       );
       erroDa(
         await painel.chamar('get', '/estornos-pix', tokenSuperAdmin()),
+        403,
+        'ACESSO_NEGADO',
+      );
+    });
+  });
+
+  describe('GET /api/painel/pedidos/cancelados-automaticamente (RF38, R3-6 a)', () => {
+    async function cancelados(token = tokenAna) {
+      const resposta = await painel.chamar(
+        'get',
+        '/cancelados-automaticamente',
+        token,
+      );
+      expect(resposta.status).toBe(200);
+      return listaCanceladosAutomaticamenteSchema.parse(resposta.body).pedidos;
+    }
+
+    const cancelado = (campos: Partial<Pedido>, tenantId = ana) =>
+      gravado(
+        {
+          status: 'cancelado',
+          origemCancelamento: 'falta_resposta',
+          canceladoEm: new Date('2026-11-20T21:00:00.000Z'),
+          ...campos,
+        },
+        tenantId,
+      );
+
+    it('só os de falta de resposta de hoje, de qualquer forma de pagamento, do mais recente ao mais antigo, só da loja', async () => {
+      const antigo = await cancelado({
+        formaPagamento: 'dinheiro',
+        canceladoEm: new Date('2026-11-20T03:00:00.000Z'),
+      });
+      const recente = await cancelado({ formaPagamento: 'pix' });
+      await cancelado({ canceladoEm: new Date('2026-11-20T02:59:59.999Z') });
+      await cancelado({ origemCancelamento: 'lojista' });
+      await cancelado({ origemCancelamento: 'pix_expirado' });
+      await cancelado({}, tenantIdDe(String(new Types.ObjectId())));
+
+      const lista = await cancelados();
+
+      expect(lista.map((p) => p.id)).toEqual([recente.id, antigo.id]);
+      expect(await cancelados(tokenBeto)).toEqual([]);
+    });
+
+    it('sem token: 401; Super Admin: 403', async () => {
+      erroDa(
+        await painel.chamar('get', '/cancelados-automaticamente'),
+        401,
+        'NAO_AUTENTICADO',
+      );
+      erroDa(
+        await painel.chamar(
+          'get',
+          '/cancelados-automaticamente',
+          tokenSuperAdmin(),
+        ),
         403,
         'ACESSO_NEGADO',
       );
