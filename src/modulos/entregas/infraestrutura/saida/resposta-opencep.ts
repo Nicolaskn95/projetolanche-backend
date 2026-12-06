@@ -1,13 +1,7 @@
 import { z } from 'zod';
 
-import { lerJson } from '../../../../compartilhado/http/ler-json';
-import { ufSchema, type Cep } from '../../../../contratos';
-import {
-  CEP_INDISPONIVEL,
-  resultadoComEndereco,
-  type ResultadoCep,
-} from '../../dominio/resultado-cep';
-import type { RespostaHttp } from './resposta-viacep';
+import { ufSchema } from '../../../../contratos';
+import { conversorComNaoEncontrado404 } from './converter-resposta-404';
 
 /** `/v1/{cep}` da OpenCEP: `logradouro`, `bairro`, `localidade` e `uf`, como no ViaCEP. */
 const openCepSchema = z
@@ -28,14 +22,5 @@ const openCepSchema = z
  * Converte a resposta da OpenCEP (RNF16; seção 9.4). 404 é "CEP não encontrado"; outro status que
  * não seja 200, ou corpo fora do formato, é `indisponivel`.
  */
-export function converterRespostaOpenCep(
-  cep: Cep,
-  resposta: RespostaHttp,
-): ResultadoCep {
-  if (resposta.status === 404) return { situacao: 'nao_encontrado' };
-  if (resposta.status !== 200) return CEP_INDISPONIVEL;
-  const corpo = openCepSchema.safeParse(lerJson(resposta.texto));
-  return corpo.success
-    ? resultadoComEndereco(cep, corpo.data)
-    : CEP_INDISPONIVEL;
-}
+export const converterRespostaOpenCep =
+  conversorComNaoEncontrado404(openCepSchema);
