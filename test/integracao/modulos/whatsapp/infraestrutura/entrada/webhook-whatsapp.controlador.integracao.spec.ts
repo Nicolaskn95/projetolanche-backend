@@ -79,7 +79,7 @@ describe('webhook da Evolution API, situação e varredura (aplicação inteira,
       .send({
         nome: `Dono ${prefixo}`,
         email: `${prefixo}@exemplo.com`,
-        senha: 'senha-forte-123',
+        senha: 'Senha-forte-123',
         nomeLoja: `Lanche ${prefixo}`,
         slug: `lanche-wh-${prefixo}`,
       })

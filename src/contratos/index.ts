@@ -20,6 +20,9 @@
  *   acrescentado ao cardápio público (RF14, RF33). Segunda versão (respostas de 29/11): metricas (RF34),
  *   criação de conta pelo Super Admin (RF14), configuracao-pix (seção 1.1), aviso do RF33 na assinatura e
  *   PAINEL_SOMENTE_LEITURA nas rotas de alteração do painel (`ERROS_ROTA_ALTERACAO_PAINEL`)
+ * - Pós-lançamento (rc.2): RF35 e RF36 na loja. rc.3 (`etapas/pos-lancamento/`): prazo de aceite e faixas da
+ *   coluna Novo na loja (RF37, item 14), origem do cancelamento e prazo no pedido, cancelados automaticamente
+ *   (RF38), troca de senha e `sid` no token (RF39), regra de força da senha, CEP do painel, número do endereço
  */
 
 // Base comum

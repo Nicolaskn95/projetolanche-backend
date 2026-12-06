@@ -2,6 +2,8 @@ import { Schema } from 'mongoose';
 
 import {
   COR_PRINCIPAL_PADRAO,
+  FAIXAS_ACEITE_PADRAO,
+  PRAZO_ACEITE_PADRAO_MINUTOS,
   ESTILO_CABECALHO_PADRAO,
   ESTILOS_CABECALHO,
   type EstiloCabecalho,
@@ -35,6 +37,8 @@ export interface DocumentoLoja {
   pedidoMinimo: number;
   tempoEstimadoEntregaMinutos: number | null;
   tempoEstimadoRetiradaMinutos: number | null;
+  prazoAceiteMinutos: number;
+  faixasAceite: { percentualAmarelo: number; percentualVermelho: number };
   provedorPix: ConexaoPix | null;
   whatsapp: {
     instancia: string | null;
@@ -101,6 +105,10 @@ const provedorPixEsquema = new Schema<
   },
   { _id: false },
 );
+const faixasAceiteEsquema = new Schema(
+  { percentualAmarelo: { type: Number }, percentualVermelho: { type: Number } },
+  { _id: false },
+);
 const inteiroOpcional = { type: Number, default: null };
 
 export const lojasEsquema = new Schema<DocumentoLoja>(
@@ -133,6 +141,17 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
     pedidoMinimo: { type: Number, required: true, default: 0 },
     tempoEstimadoEntregaMinutos: inteiroOpcional,
     tempoEstimadoRetiradaMinutos: inteiroOpcional,
+    // RF37 e item 14 da rc.3: documento antigo, sem o campo, é lido com o padrão (sem migração).
+    prazoAceiteMinutos: {
+      type: Number,
+      required: true,
+      default: PRAZO_ACEITE_PADRAO_MINUTOS,
+    },
+    faixasAceite: {
+      type: faixasAceiteEsquema,
+      required: true,
+      default: () => ({ ...FAIXAS_ACEITE_PADRAO }),
+    },
     provedorPix: { type: provedorPixEsquema, default: null },
     // Etapa 4 (RF30): os campos que lojas antigas não têm são lidos como `null`, sem migração.
     whatsapp: {

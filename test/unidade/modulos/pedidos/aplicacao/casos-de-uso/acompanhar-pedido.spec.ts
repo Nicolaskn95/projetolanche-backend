@@ -171,6 +171,8 @@ describe('acompanhamento e cancelamento pelo cliente (RF17, RF19)', () => {
       expect(pedidos.pedidos[0]).toMatchObject({
         status: 'cancelado',
         motivoCancelamento: 'Cancelado pelo cliente.',
+        origemCancelamento: 'cliente',
+        canceladoEm: AGORA,
         historicoStatus: [
           { status: 'novo', em: CRIADO_EM },
           { status: 'cancelado', em: AGORA },

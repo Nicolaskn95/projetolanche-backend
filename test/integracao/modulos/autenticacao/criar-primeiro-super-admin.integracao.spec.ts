@@ -20,7 +20,7 @@ import {
 } from '../../../../src/modulos/autenticacao/infraestrutura/saida/usuarios.esquema';
 import { subirAplicacao } from '../../../apoio/aplicacao-teste';
 
-const SENHA = 'senha-forte-123';
+const SENHA = 'Senha-forte-123';
 const AMBIENTE = {
   SUPER_ADMIN_EMAIL: 'Dono@Plataforma.com',
   SUPER_ADMIN_SENHA: SENHA,

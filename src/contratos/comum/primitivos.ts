@@ -97,11 +97,50 @@ export type Email = z.infer<typeof emailSchema>;
 export const SENHA_TAMANHO_MINIMO = 8;
 export const SENHA_TAMANHO_MAXIMO = 128;
 
-/** Senha nova (cadastro e redefinição). Suposição registrada: de 8 a 128 caracteres. */
+/**
+ * rc.3, item 1 (respostas R3-1 (a) e R3-2 (a) do dono, 06/12/2026; ARQUITETURA.md, seção 12.13): critérios de
+ * força de toda senha nova, na ordem do checklist do front-end (fatia F61). `rotulo` é o texto do checklist;
+ * `mensagem`, o erro de validação. O `senhaSchema` aplica exatamente estes padrões.
+ */
+export const REGRAS_FORCA_SENHA = [
+  {
+    chave: 'tamanho',
+    rotulo: 'Pelo menos 8 caracteres',
+    mensagem: 'A senha deve ter pelo menos 8 caracteres.',
+    padrao: /^[\s\S]{8,}$/,
+  },
+  {
+    chave: 'maiuscula',
+    rotulo: 'Uma letra maiúscula',
+    mensagem: 'A senha deve ter pelo menos uma letra maiúscula.',
+    padrao: /\p{Lu}/u,
+  },
+  {
+    chave: 'minuscula',
+    rotulo: 'Uma letra minúscula',
+    mensagem: 'A senha deve ter pelo menos uma letra minúscula.',
+    padrao: /\p{Ll}/u,
+  },
+  {
+    chave: 'numero',
+    rotulo: 'Um número',
+    mensagem: 'A senha deve ter pelo menos um número.',
+    padrao: /\d/,
+  },
+] as const;
+
+/**
+ * Senha nova: cadastro (RF21), redefinição (RF22) e troca pelo perfil (RF39), de lojista e de Super Admin
+ * (resposta R3-2 (a)). De 8 a 128 caracteres, com os critérios de `REGRAS_FORCA_SENHA` (resposta R3-1 (a)).
+ * O login e a senha atual da troca não usam este esquema: senha antiga continua entrando.
+ */
 export const senhaSchema = z
   .string()
-  .min(SENHA_TAMANHO_MINIMO, 'A senha deve ter pelo menos 8 caracteres.')
-  .max(SENHA_TAMANHO_MAXIMO, 'A senha deve ter no máximo 128 caracteres.');
+  .max(SENHA_TAMANHO_MAXIMO, 'A senha deve ter no máximo 128 caracteres.')
+  .regex(REGRAS_FORCA_SENHA[0].padrao, REGRAS_FORCA_SENHA[0].mensagem)
+  .regex(REGRAS_FORCA_SENHA[1].padrao, REGRAS_FORCA_SENHA[1].mensagem)
+  .regex(REGRAS_FORCA_SENHA[2].padrao, REGRAS_FORCA_SENHA[2].mensagem)
+  .regex(REGRAS_FORCA_SENHA[3].padrao, REGRAS_FORCA_SENHA[3].mensagem);
 export type Senha = z.infer<typeof senhaSchema>;
 
 // ---------------------------------------------------------------------------
@@ -126,6 +165,19 @@ export const UFS = [
 
 export const ufSchema = z.enum(UFS, 'UF inválida.');
 export type Uf = z.infer<typeof ufSchema>;
+
+/** rc.3, item 10 (resposta R3-4 (b) do dono, 06/12/2026): valor gravado quando o endereço não tem número. */
+export const SEM_NUMERO = 'S/N';
+
+/**
+ * Número do endereço **na entrada** (dados da loja e checkout; resposta R3-4 (b)): só dígitos, de 1 a 10, ou
+ * `SEM_NUMERO`. As saídas continuam aceitando o texto livre dos endereços gravados antes da rc.3 (sem migração).
+ */
+export const numeroEnderecoEntradaSchema = z
+  .string()
+  .trim()
+  .regex(/^(\d{1,10}|S\/N)$/, 'Informe o número só com dígitos, ou marque "Sem número".');
+export type NumeroEnderecoEntrada = z.infer<typeof numeroEnderecoEntradaSchema>;
 
 // ---------------------------------------------------------------------------
 // Aparência (RF12)
@@ -170,3 +222,20 @@ export type EstiloCabecalho = z.infer<typeof estiloCabecalhoSchema>;
 /** Estilo das lojas que ainda não escolheram (e dos documentos antigos, sem o campo). */
 export const ESTILO_CABECALHO_PADRAO: EstiloCabecalho = 'toldo';
 export type CorHex = z.infer<typeof corHexSchema>;
+
+// ---------------------------------------------------------------------------
+// Prazo de aceite (RF37, seção 5.7), rc.3: usado pela loja e pelo pedido
+// ---------------------------------------------------------------------------
+
+export const PRAZO_ACEITE_MINIMO_MINUTOS = 5;
+export const PRAZO_ACEITE_MAXIMO_MINUTOS = 60;
+/** RF37: toda loja começa com 15 minutos. */
+export const PRAZO_ACEITE_PADRAO_MINUTOS = 15;
+
+/** RF37: prazo de aceite em minutos inteiros, de 5 a 60. Não existe valor que desligue o cancelamento. */
+export const prazoAceiteMinutosSchema = z
+  .number()
+  .int('Informe o prazo em minutos inteiros.')
+  .min(PRAZO_ACEITE_MINIMO_MINUTOS, 'O prazo de aceite deve ser de pelo menos 5 minutos.')
+  .max(PRAZO_ACEITE_MAXIMO_MINUTOS, 'O prazo de aceite deve ser de no máximo 60 minutos.');
+export type PrazoAceiteMinutos = z.infer<typeof prazoAceiteMinutosSchema>;

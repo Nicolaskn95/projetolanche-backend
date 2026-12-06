@@ -3,7 +3,7 @@ import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id
 import { normalizarEmail } from '../../../../../../src/modulos/autenticacao/dominio/usuario';
 import { autenticacaoEmMemoria } from '../../../../../apoio/autenticacao-em-memoria';
 
-const SENHA = 'senha-forte-123';
+const SENHA = 'Senha-forte-123';
 
 describe('Entrar', () => {
   let mundo: ReturnType<typeof autenticacaoEmMemoria>;

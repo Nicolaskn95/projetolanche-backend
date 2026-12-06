@@ -1,7 +1,7 @@
 import { normalizarEmail } from '../../../../../../src/modulos/autenticacao/dominio/usuario';
 import { autenticacaoEmMemoria } from '../../../../../apoio/autenticacao-em-memoria';
 
-const SENHA = 'senha-forte-123';
+const SENHA = 'Senha-forte-123';
 const UM_DIA = 86_400_000;
 const TOKEN_DO_CADASTRO = 'token-renovacao-1';
 

@@ -55,7 +55,7 @@ describe('renovação e saída (aplicação inteira, contra o MongoDB de teste)'
       .send({
         nome: 'Ana Silva',
         email: 'ana@exemplo.com',
-        senha: 'senha-forte-123',
+        senha: 'Senha-forte-123',
         nomeLoja: 'Lanche da Ana',
         slug: 'lanche-da-ana',
       });

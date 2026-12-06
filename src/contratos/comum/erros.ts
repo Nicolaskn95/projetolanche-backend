@@ -72,6 +72,8 @@ export const CODIGOS_ERRO = [
   'PIX_DESATIVADO_PLATAFORMA',
   // Etapa 7 - Exclusão dos dados do cliente (RNF09; respostas E7-1 a E7-3 (a), seção 12.12)
   'CLIENTE_COM_PEDIDO_EM_ANDAMENTO',
+  // rc.3 - Troca de senha pelo perfil (RF39, RF14; fatia B74)
+  'SENHA_ATUAL_INCORRETA',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -147,6 +149,7 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   ASSINATURA_JA_AUTORIZADA: 409,
   PIX_DESATIVADO_PLATAFORMA: 409,
   CLIENTE_COM_PEDIDO_EM_ANDAMENTO: 409,
+  SENHA_ATUAL_INCORRETA: 422,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

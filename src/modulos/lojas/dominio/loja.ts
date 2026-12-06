@@ -1,8 +1,12 @@
 import {
   COR_PRINCIPAL_PADRAO,
+  FAIXAS_ACEITE_PADRAO,
+  PRAZO_ACEITE_PADRAO_MINUTOS,
   ESTILO_CABECALHO_PADRAO,
   PADRAO_FUNDO_PADRAO,
   type EstiloCabecalho,
+  type FaixasAceite,
+  type PrazoAceiteMinutos,
   type PadraoFundo,
   type Centavos,
   type EnderecoLoja,
@@ -48,6 +52,10 @@ export interface Loja {
   readonly tempoEstimadoEntregaMinutos: TempoEstimadoMinutos | null;
   /** Minutos de 1 a 240 (RF25); `null` = não informado. */
   readonly tempoEstimadoRetiradaMinutos: TempoEstimadoMinutos | null;
+  /** Prazo de aceite em minutos, de 5 a 60 (RF37). */
+  readonly prazoAceiteMinutos: PrazoAceiteMinutos;
+  /** Faixas da coluna Novo do Kanban (item 14 da rc.3). */
+  readonly faixasAceite: FaixasAceite;
   /** Conexão com o provedor PIX (RF29); `null` = não conectado. */
   readonly provedorPix: ConexaoPix | null;
   /** Instante do cadastro: o teste grátis conta dele (RF32). */
@@ -69,6 +77,7 @@ export type AlteracoesLoja = Partial<
     | 'pedidoMinimo'
     | 'tempoEstimadoEntregaMinutos'
     | 'tempoEstimadoRetiradaMinutos'
+    | 'prazoAceiteMinutos'
   >
 >;
 
@@ -110,6 +119,8 @@ export function novaLoja(dados: DadosLojaNova): LojaNova {
     pedidoMinimo: 0,
     tempoEstimadoEntregaMinutos: null,
     tempoEstimadoRetiradaMinutos: null,
+    prazoAceiteMinutos: PRAZO_ACEITE_PADRAO_MINUTOS,
+    faixasAceite: FAIXAS_ACEITE_PADRAO,
     provedorPix: null,
   };
 }

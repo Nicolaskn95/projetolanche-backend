@@ -14,7 +14,7 @@ describe('SolicitarRecuperacaoSenha', () => {
     await mundo.cadastrarLojista.executar({
       nome: 'Ana Silva',
       email: 'ana@exemplo.com',
-      senha: 'senha-forte-123',
+      senha: 'Senha-forte-123',
       nomeLoja: 'Lanche da Ana',
       slug: 'lanche-da-ana',
     });

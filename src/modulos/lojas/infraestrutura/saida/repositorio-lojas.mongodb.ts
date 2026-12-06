@@ -33,6 +33,8 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     pedidoMinimo,
     tempoEstimadoEntregaMinutos,
     tempoEstimadoRetiradaMinutos,
+    prazoAceiteMinutos,
+    faixasAceite,
     provedorPix,
     criadoEm,
   } = documento.toObject({ flattenObjectIds: true });
@@ -53,6 +55,8 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     pedidoMinimo,
     tempoEstimadoEntregaMinutos,
     tempoEstimadoRetiradaMinutos,
+    prazoAceiteMinutos,
+    faixasAceite,
     provedorPix,
     criadoEm,
   };

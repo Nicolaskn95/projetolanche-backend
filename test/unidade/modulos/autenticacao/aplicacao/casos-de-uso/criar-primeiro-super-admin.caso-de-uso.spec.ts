@@ -18,7 +18,7 @@ describe('CriarPrimeiroSuperAdmin', () => {
   it('RF14: sem Super Admin, cria o usuário sem tenantId, com e-mail em minúsculas e senha em hash', async () => {
     const resultado = await caso.executar({
       email: 'Dono@Plataforma.com',
-      senha: 'senha-forte-123',
+      senha: 'Senha-forte-123',
     });
 
     expect(resultado).toBe('criado');
@@ -28,7 +28,7 @@ describe('CriarPrimeiroSuperAdmin', () => {
         papel: 'super_admin',
         nome: 'Super Admin',
         email: 'dono@plataforma.com',
-        senhaHash: 'hash:senha-forte-123',
+        senhaHash: 'hash:Senha-forte-123',
       },
     ]);
   });
@@ -36,12 +36,12 @@ describe('CriarPrimeiroSuperAdmin', () => {
   it('já existe Super Admin: não muda nada, nem com outro e-mail', async () => {
     await caso.executar({
       email: 'dono@plataforma.com',
-      senha: 'senha-forte-123',
+      senha: 'Senha-forte-123',
     });
 
     const resultado = await caso.executar({
       email: 'outro@plataforma.com',
-      senha: 'outra-senha-123',
+      senha: 'Outra-senha-123',
     });
 
     expect(resultado).toBe('ja_existia');
@@ -59,7 +59,7 @@ describe('CriarPrimeiroSuperAdmin', () => {
     });
 
     await expect(
-      caso.executar({ email: 'ANA@exemplo.com', senha: 'senha-forte-123' }),
+      caso.executar({ email: 'ANA@exemplo.com', senha: 'Senha-forte-123' }),
     ).rejects.toMatchObject({ codigo: 'EMAIL_JA_CADASTRADO' });
     expect(usuarios.usuarios).toHaveLength(1);
   });

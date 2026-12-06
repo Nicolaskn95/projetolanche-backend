@@ -95,6 +95,7 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       slug: 'ana',
       indisponibilidade: null,
       pedidoMinimo: 0,
+      prazoAceiteMinutos: 15,
       tempoEstimadoEntregaMinutos: 50,
       tempoEstimadoRetiradaMinutos: 20,
     };
@@ -541,6 +542,8 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(pedidos.pedidos[0]).toMatchObject({
         status: 'recusado',
         motivoCancelamento: 'Acabou o pão.',
+        origemCancelamento: null,
+        canceladoEm: null,
       });
       expect(notificador.atualizados).toHaveLength(1);
       expect((await listar.executar(ANA)).pedidos).toEqual([]);
@@ -580,7 +583,9 @@ describe('pedidos no painel (RF09, RF17, RF26)', () => {
       expect(pedidos.pedidos[0]).toMatchObject({
         status: 'cancelado',
         motivoCancelamento: 'Sem entregador.',
+        origemCancelamento: 'lojista',
       });
+      expect(pedidos.pedidos[0].canceladoEm).toBeInstanceOf(Date);
     });
 
     describe('pedido PIX pago (RF26, seção 5.4, seção 11.19)', () => {

@@ -39,7 +39,11 @@ describe('cancelamentoPeloCliente (RF19, seção 5.1)', () => {
         {
           de: status,
           registro: { status: 'cancelado', em: AGORA },
-          campos: { motivoCancelamento: 'Cancelado pelo cliente.' },
+          campos: {
+            motivoCancelamento: 'Cancelado pelo cliente.',
+            origemCancelamento: 'cliente',
+            canceladoEm: AGORA,
+          },
         },
       );
     },
@@ -73,6 +77,8 @@ describe('comMudanca', () => {
       ...pedido,
       status: 'cancelado',
       motivoCancelamento: MOTIVO_CANCELAMENTO_CLIENTE,
+      origemCancelamento: 'cliente',
+      canceladoEm: AGORA,
       historicoStatus: [
         { status: 'novo', em: CRIADO_EM },
         { status: 'cancelado', em: AGORA },
@@ -181,7 +187,11 @@ describe('encerramentoPeloLojista (RF26, E2-4)', () => {
     ).toMatchObject({
       de: 'em_preparo',
       registro: { status: 'cancelado', em: AGORA },
-      campos: { motivoCancelamento: 'Sem entregador.' },
+      campos: {
+        motivoCancelamento: 'Sem entregador.',
+        origemCancelamento: 'lojista',
+        canceladoEm: AGORA,
+      },
     });
   });
 
@@ -211,11 +221,14 @@ describe('encerramentoPeloLojista (RF26, E2-4)', () => {
 
 describe('confirmacaoDoPagamento (seção 5.4, RF10)', () => {
   it('tira o pedido de aguardando_pagamento para novo, com data e hora no histórico', () => {
-    const mudanca = confirmacaoDoPagamento(AGORA);
+    const mudanca = confirmacaoDoPagamento(AGORA, 15);
     expect(mudanca).toEqual({
       de: 'aguardando_pagamento',
       registro: { status: 'novo', em: AGORA },
-      campos: {},
+      campos: {
+        prazoAceiteMinutos: 15,
+        limiteAceiteEm: new Date('2026-11-20T22:20:00.000Z'),
+      },
     });
     expect(
       comMudanca(pedidoDeTeste({ status: 'aguardando_pagamento' }), mudanca)
@@ -236,6 +249,8 @@ describe('expiracaoDoPagamento (seção 5.4, seção 11.18)', () => {
       registro: { status: 'cancelado', em: AGORA },
       campos: {
         motivoCancelamento: 'O pagamento PIX não foi confirmado em 30 minutos.',
+        origemCancelamento: 'pix_expirado',
+        canceladoEm: AGORA,
       },
     });
     expect(MOTIVO_PIX_EXPIRADO).toBe(

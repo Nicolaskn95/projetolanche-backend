@@ -28,8 +28,8 @@ import { RelogioFixo } from '../../../apoio/relogio.fixo';
 
 const UMA_HORA = 3_600_000;
 const EMAIL = 'recuperacao-ana@exemplo.com';
-const SENHA_ANTIGA = 'senha-forte-123';
-const SENHA_NOVA = 'senha-nova-456';
+const SENHA_ANTIGA = 'Senha-forte-123';
+const SENHA_NOVA = 'Senha-nova-456';
 
 describe('recuperação e redefinição de senha (aplicação inteira, MongoDB, Redis e Mailpit de teste)', () => {
   let app: INestApplication<App>;

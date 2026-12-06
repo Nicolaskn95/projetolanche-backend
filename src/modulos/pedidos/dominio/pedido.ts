@@ -4,6 +4,8 @@ import type {
   EntregaPedidoEntrada,
   FormaPagamento,
   ItemPedido,
+  OrigemCancelamento,
+  PrazoAceiteMinutos,
   PagamentoPedidoEntrada,
   StatusPedido,
   TipoEntrega,
@@ -12,6 +14,7 @@ import type { ProdutoParaPedido } from '../../cardapio/dominio/produto-para-pedi
 import { itensDoPedido } from './carrinho';
 import { pixIndisponivel } from '../../pagamentos/dominio/erros-pagamentos';
 import type { CupomDoPedido, DescontoDoPedido } from './cupom-do-pedido';
+import { prazoDeAceiteDe } from './prazo-aceite';
 import { bairroNaoAtendido, lojaIndisponivel } from './erros-pedido';
 import {
   calcularTotais,
@@ -27,6 +30,8 @@ export interface ContextoDoPedido {
   /** Mensagem de LOJA_INDISPONIVEL; `null` quando a loja recebe pedidos. */
   readonly indisponibilidade: string | null;
   readonly pedidoMinimo: number;
+  /** Prazo de aceite da loja neste instante (RF37), gravado se o pedido entrar em `novo`. */
+  readonly prazoAceiteMinutos: PrazoAceiteMinutos;
   /** A loja está com o provedor PIX conectado (RF29). */
   readonly pixDisponivel: boolean;
   /** A zona da cidade e do bairro do Delivery; `null` fora da área ou na Retirada. */
@@ -49,6 +54,7 @@ export type PedidoConferido = Entrega &
     readonly trocoPara: number | null;
     /** O cupom aplicado (seção 11.29); `null` sem cupom. */
     readonly cupom: CupomDoPedido | null;
+    readonly prazoAceiteMinutos: PrazoAceiteMinutos;
   };
 
 /** O carrinho conferido (passos 4 a 6): o subtotal é o que o cupom do passo 6a avalia. */
@@ -98,7 +104,10 @@ export function conferirPedido(
   { entrega, calculo, itens, subtotal }: CarrinhoConferido,
   { desconto, cupom }: DescontoDoPedido,
   pagamento: PagamentoPedidoEntrada,
-  contexto: Pick<ContextoDoPedido, 'pedidoMinimo' | 'pixDisponivel'>,
+  contexto: Pick<
+    ContextoDoPedido,
+    'pedidoMinimo' | 'pixDisponivel' | 'prazoAceiteMinutos'
+  >,
 ): PedidoConferido {
   const totais = calcularTotais(subtotal, calculo, desconto);
   garantirPedidoMinimo(subtotal, contexto.pedidoMinimo, entrega.tipo);
@@ -111,6 +120,7 @@ export function conferirPedido(
     formaPagamento: forma,
     trocoPara,
     cupom,
+    prazoAceiteMinutos: contexto.prazoAceiteMinutos,
   };
 }
 
@@ -155,6 +165,14 @@ export interface PedidoNovo {
   readonly historicoStatus: readonly MudancaStatus[];
   readonly concluidoEm: Date | null;
   readonly motivoCancelamento: string | null;
+  /** Seção 5.1: de onde veio o cancelamento; `null` fora de `cancelado` e nos anteriores à rc.3. */
+  readonly origemCancelamento: OrigemCancelamento | null;
+  /** Instante da passagem a `cancelado`; `null` fora de `cancelado` e nos anteriores à rc.3. */
+  readonly canceladoEm: Date | null;
+  /** RF37, seção 5.7: prazo da loja quando o pedido entrou em `novo`; `null` se nunca entrou. */
+  readonly prazoAceiteMinutos: PrazoAceiteMinutos | null;
+  /** RF37: instante em que o pedido em `novo` sem resposta é cancelado (entrada em `novo` + prazo). */
+  readonly limiteAceiteEm: Date | null;
   /** Gravado no despacho com entregador (RF28); `null` sem entregador. */
   readonly entregador: EntregadorDoPedido | null;
   /** Gravada na confirmação (RF17, E2-2). */
@@ -175,6 +193,17 @@ export interface Pedido extends PedidoNovo {
  */
 export function statusInicial(forma: FormaPagamento): StatusPedido {
   return forma === 'pix' ? 'aguardando_pagamento' : 'novo';
+}
+
+/** RF37, seção 5.7: o prazo conta da entrada em `novo`; quem nasce aguardando o PIX ainda não tem. */
+function prazoDeAceite(
+  status: StatusPedido,
+  instante: Date,
+  minutos: PrazoAceiteMinutos,
+): Pick<PedidoNovo, 'prazoAceiteMinutos' | 'limiteAceiteEm'> {
+  return status === 'novo'
+    ? prazoDeAceiteDe(instante, minutos)
+    : { prazoAceiteMinutos: null, limiteAceiteEm: null };
 }
 
 /**
@@ -204,6 +233,9 @@ export function novoPedido({
     historicoStatus: [{ status, em: instante }],
     concluidoEm: null,
     motivoCancelamento: null,
+    origemCancelamento: null,
+    canceladoEm: null,
+    ...prazoDeAceite(status, instante, conferido.prazoAceiteMinutos),
     entregador: null,
     previsaoEm: null,
   };

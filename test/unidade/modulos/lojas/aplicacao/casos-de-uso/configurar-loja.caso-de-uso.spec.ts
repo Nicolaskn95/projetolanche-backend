@@ -79,6 +79,8 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
         pedidoMinimo: 0,
         tempoEstimadoEntregaMinutos: null,
         tempoEstimadoRetiradaMinutos: null,
+        prazoAceiteMinutos: 15,
+        faixasAceite: { percentualAmarelo: 20, percentualVermelho: 40 },
       });
     });
 
@@ -294,6 +296,25 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
     it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
       await expect(
         configurar.atualizar(INEXISTENTE, REGRAS),
+      ).rejects.toMatchObject(NAO_AUTENTICADO);
+    });
+  });
+
+  describe('atualizar o prazo de aceite (RF37)', () => {
+    it('substitui o prazo da loja da sessão e mantém o resto, sem tocar em outra loja', async () => {
+      const antes = await configurar.obter(ana.id);
+
+      const loja = await configurar.atualizar(ana.id, {
+        prazoAceiteMinutos: 30,
+      });
+
+      expect(loja).toEqual({ ...antes, prazoAceiteMinutos: 30 });
+      expect((await configurar.obter(outra.id)).prazoAceiteMinutos).toBe(15);
+    });
+
+    it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
+      await expect(
+        configurar.atualizar(INEXISTENTE, { prazoAceiteMinutos: 30 }),
       ).rejects.toMatchObject(NAO_AUTENTICADO);
     });
   });

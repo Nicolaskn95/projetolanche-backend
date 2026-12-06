@@ -1,6 +1,7 @@
 import type { UnidadeTrabalho } from '../../../../compartilhado/banco/unidade-trabalho.porta';
 import type { Relogio } from '../../../../compartilhado/tempo/relogio.porta';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import type { LojasParaPedido } from '../../../lojas/aplicacao/portas/lojas-para-pedido.porta';
 import type { PagamentosPix } from '../../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
 import type { PagamentoPix } from '../../../pagamentos/dominio/pagamento-pix';
 import {
@@ -35,6 +36,7 @@ export class ConfirmarPagamentoPix {
     >,
     private readonly relogio: Relogio,
     private readonly mensagens: AgendadorMensagens,
+    private readonly lojas: Pick<LojasParaPedido, 'obter'>,
   ) {}
 
   async executar(
@@ -43,7 +45,8 @@ export class ConfirmarPagamentoPix {
     pedido: Pedido,
   ): Promise<boolean> {
     const em = this.relogio.agora();
-    const mudanca = confirmacaoDoPagamento(em);
+    const { prazoAceiteMinutos } = await this.lojas.obter(tenantId);
+    const mudanca = confirmacaoDoPagamento(em, prazoAceiteMinutos);
     try {
       await this.unidade.executar(async () => {
         const aprovou = await this.pagamentos.mudarSituacao(

@@ -70,7 +70,7 @@ describe('rotas de conexão do provedor PIX (aplicação inteira, MongoDB de tes
       .send({
         nome: `Dono ${prefixo}`,
         email: `${prefixo}@exemplo.com`,
-        senha: 'senha-forte-123',
+        senha: 'Senha-forte-123',
         nomeLoja: `Lanche ${prefixo}`,
         slug: `lanche-pix-${prefixo}`,
       })

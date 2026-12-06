@@ -17,7 +17,7 @@ describe('rotas de recuperação e redefinição de senha (HTTP, com adaptadores
     await mundo.cadastrarLojista.executar({
       nome: 'Ana Silva',
       email: 'ana@exemplo.com',
-      senha: 'senha-forte-123',
+      senha: 'Senha-forte-123',
       nomeLoja: 'Lanche da Ana',
       slug: 'lanche-da-ana',
     });
@@ -90,7 +90,7 @@ describe('rotas de recuperação e redefinição de senha (HTTP, com adaptadores
     it('responde 204 sem corpo e sem cookie de sessão', async () => {
       const resposta = await redefinir({
         token: 'token-redefinicao-1',
-        novaSenha: 'senha-nova-456',
+        novaSenha: 'Senha-nova-456',
       });
 
       expect(resposta.status).toBe(204);
@@ -101,7 +101,7 @@ describe('rotas de recuperação e redefinição de senha (HTTP, com adaptadores
     it('responde 422 TOKEN_REDEFINICAO_INVALIDO ao link já usado', async () => {
       const corpo = {
         token: 'token-redefinicao-1',
-        novaSenha: 'senha-nova-456',
+        novaSenha: 'Senha-nova-456',
       };
       await redefinir(corpo);
 
@@ -120,10 +120,9 @@ describe('rotas de recuperação e redefinição de senha (HTTP, com adaptadores
         'VALIDACAO',
       );
 
-      expect(erro.detalhes.map((detalhe) => detalhe.campo).sort()).toEqual([
-        'novaSenha',
-        'token',
-      ]);
+      // Uma senha curta quebra várias regras de força (B77 detalha); aqui basta o campo.
+      const campos = new Set(erro.detalhes.map((detalhe) => detalhe.campo));
+      expect([...campos].sort()).toEqual(['novaSenha', 'token']);
     });
   });
 });

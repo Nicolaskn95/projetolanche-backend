@@ -1,8 +1,8 @@
 import { autenticacaoEmMemoria } from '../../../../../apoio/autenticacao-em-memoria';
 
 const UMA_HORA = 3_600_000;
-const SENHA_ANTIGA = 'senha-forte-123';
-const SENHA_NOVA = 'senha-nova-456';
+const SENHA_ANTIGA = 'Senha-forte-123';
+const SENHA_NOVA = 'Senha-nova-456';
 const TOKEN = 'token-redefinicao-1';
 
 describe('RedefinirSenha', () => {

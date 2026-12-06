@@ -25,7 +25,10 @@ type RegrasPedidoPainel = Pick<
 export function dadosVisiveisDe(
   loja: Loja,
   urls: UrlsImagens,
-): Omit<LojaPainel, 'id' | keyof RegrasPedidoPainel> {
+): Omit<
+  LojaPainel,
+  'id' | 'prazoAceiteMinutos' | 'faixasAceite' | keyof RegrasPedidoPainel
+> {
   const {
     nome,
     slug,
@@ -77,5 +80,7 @@ export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
     ...dadosVisiveisDe(loja, urls),
     pausada: loja.pausada,
     ...regrasPedidoDe(loja),
+    prazoAceiteMinutos: loja.prazoAceiteMinutos,
+    faixasAceite: loja.faixasAceite,
   };
 }

@@ -4,6 +4,8 @@
  * depois de pago (RF10).
  * Etapa 4 - Entregador atribuído no despacho (RF28) e mensagens de WhatsApp a cada mudança de status (RF07).
  * Etapa 5 - Recusa e cancelamento devolvem o uso do cupom do pedido (seção 5.5).
+ * rc.3 - Cancelamento automático por falta de resposta (RF37) e lista de cancelados automaticamente (RF38);
+ * plano em `etapas/pos-lancamento/` (B69 a B71).
  *
  * Todas as rotas daqui são do painel: os pedidos são sempre os da loja da sessão.
  * A mudança de status é atômica e condicionada ao status lido (ARQUITETURA.md, seção 11.11), para que só as
@@ -41,6 +43,20 @@ export const listaEstornosPixSchema = z.object({
   pedidos: z.array(pedidoPainelSchema),
 });
 export type ListaEstornosPix = z.infer<typeof listaEstornosPixSchema>;
+
+/**
+ * rc.3, RF38 (resposta R3-6 (a) do dono, 06/12/2026; fatia B71): cancelados automaticamente de hoje.
+ */
+export const listaCanceladosAutomaticamenteSchema = z.object({
+  /**
+   * Pedidos com `origemCancelamento: 'falta_resposta'` (RF37), de qualquer forma de pagamento, com `canceladoEm`
+   * desde 00:00 de hoje no fuso `FUSO_HORARIO_PADRAO` (o mesmo corte da coluna Concluído e dos estornos), do mais
+   * recente ao mais antigo. Cancelados pelo lojista, pelo cliente ou pela expiração do PIX não entram (RF38). Os
+   * pagos por PIX aparecem também em `rotaListarEstornosPix`.
+   */
+  pedidos: z.array(pedidoPainelSchema),
+});
+export type ListaCanceladosAutomaticamente = z.infer<typeof listaCanceladosAutomaticamenteSchema>;
 
 /** Destinos do avanço pelo lojista. Recusa e cancelamento têm rotas próprias, por exigirem motivo (RF26). */
 export const STATUS_AVANCO_PEDIDO = [
@@ -111,6 +127,19 @@ export const rotaListarEstornosPix = {
     'tempo real, junto com `rotaListarPedidosPainel`.',
   entrada: {},
   saida: { status: 200, corpo: listaEstornosPixSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA],
+} as const satisfies DefinicaoRota;
+
+export const rotaListarCanceladosAutomaticamente = {
+  metodo: 'GET',
+  caminho: '/api/painel/pedidos/cancelados-automaticamente',
+  acesso: 'lojista',
+  descricao:
+    'rc.3, RF38: lista os pedidos de hoje cancelados por falta de resposta da loja (RF37), ' +
+    '`listaCanceladosAutomaticamenteSchema`. Chamada ao abrir o Kanban, a cada (re)conexão do tempo real e a cada ' +
+    '`pedido:cancelado_automaticamente`.',
+  entrada: {},
+  saida: { status: 200, corpo: listaCanceladosAutomaticamenteSchema },
   erros: [...ERROS_ROTA_AUTENTICADA],
 } as const satisfies DefinicaoRota;
 

@@ -30,6 +30,7 @@ export class ServicoLojasParaPedido implements LojasParaPedido {
       indisponibilidade: mensagemIndisponibilidade(
         disponibilidadeParaPedidos(loja, this.relogio.agora()),
       ),
+      prazoAceiteMinutos: loja.prazoAceiteMinutos,
       ...regrasPedidoDe(loja),
     };
   }

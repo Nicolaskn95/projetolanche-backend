@@ -1,6 +1,8 @@
 /**
  * Etapa 1 - RF23 (dados e horário da loja) e RF12 (logo e cor principal).
  * Etapa 2 - RF24 (pausa de pedidos) e RF25 (pedido mínimo e tempos estimados).
+ * rc.3 - RF37 (prazo de aceite), item 14 (faixas da coluna Novo), item 12 (CEP do painel), item 10 (número do
+ * endereço). Plano em `etapas/pos-lancamento/`.
  *
  * Todas as rotas daqui são do painel: a loja é sempre a da sessão (`tenantId` do token de acesso).
  * Nenhuma rota recebe identificador de loja.
@@ -16,6 +18,8 @@ import {
   padraoFundoSchema,
   horaSchema,
   idSchema,
+  numeroEnderecoEntradaSchema,
+  prazoAceiteMinutosSchema,
   telefoneSchema,
   ufSchema,
 } from '../comum/primitivos';
@@ -121,6 +125,43 @@ export const enderecoLojaSchema = z.object({
 });
 export type EnderecoLoja = z.infer<typeof enderecoLojaSchema>;
 
+/**
+ * rc.3, item 10 (resposta R3-4 (b)): endereço da loja **na entrada**. O número é só dígitos ou `SEM_NUMERO`;
+ * a saída (`enderecoLojaSchema`) continua aceitando o texto livre gravado antes da rc.3.
+ */
+export const enderecoLojaEntradaSchema = enderecoLojaSchema.extend({
+  numero: numeroEnderecoEntradaSchema,
+});
+export type EnderecoLojaEntrada = z.infer<typeof enderecoLojaEntradaSchema>;
+
+// ---------------------------------------------------------------------------
+// Faixas da coluna Novo (rc.3, item 14)
+// ---------------------------------------------------------------------------
+
+const percentualFaixaAceiteSchema = z
+  .number()
+  .int('Informe um percentual inteiro.')
+  .min(0, 'O percentual não pode ser negativo.')
+  .max(99, 'O percentual deve ser menor que 100.');
+
+/**
+ * Item 14 da rc.3 (dono, 06/12/2026): início das faixas amarela e vermelha da coluna Novo do Kanban, em % do
+ * prazo de aceite do pedido (RF37). Única regra: amarelo antes do vermelho e os dois abaixo de 100%.
+ */
+export const faixasAceiteSchema = z
+  .object({
+    percentualAmarelo: percentualFaixaAceiteSchema,
+    percentualVermelho: percentualFaixaAceiteSchema,
+  })
+  .refine((faixas) => faixas.percentualAmarelo < faixas.percentualVermelho, {
+    error: 'O amarelo deve começar antes do vermelho.',
+    path: ['percentualVermelho'],
+  });
+export type FaixasAceite = z.infer<typeof faixasAceiteSchema>;
+
+/** Padrão das lojas novas e dos documentos antigos, sem o campo: 3 e 6 min no prazo de 15. */
+export const FAIXAS_ACEITE_PADRAO = { percentualAmarelo: 20, percentualVermelho: 40 } as const;
+
 // ---------------------------------------------------------------------------
 // Regras de pedido (RF25), etapa 2
 // ---------------------------------------------------------------------------
@@ -168,6 +209,10 @@ export const lojaPainelSchema = z.object({
   tempoEstimadoEntregaMinutos: tempoEstimadoMinutosSchema.nullable(),
   /** Etapa 2 (RF25): `null` = não informado. */
   tempoEstimadoRetiradaMinutos: tempoEstimadoMinutosSchema.nullable(),
+  /** rc.3 (RF37): prazo de aceite. Vale para os pedidos que entrarem em `novo` depois de salvo (seção 5.7). */
+  prazoAceiteMinutos: prazoAceiteMinutosSchema,
+  /** rc.3 (item 14): faixas da coluna Novo do Kanban. */
+  faixasAceite: faixasAceiteSchema,
 });
 export type LojaPainel = z.infer<typeof lojaPainelSchema>;
 
@@ -182,7 +227,8 @@ export const atualizarDadosLojaEntradaSchema = z.object({
     .min(2, 'Informe o nome da loja.')
     .max(80, 'O nome da loja deve ter no máximo 80 caracteres.'),
   telefone: telefoneSchema,
-  endereco: enderecoLojaSchema,
+  /** rc.3: número só dígitos ou `SEM_NUMERO` (resposta R3-4 (b)). */
+  endereco: enderecoLojaEntradaSchema,
 });
 export type AtualizarDadosLojaEntrada = z.infer<typeof atualizarDadosLojaEntradaSchema>;
 
@@ -217,6 +263,45 @@ export const atualizarRegrasPedidoEntradaSchema = z.object({
   tempoEstimadoRetiradaMinutos: tempoEstimadoMinutosSchema.nullable(),
 });
 export type AtualizarRegrasPedidoEntrada = z.infer<typeof atualizarRegrasPedidoEntradaSchema>;
+
+export const atualizarPrazoAceiteEntradaSchema = z.object({
+  prazoAceiteMinutos: prazoAceiteMinutosSchema,
+});
+export type AtualizarPrazoAceiteEntrada = z.infer<typeof atualizarPrazoAceiteEntradaSchema>;
+
+export const atualizarFaixasAceiteEntradaSchema = z.object({
+  faixasAceite: faixasAceiteSchema,
+});
+export type AtualizarFaixasAceiteEntrada = z.infer<typeof atualizarFaixasAceiteEntradaSchema>;
+
+// ---------------------------------------------------------------------------
+// Consulta de CEP do painel (rc.3, item 12)
+// ---------------------------------------------------------------------------
+
+/**
+ * Item 12 da rc.3: resultado da consulta de CEP para o endereço da loja.
+ * - `encontrado`: `logradouro` é `null` em CEP de cidade; `bairro` é `null` quando o serviço não devolve bairro.
+ * - `nao_encontrado`: o serviço não conhece o CEP.
+ * - `indisponivel`: os serviços estão fora do ar, lentos ou com resposta inválida. Nunca é erro HTTP.
+ */
+export const consultaCepPainelSchema = z.discriminatedUnion('situacao', [
+  z.object({
+    situacao: z.literal('encontrado'),
+    endereco: z.object({
+      cep: cepSchema,
+      logradouro: z.string().nullable(),
+      bairro: z.string().nullable(),
+      cidade: z.string(),
+      uf: ufSchema,
+    }),
+  }),
+  z.object({ situacao: z.literal('nao_encontrado') }),
+  z.object({ situacao: z.literal('indisponivel') }),
+]);
+export type ConsultaCepPainel = z.infer<typeof consultaCepPainelSchema>;
+
+export const parametrosConsultaCepPainelSchema = z.object({ cep: cepSchema });
+export type ParametrosConsultaCepPainel = z.infer<typeof parametrosConsultaCepPainelSchema>;
 
 // ---------------------------------------------------------------------------
 // Rotas
@@ -368,4 +453,45 @@ export const rotaAtualizarRegrasPedido = {
   entrada: { corpo: atualizarRegrasPedidoEntradaSchema },
   saida: { status: 200, corpo: lojaPainelSchema },
   erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
+// ---------------------------------------------------------------------------
+// Rotas da rc.3 (etapas/pos-lancamento/: B69, B72, B75)
+// ---------------------------------------------------------------------------
+
+export const rotaAtualizarPrazoAceite = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/prazo-aceite',
+  acesso: 'lojista',
+  descricao:
+    'Define o prazo de aceite da loja (RF37), de 5 a 60 minutos. Pedidos já em `novo` mantêm o prazo com que ' +
+    'entraram (seção 5.7). Não há como desligar o cancelamento automático.',
+  entrada: { corpo: atualizarPrazoAceiteEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
+export const rotaAtualizarFaixasAceite = {
+  metodo: 'PUT',
+  caminho: '/api/painel/loja/faixas-aceite',
+  acesso: 'lojista',
+  descricao:
+    'Define onde começam as faixas amarela e vermelha da coluna Novo do Kanban, em % do prazo de aceite ' +
+    '(item 14 da rc.3).',
+  entrada: { corpo: atualizarFaixasAceiteEntradaSchema },
+  saida: { status: 200, corpo: lojaPainelSchema },
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
+} as const satisfies DefinicaoRota;
+
+export const rotaConsultarCepPainel = {
+  metodo: 'GET',
+  caminho: '/api/painel/loja/cep/:cep',
+  acesso: 'lojista',
+  descricao:
+    'Item 12 da rc.3: consulta o CEP para preencher o endereço da loja (RF23), pelos mesmos serviços e cache da ' +
+    'consulta pública (RNF16). Serviços fora do ar ou lentos: 200 com `indisponivel`. Leitura: funciona com o ' +
+    'painel somente leitura. Não grava nada na loja.',
+  entrada: { parametros: parametrosConsultaCepPainelSchema },
+  saida: { status: 200, corpo: consultaCepPainelSchema },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO'],
 } as const satisfies DefinicaoRota;

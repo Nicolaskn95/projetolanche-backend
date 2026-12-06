@@ -65,6 +65,7 @@ const contexto = (
   indisponibilidade: null,
   pixDisponivel: false,
   pedidoMinimo: 0,
+  prazoAceiteMinutos: 15,
   zona: { taxa: 500 },
   produtos: [LANCHE],
   ...campos,
@@ -142,6 +143,7 @@ describe('conferirPedido (ARQUITETURA.md, seção 11.10, passos 4 a 8)', () => {
       formaPagamento: 'cartao_entrega',
       trocoPara: null,
       cupom: null,
+      prazoAceiteMinutos: 15,
     });
   });
 
@@ -338,6 +340,10 @@ describe('novoPedido (ARQUITETURA.md, seção 11.10, "Pedido gravado")', () => {
       historicoStatus: [{ status: 'novo', em: instante }],
       concluidoEm: null,
       motivoCancelamento: null,
+      origemCancelamento: null,
+      canceladoEm: null,
+      prazoAceiteMinutos: 15,
+      limiteAceiteEm: new Date('2026-11-20T22:15:00.000Z'),
       entregador: null,
       previsaoEm: null,
       tokenAcompanhamento: 'token',
@@ -361,6 +367,9 @@ describe('novoPedido (ARQUITETURA.md, seção 11.10, "Pedido gravado")', () => {
     });
 
     expect(pedido.status).toBe('aguardando_pagamento');
+    // Seção 5.7: o tempo aguardando o PIX não conta; o prazo nasce na confirmação.
+    expect(pedido.prazoAceiteMinutos).toBeNull();
+    expect(pedido.limiteAceiteEm).toBeNull();
     expect(pedido.historicoStatus).toEqual([
       { status: 'aguardando_pagamento', em: instante },
     ]);

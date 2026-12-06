@@ -294,6 +294,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         NOTIFICADOR_PEDIDOS,
         RELOGIO,
         AGENDADOR_MENSAGENS,
+        LOJAS_PARA_PEDIDO,
       ],
       useFactory: (
         unidade: UnidadeTrabalho,
@@ -302,6 +303,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         notificador: NotificadorPedidos,
         relogio: Relogio,
         mensagens: AgendadorMensagens,
+        lojas: LojasParaPedido,
       ) =>
         new ConfirmarPagamentoPix(
           unidade,
@@ -310,6 +312,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           notificador,
           relogio,
           mensagens,
+          lojas,
         ),
     },
     {

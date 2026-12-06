@@ -9,6 +9,8 @@
  *   (`rotaListarPedidosPainel` ou `rotaObterPedidoAcompanhamento`), que é a fonte da verdade.
  * - Na etapa 2 só o servidor emite eventos.
  * - Etapa 4: o canal `/painel` ganha `whatsapp:atualizado` (RF30), lido de novo por `rotaObterWhatsapp`.
+ * - rc.3: o canal `/painel` ganha `pedido:cancelado_automaticamente` (RF38). A conexão pertence à sessão do token
+ *   (`sid`); quando essa sessão é encerrada (troca de senha, RF39, resposta R3-8 (b)), o servidor desconecta.
  */
 import { z } from 'zod';
 
@@ -89,7 +91,19 @@ export const eventoPedidoAtualizadoPainel = {
     'Etapa 3: também quando o estorno de um PIX termina (`pagamento.pix.situacao` = `estornado` ou ' +
     '`estorno_falhou`, RF26) e quando um pedido PIX nunca pago é cancelado. Pedido que não está nas colunas não ' +
     'volta ao Kanban; com estorno, o painel atualiza a lista de estornos do dia (`rotaListarEstornosPix`) e, com ' +
-    '`estornado` ou `estorno_falhou`, mostra o aviso do resultado (resposta E3-5 (b)).',
+    '`estornado` ou `estorno_falhou`, mostra o aviso do resultado (resposta E3-5 (b)). rc.3: também no ' +
+    'cancelamento automático por falta de resposta (RF37), seguido de `pedido:cancelado_automaticamente`.',
+  carga: cargaPedidoPainelSchema,
+} as const satisfies DefinicaoEventoTempoReal;
+
+export const eventoPedidoCanceladoAutomaticamente = {
+  nome: 'pedido:cancelado_automaticamente',
+  canal: '/painel',
+  descricao:
+    'rc.3, RF38: o pedido foi cancelado por falta de resposta da loja (RF37). Emitido uma vez por pedido, depois do ' +
+    '`pedido:atualizado` da mesma mudança. O painel toca o alerta próprio (resposta R3-7 (b)), mostra o aviso e ' +
+    'relê `rotaListarCanceladosAutomaticamente`. Não é emitido de novo quando o estorno do PIX termina (esse ' +
+    'resultado vem só por `pedido:atualizado`).',
   carga: cargaPedidoPainelSchema,
 } as const satisfies DefinicaoEventoTempoReal;
 

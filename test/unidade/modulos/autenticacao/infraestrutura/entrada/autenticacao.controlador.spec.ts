@@ -14,7 +14,7 @@ import { subirControladorAutenticacao } from '../../../../../apoio/controlador-a
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
 import { RegistroFalso } from '../../../../../apoio/registro.falso';
 
-const SENHA = 'senha-forte-123';
+const SENHA = 'Senha-forte-123';
 const cadastro: CadastrarLojistaEntrada = {
   nome: 'Ana Silva',
   email: 'ana@exemplo.com',
@@ -238,7 +238,7 @@ describe('rotas de renovação e saída (HTTP, com adaptadores em memória)', ()
     await mundo.cadastrarLojista.executar({
       nome: 'Ana Silva',
       email: 'ana@exemplo.com',
-      senha: 'senha-forte-123',
+      senha: 'Senha-forte-123',
       nomeLoja: 'Lanche da Ana',
       slug: 'lanche-da-ana',
     });

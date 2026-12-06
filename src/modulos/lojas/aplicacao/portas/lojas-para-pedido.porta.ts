@@ -14,6 +14,7 @@ export interface LojaParaPedido extends Pick<
   | 'pedidoMinimo'
   | 'tempoEstimadoEntregaMinutos'
   | 'tempoEstimadoRetiradaMinutos'
+  | 'prazoAceiteMinutos'
 > {
   /** Mensagem de LOJA_INDISPONIVEL (RF20, RF24, E2-9); `null` quando a loja recebe pedidos. */
   readonly indisponibilidade: string | null;

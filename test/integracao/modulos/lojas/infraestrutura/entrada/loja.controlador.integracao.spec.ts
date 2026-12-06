@@ -61,7 +61,7 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
       .send({
         nome: `Dono ${prefixo}`,
         email: `${prefixo}@exemplo.com`,
-        senha: 'senha-forte-123',
+        senha: 'Senha-forte-123',
         nomeLoja: `Lanche ${prefixo}`,
         slug: `lanche-${prefixo}`,
       })
@@ -138,6 +138,8 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
         endereco: null,
         horarios: SEMANA_VAZIA,
         pausada: false,
+        prazoAceiteMinutos: 15,
+        faixasAceite: { percentualAmarelo: 20, percentualVermelho: 40 },
         pedidoMinimo: 0,
         tempoEstimadoEntregaMinutos: null,
         tempoEstimadoRetiradaMinutos: null,
@@ -177,6 +179,20 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
 
       expect(lojaDa(await obter(ana.token))).toMatchObject({
         padraoFundo: 'nenhum',
+      });
+    });
+
+    it('RF37: loja gravada antes da rc.3, sem prazo nem faixas no documento, sai com 15 minutos e as faixas padrão', async () => {
+      await app
+        .get<Model<unknown>>(getModelToken(MODELO_LOJAS), { strict: false })
+        .collection.updateOne(
+          { _id: new Types.ObjectId(ana.lojaId) },
+          { $unset: { prazoAceiteMinutos: '', faixasAceite: '' } },
+        );
+
+      expect(lojaDa(await obter(ana.token))).toMatchObject({
+        prazoAceiteMinutos: 15,
+        faixasAceite: { percentualAmarelo: 20, percentualVermelho: 40 },
       });
     });
 
@@ -374,6 +390,35 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
         'corPrincipal',
       ]);
     });
+  });
+
+  describe('PUT /api/painel/loja/prazo-aceite (RF37)', () => {
+    it('a loja nova começa com 15 minutos; aceita 5 e 60 e não mexe na outra loja', async () => {
+      expect(lojaDa(await obter(ana.token)).prazoAceiteMinutos).toBe(15);
+
+      for (const prazoAceiteMinutos of [5, 60]) {
+        const loja = lojaDa(
+          await atualizar('prazo-aceite', ana.token, { prazoAceiteMinutos }),
+        );
+        expect(loja.prazoAceiteMinutos).toBe(prazoAceiteMinutos);
+      }
+      expect(lojaDa(await obter(beto.token)).prazoAceiteMinutos).toBe(15);
+    });
+
+    it.each([4, 61, 15.5, undefined])(
+      'responde 400 VALIDACAO para o prazo %s',
+      async (prazoAceiteMinutos) => {
+        const erro = erroDa(
+          await atualizar('prazo-aceite', ana.token, { prazoAceiteMinutos }),
+          400,
+          'VALIDACAO',
+        );
+
+        expect(erro.detalhes.map((detalhe) => detalhe.campo)).toEqual([
+          'prazoAceiteMinutos',
+        ]);
+      },
+    );
   });
 
   describe('PUT /api/painel/loja/estilo-cabecalho (RF36)', () => {

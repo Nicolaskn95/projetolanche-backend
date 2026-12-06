@@ -1,5 +1,7 @@
 /**
  * Etapa 1 - RF21 (cadastro e login do lojista) e RF22 (recuperação de senha).
+ * rc.3 - RF39 e RF14 (troca de senha pelo perfil, com saída imediata dos outros aparelhos) e regra de força da
+ * senha nova (`senhaSchema`, item 1). Plano em `etapas/pos-lancamento/` (B74, B77).
  *
  * Sessão (RNF08): o login devolve um token de acesso JWT de curta duração no corpo e grava
  * um cookie httpOnly com o token de renovação. O token de acesso vai no cabeçalho
@@ -14,6 +16,7 @@ import {
   SENHA_TAMANHO_MAXIMO,
   slugSchema,
 } from '../comum/primitivos';
+import { ERROS_ROTA_AUTENTICADA } from '../comum/rotas';
 import type { DefinicaoRota } from '../comum/rotas';
 
 // ---------------------------------------------------------------------------
@@ -37,10 +40,19 @@ export const conteudoTokenAcessoSchema = z.discriminatedUnion('papel', [
     sub: idSchema,
     papel: z.literal('lojista'),
     tenantId: idSchema,
+    /**
+     * rc.3 (RF39, resposta R3-8 (b); fatia B74): `_id` da sessão (coleção `sessoes`) que emitiu o token. A cada
+     * requisição autenticada e na conexão do tempo real o servidor confere que essa sessão está aberta; sessão
+     * encerrada = NAO_AUTENTICADO na hora. Opcional só para o tipo aceitar tokens emitidos antes da rc.3: a partir
+     * da B74, token sem `sid` é NAO_AUTENTICADO (o front renova e recebe um token com `sid`).
+     */
+    sid: idSchema.optional(),
   }),
   z.object({
     sub: idSchema,
     papel: z.literal('super_admin'),
+    /** Como no lojista. */
+    sid: idSchema.optional(),
   }),
 ]);
 export type ConteudoTokenAcesso = z.infer<typeof conteudoTokenAcessoSchema>;
@@ -131,6 +143,17 @@ export const redefinirSenhaEntradaSchema = z.object({
 });
 export type RedefinirSenhaEntrada = z.infer<typeof redefinirSenhaEntradaSchema>;
 
+/** rc.3 (RF39, RF14): troca de senha pelo perfil. */
+export const trocarSenhaEntradaSchema = z.object({
+  /** Como no login: sem a regra de senha nova, só o teto. */
+  senhaAtual: z
+    .string()
+    .min(1, 'Informe a senha atual.')
+    .max(SENHA_TAMANHO_MAXIMO, 'A senha deve ter no máximo 128 caracteres.'),
+  novaSenha: senhaSchema,
+});
+export type TrocarSenhaEntrada = z.infer<typeof trocarSenhaEntradaSchema>;
+
 // ---------------------------------------------------------------------------
 // Rotas
 // ---------------------------------------------------------------------------
@@ -214,4 +237,37 @@ export const rotaRedefinirSenha = {
   entrada: { corpo: redefinirSenhaEntradaSchema },
   saida: { status: 204 },
   erros: ['VALIDACAO', 'TOKEN_REDEFINICAO_INVALIDO', 'LIMITE_REQUISICOES'],
+} as const satisfies DefinicaoRota;
+
+// ---------------------------------------------------------------------------
+// rc.3 - Troca de senha pelo perfil (RF39, RF14; fatia B74)
+// ---------------------------------------------------------------------------
+
+const DESCRICAO_TROCA_SENHA =
+  'Troca a senha do usuário da sessão, conferindo a senha atual (RF39). Encerra na hora todas as outras sessões ' +
+  'do usuário (resposta R3-8 (b)): os outros aparelhos recebem NAO_AUTENTICADO na requisição seguinte, a ' +
+  'renovação deles responde SESSAO_INVALIDA e as conexões do tempo real dessas sessões são derrubadas. A sessão ' +
+  'do token desta requisição (`sid`) continua. O e-mail não muda: não existe rota que o altere. Sujeita a limite ' +
+  'de requisições por IP, como as rotas de `/api/autenticacao` (RNF08).';
+
+export const rotaTrocarSenhaLojista = {
+  metodo: 'PUT',
+  caminho: '/api/painel/senha',
+  acesso: 'lojista',
+  descricao:
+    DESCRICAO_TROCA_SENHA +
+    ' Não é alteração do painel: funciona com o painel somente leitura (loja bloqueada).',
+  entrada: { corpo: trocarSenhaEntradaSchema },
+  saida: { status: 204 },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'SENHA_ATUAL_INCORRETA', 'LIMITE_REQUISICOES'],
+} as const satisfies DefinicaoRota;
+
+export const rotaTrocarSenhaSuperAdmin = {
+  metodo: 'PUT',
+  caminho: '/api/admin/senha',
+  acesso: 'super_admin',
+  descricao: DESCRICAO_TROCA_SENHA + ' Mesmas regras do lojista (RF14).',
+  entrada: { corpo: trocarSenhaEntradaSchema },
+  saida: { status: 204 },
+  erros: [...ERROS_ROTA_AUTENTICADA, 'VALIDACAO', 'SENHA_ATUAL_INCORRETA', 'LIMITE_REQUISICOES'],
 } as const satisfies DefinicaoRota;

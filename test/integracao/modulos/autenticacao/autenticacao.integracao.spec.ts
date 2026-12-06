@@ -30,7 +30,7 @@ import {
 } from '../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
 import { subirAplicacao } from '../../../apoio/aplicacao-teste';
 
-const SENHA = 'senha-forte-123';
+const SENHA = 'Senha-forte-123';
 const cadastro: CadastrarLojistaEntrada = {
   nome: 'Ana Silva',
   email: 'Ana@Exemplo.com',

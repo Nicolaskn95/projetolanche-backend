@@ -13,7 +13,16 @@
  */
 import { z } from 'zod';
 
-import { cepSchema, centavosSchema, dataHoraSchema, idSchema, telefoneSchema, ufSchema } from '../comum/primitivos';
+import {
+  cepSchema,
+  centavosSchema,
+  dataHoraSchema,
+  idSchema,
+  numeroEnderecoEntradaSchema,
+  prazoAceiteMinutosSchema,
+  telefoneSchema,
+  ufSchema,
+} from '../comum/primitivos';
 import { provedorPixSchema, situacaoPagamentoPixSchema } from '../pagamentos/pagamentos.contrato';
 
 // ---------------------------------------------------------------------------
@@ -104,6 +113,18 @@ export const formaPagamentoSchema = z.enum(FORMAS_PAGAMENTO);
 export type FormaPagamento = z.infer<typeof formaPagamentoSchema>;
 
 // ---------------------------------------------------------------------------
+// Origem do cancelamento (seção 5.1) e cancelamento automático (RF37), rc.3
+// ---------------------------------------------------------------------------
+
+/** Seção 5.1: todo pedido Cancelado guarda a origem: PIX expirado, cliente, lojista ou falta de resposta. */
+export const ORIGENS_CANCELAMENTO = ['pix_expirado', 'cliente', 'lojista', 'falta_resposta'] as const;
+export const origemCancelamentoSchema = z.enum(ORIGENS_CANCELAMENTO);
+export type OrigemCancelamento = z.infer<typeof origemCancelamentoSchema>;
+
+/** RF37: motivo enviado ao cliente no cancelamento por falta de resposta da loja. */
+export const MOTIVO_CANCELAMENTO_FALTA_RESPOSTA = 'A loja não confirmou seu pedido a tempo.';
+
+// ---------------------------------------------------------------------------
 // Limites de tamanho da entrada (suposições registradas na seção 12.1)
 // ---------------------------------------------------------------------------
 
@@ -171,6 +192,16 @@ export const enderecoEntregaSchema = z.object({
   uf: ufSchema.nullable(),
 });
 export type EnderecoEntrega = z.infer<typeof enderecoEntregaSchema>;
+
+/**
+ * rc.3, item 10 (resposta R3-4 (b)): endereço do Delivery **na entrada** do checkout. O número é só dígitos ou
+ * `SEM_NUMERO`; a cópia guardada no pedido (`enderecoEntregaSchema`) continua aceitando o texto livre dos
+ * pedidos anteriores à rc.3.
+ */
+export const enderecoEntregaEntradaSchema = enderecoEntregaSchema.extend({
+  numero: numeroEnderecoEntradaSchema,
+});
+export type EnderecoEntregaEntrada = z.infer<typeof enderecoEntregaEntradaSchema>;
 
 // ---------------------------------------------------------------------------
 // Partes do pedido devolvidas pela API
@@ -324,6 +355,22 @@ export const pedidoPainelSchema = z.object({
     .object({
       id: idSchema,
       nome: z.string(),
+    })
+    .nullable(),
+  /** rc.3 (seção 5.1). `null` fora de `cancelado` e nos pedidos cancelados antes da rc.3 (sem migração). */
+  origemCancelamento: origemCancelamentoSchema.nullable(),
+  /** rc.3: instante da passagem a `cancelado`. `null` fora de `cancelado` e nos cancelados antes da rc.3. */
+  canceladoEm: dataHoraSchema.nullable(),
+  /**
+   * rc.3 (RF37, seção 5.7): prazo gravado quando o pedido entrou em `novo`. `inicioEm` = entrada em `novo` (no
+   * PIX, a confirmação do pagamento); `limiteEm` = `inicioEm` + `minutos`. `null` se o pedido nunca entrou em
+   * `novo` ou entrou antes da rc.3.
+   */
+  prazoAceite: z
+    .object({
+      minutos: prazoAceiteMinutosSchema,
+      inicioEm: dataHoraSchema,
+      limiteEm: dataHoraSchema,
     })
     .nullable(),
 });

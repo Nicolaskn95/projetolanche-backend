@@ -4,7 +4,7 @@ import { autenticacaoEmMemoria } from '../../../../../apoio/autenticacao-em-memo
 const entrada: CadastrarLojistaEntrada = {
   nome: 'Ana Silva',
   email: 'Ana@Exemplo.com',
-  senha: 'senha-forte-123',
+  senha: 'Senha-forte-123',
   nomeLoja: 'Lanche da Ana',
   slug: 'lanche-da-ana',
 };
@@ -50,7 +50,7 @@ describe('CadastrarLojista', () => {
   it('grava só o hash da senha', async () => {
     await mundo.cadastrarLojista.executar(entrada);
 
-    expect(mundo.usuarios.usuarios[0].senhaHash).toBe('hash:senha-forte-123');
+    expect(mundo.usuarios.usuarios[0].senhaHash).toBe('hash:Senha-forte-123');
   });
 
   it('grava a sessão com o hash do token de renovação e a validade de 30 dias', async () => {

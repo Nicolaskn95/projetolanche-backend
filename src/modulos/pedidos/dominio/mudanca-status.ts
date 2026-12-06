@@ -1,10 +1,12 @@
 import type {
   AvancarStatusPedidoEntrada,
+  PrazoAceiteMinutos,
   StatusPedido,
 } from '../../../contratos';
 import { clienteNaoPodeCancelar, transicaoInvalida } from './erros-pedido';
 import { podeMudar } from './maquina-estados';
 import type { MudancaStatus, PedidoNovo } from './pedido';
+import { prazoDeAceiteDe } from './prazo-aceite';
 import { previsaoDoPedido, type TemposEstimados } from './tempo-pedido';
 
 /** Motivo gravado no cancelamento pelo cliente: o status Cancelado leva motivo (seção 5.1). */
@@ -18,7 +20,14 @@ export const MOTIVO_PIX_EXPIRADO =
 export type CamposDaMudanca = Partial<
   Pick<
     PedidoNovo,
-    'motivoCancelamento' | 'previsaoEm' | 'concluidoEm' | 'entregador'
+    | 'motivoCancelamento'
+    | 'origemCancelamento'
+    | 'canceladoEm'
+    | 'prazoAceiteMinutos'
+    | 'limiteAceiteEm'
+    | 'previsaoEm'
+    | 'concluidoEm'
+    | 'entregador'
   >
 >;
 
@@ -33,6 +42,15 @@ export interface MudancaDeStatus {
   readonly campos: CamposDaMudanca;
 }
 
+/** Seção 5.1: todo `cancelado` grava a origem e o instante na mesma atualização. */
+function camposDoCancelamento(
+  motivoCancelamento: string,
+  origemCancelamento: NonNullable<CamposDaMudanca['origemCancelamento']>,
+  em: Date,
+): CamposDaMudanca {
+  return { motivoCancelamento, origemCancelamento, canceladoEm: em };
+}
+
 /** O cliente cancela (RF19): só em `aguardando_pagamento` ou `novo`, com o motivo fixo. */
 export function cancelamentoPeloCliente(
   pedido: Pick<PedidoNovo, 'status' | 'tipo'>,
@@ -44,7 +62,7 @@ export function cancelamentoPeloCliente(
   return {
     de: pedido.status,
     registro: { status: 'cancelado', em },
-    campos: { motivoCancelamento: MOTIVO_CANCELAMENTO_CLIENTE },
+    campos: camposDoCancelamento(MOTIVO_CANCELAMENTO_CLIENTE, 'cliente', em),
   };
 }
 
@@ -52,11 +70,14 @@ export function cancelamentoPeloCliente(
  * O pagamento PIX confirmado tira o pedido de `aguardando_pagamento` para `novo` (seção 5.4). Não
  * é um ator: a saída é do pagamento, e a gravação só vale se o pedido ainda estiver aguardando.
  */
-export function confirmacaoDoPagamento(em: Date): MudancaDeStatus {
+export function confirmacaoDoPagamento(
+  em: Date,
+  prazoAceiteMinutos: PrazoAceiteMinutos,
+): MudancaDeStatus {
   return {
     de: 'aguardando_pagamento',
     registro: { status: 'novo', em },
-    campos: {},
+    campos: prazoDeAceiteDe(em, prazoAceiteMinutos),
   };
 }
 
@@ -68,7 +89,7 @@ export function expiracaoDoPagamento(em: Date): MudancaDeStatus {
   return {
     de: 'aguardando_pagamento',
     registro: { status: 'cancelado', em },
-    campos: { motivoCancelamento: MOTIVO_PIX_EXPIRADO },
+    campos: camposDoCancelamento(MOTIVO_PIX_EXPIRADO, 'pix_expirado', em),
   };
 }
 
@@ -130,7 +151,14 @@ export function encerramentoPeloLojista(
   motivo: string,
   em: Date,
 ): MudancaDeStatus {
-  return peloLojista(pedido, destino, em, { motivoCancelamento: motivo });
+  return peloLojista(
+    pedido,
+    destino,
+    em,
+    destino === 'cancelado'
+      ? camposDoCancelamento(motivo, 'lojista', em)
+      : { motivoCancelamento: motivo },
+  );
 }
 
 /** O pedido depois da mudança gravada: o status novo, os campos e um registro a mais no histórico. */

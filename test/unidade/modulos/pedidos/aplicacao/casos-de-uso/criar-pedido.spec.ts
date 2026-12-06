@@ -73,6 +73,7 @@ const RECEBENDO: LojaParaPedido = {
   slug: 'ana',
   indisponibilidade: null,
   pedidoMinimo: 0,
+  prazoAceiteMinutos: 15,
   tempoEstimadoEntregaMinutos: null,
   tempoEstimadoRetiradaMinutos: null,
 };
@@ -263,6 +264,17 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     });
     expect(lojasConsultadas).toEqual([ana]);
     expect(produtosPedidos).toEqual([['p-lanche']]);
+  });
+
+  it('RF37: o pedido que nasce novo grava o prazo de aceite da loja e o limite a partir da criação', async () => {
+    await criar.executar('ana', entrada());
+
+    expect(pedidos.pedidos[0]).toMatchObject({
+      prazoAceiteMinutos: 15,
+      limiteAceiteEm: new Date(AGORA.getTime() + 15 * 60_000),
+      origemCancelamento: null,
+      canceladoEm: null,
+    });
   });
 
   it('grava o número, o cliente e o pedido com o que o servidor calculou (RF04, RF11, seção 5.2)', async () => {

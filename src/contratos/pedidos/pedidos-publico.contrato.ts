@@ -14,7 +14,7 @@ import { centavosSchema, idSchema, telefoneSchema } from '../comum/primitivos';
 import type { DefinicaoRota } from '../comum/rotas';
 import { codigoCupomSchema } from '../cupons/cupons.contrato';
 import {
-  enderecoEntregaSchema,
+  enderecoEntregaEntradaSchema,
   MAXIMO_ITENS_POR_PEDIDO,
   pedidoPublicoSchema,
   QUANTIDADE_MAXIMA_POR_ITEM,
@@ -80,8 +80,11 @@ export const entregaPedidoEntradaSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('retirada') }),
   z.object({
     tipo: z.literal('delivery'),
-    /** A taxa é a da zona da cidade e do bairro deste endereço, calculada no servidor (RF11, RNF08). */
-    endereco: enderecoEntregaSchema,
+    /**
+     * A taxa é a da zona da cidade e do bairro deste endereço, calculada no servidor (RF11, RNF08).
+     * rc.3: número só dígitos ou `SEM_NUMERO` (resposta R3-4 (b)).
+     */
+    endereco: enderecoEntregaEntradaSchema,
   }),
 ]);
 export type EntregaPedidoEntrada = z.infer<typeof entregaPedidoEntradaSchema>;

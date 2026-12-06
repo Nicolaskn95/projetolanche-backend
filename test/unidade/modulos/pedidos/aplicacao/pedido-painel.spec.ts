@@ -52,6 +52,52 @@ describe('pedidoPainelDe (RF09)', () => {
         podeRecusar: true,
         podeCancelar: false,
       },
+      origemCancelamento: null,
+      canceladoEm: null,
+      prazoAceite: null,
+    });
+  });
+
+  it('RF37: o prazo de aceite sai com o início (limite menos minutos) e o limite', () => {
+    expect(
+      pedidoPainelDe(
+        pedido({
+          prazoAceiteMinutos: 15,
+          limiteAceiteEm: new Date('2026-11-20T22:30:00.000Z'),
+        }),
+        null,
+      ).prazoAceite,
+    ).toEqual({
+      minutos: 15,
+      inicioEm: '2026-11-20T22:15:00.000Z',
+      limiteEm: '2026-11-20T22:30:00.000Z',
+    });
+  });
+
+  it('RF37: sem prazo ou sem limite gravado, o prazo de aceite sai nulo', () => {
+    const limite = new Date('2026-11-20T22:30:00.000Z');
+
+    expect(
+      pedidoPainelDe(pedido({ limiteAceiteEm: limite }), null).prazoAceite,
+    ).toBeNull();
+    expect(
+      pedidoPainelDe(pedido({ prazoAceiteMinutos: 15 }), null).prazoAceite,
+    ).toBeNull();
+  });
+
+  it('seção 5.1: o cancelado sai com a origem e o instante do cancelamento', () => {
+    expect(
+      pedidoPainelDe(
+        pedido({
+          status: 'cancelado',
+          origemCancelamento: 'lojista',
+          canceladoEm: new Date('2026-11-20T22:40:00.000Z'),
+        }),
+        null,
+      ),
+    ).toMatchObject({
+      origemCancelamento: 'lojista',
+      canceladoEm: '2026-11-20T22:40:00.000Z',
     });
   });
 

@@ -4,6 +4,7 @@ import {
   rotaAtualizarCorPrincipal,
   rotaAtualizarEstiloCabecalho,
   rotaAtualizarPadraoFundo,
+  rotaAtualizarPrazoAceite,
   rotaAtualizarDadosLoja,
   rotaAtualizarHorariosLoja,
   rotaAtualizarRegrasPedido,
@@ -16,6 +17,7 @@ import {
   type AtualizarCorPrincipalEntrada,
   type AtualizarEstiloCabecalhoEntrada,
   type AtualizarPadraoFundoEntrada,
+  type AtualizarPrazoAceiteEntrada,
   type AtualizarDadosLojaEntrada,
   type AtualizarHorariosLojaEntrada,
   type AtualizarRegrasPedidoEntrada,
@@ -110,6 +112,15 @@ export class LojaControlador {
     @TenantAtual() tenantId: TenantId,
     @Entrada(rotaAtualizarRegrasPedido, 'corpo')
     entrada: AtualizarRegrasPedidoEntrada,
+  ): Promise<LojaPainel> {
+    return this.configurarLoja.atualizar(tenantId, entrada);
+  }
+
+  @Rota(rotaAtualizarPrazoAceite)
+  atualizarPrazoAceite(
+    @TenantAtual() tenantId: TenantId,
+    @Entrada(rotaAtualizarPrazoAceite, 'corpo')
+    entrada: AtualizarPrazoAceiteEntrada,
   ): Promise<LojaPainel> {
     return this.configurarLoja.atualizar(tenantId, entrada);
   }

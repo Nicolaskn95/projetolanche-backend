@@ -2,10 +2,12 @@ import { Schema, type Types } from 'mongoose';
 
 import {
   FORMAS_PAGAMENTO,
+  ORIGENS_CANCELAMENTO,
   STATUS_PEDIDO,
   TIPOS_ENTREGA,
   type EnderecoEntrega,
   type FormaPagamento,
+  type OrigemCancelamento,
   type StatusPedido,
   type TipoEntrega,
 } from '../../../../contratos';
@@ -59,6 +61,10 @@ export interface DocumentoPedido {
   concluidoEm: Date | null;
   entregador: DocumentoEntregador | null;
   motivoCancelamento: string | null;
+  origemCancelamento: OrigemCancelamento | null;
+  canceladoEm: Date | null;
+  prazoAceiteMinutos: number | null;
+  limiteAceiteEm: Date | null;
   previsaoEm: Date | null;
   tokenAcompanhamento: string;
   chaveIdempotencia: string;
@@ -150,6 +156,15 @@ export const pedidosEsquema = new Schema<DocumentoPedido>(
     // Etapa 4.
     entregador: { type: entregadorEsquema, default: null },
     motivoCancelamento: textoOpcional,
+    // rc.3 (RF37, seção 5.1): documento antigo, sem os campos, é lido como `null` (sem migração).
+    origemCancelamento: {
+      type: String,
+      enum: [...ORIGENS_CANCELAMENTO, null],
+      default: null,
+    },
+    canceladoEm: { type: Date, default: null },
+    prazoAceiteMinutos: { type: Number, default: null },
+    limiteAceiteEm: { type: Date, default: null },
     previsaoEm: { type: Date, default: null },
     tokenAcompanhamento: texto,
     chaveIdempotencia: texto,

@@ -57,7 +57,7 @@ describe('rotas do WhatsApp do painel (aplicação inteira, MongoDB de teste e E
       .send({
         nome: `Dono ${prefixo}`,
         email: `${prefixo}@exemplo.com`,
-        senha: 'senha-forte-123',
+        senha: 'Senha-forte-123',
         nomeLoja: `Lanche ${prefixo}`,
         slug: `lanche-wa-${prefixo}`,
       })

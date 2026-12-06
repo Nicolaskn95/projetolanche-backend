@@ -153,7 +153,7 @@ describe('rotas de assinatura do painel (aplicação inteira, contra o MongoDB d
         .send({
           nome: 'Dono',
           email: 'dono@exemplo.com',
-          senha: 'senha-forte-123',
+          senha: 'Senha-forte-123',
           nomeLoja: 'Lanche',
           slug: 'lanche-falha',
         })

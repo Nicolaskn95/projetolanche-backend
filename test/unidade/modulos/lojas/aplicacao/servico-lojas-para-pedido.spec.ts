@@ -63,6 +63,7 @@ describe('ServicoLojasParaPedido (porta LojasParaPedido; ARQUITETURA-BACKEND.md,
       pedidoMinimo: 3000,
       tempoEstimadoEntregaMinutos: 40,
       tempoEstimadoRetiradaMinutos: 15,
+      prazoAceiteMinutos: 15,
     });
   });
 

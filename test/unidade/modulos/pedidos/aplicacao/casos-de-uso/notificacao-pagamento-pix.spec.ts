@@ -124,6 +124,7 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
       notificador,
       relogio,
       mensagens,
+      { obter: () => Promise.resolve({ prazoAceiteMinutos: 15 } as never) },
     );
     processar = new ProcessarNotificacaoPagamentoPix(
       servico,
@@ -152,6 +153,17 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
       expect(provedor.consultas).toEqual([
         { tokenAcesso: 'acesso-ana', idExterno: '555' },
       ]);
+    });
+
+    it('RF37, seção 5.7: o prazo de aceite conta da confirmação, não da criação do pedido', async () => {
+      await semear();
+
+      await processar.executar(NOTIFICACAO);
+
+      expect(pedidoDe()).toMatchObject({
+        prazoAceiteMinutos: 15,
+        limiteAceiteEm: new Date(AGORA.getTime() + 15 * 60_000),
+      });
     });
 
     it('RF07: a confirmação agenda uma só mensagem de novo, mesmo com a notificação repetida', async () => {

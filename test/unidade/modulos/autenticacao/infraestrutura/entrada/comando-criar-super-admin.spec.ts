@@ -5,7 +5,7 @@ import { executarComandoCriarSuperAdmin } from '../../../../../../src/modulos/au
 import { HashSenhaFalso } from '../../../../../apoio/hash-senha.falso';
 import { RepositorioUsuariosMemoria } from '../../../../../apoio/repositorio-usuarios.memoria';
 
-const SENHA = 'senha-secreta-123';
+const SENHA = 'Senha-secreta-123';
 
 describe('executarComandoCriarSuperAdmin', () => {
   let usuarios: RepositorioUsuariosMemoria;

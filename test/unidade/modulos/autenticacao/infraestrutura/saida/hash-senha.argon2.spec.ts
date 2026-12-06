@@ -4,11 +4,11 @@ describe('HashSenhaArgon2', () => {
   const adaptador = new HashSenhaArgon2();
 
   it('gera hash argon2id que não contém a senha e confere só a senha certa', async () => {
-    const hash = await adaptador.gerar('senha-forte-123');
+    const hash = await adaptador.gerar('Senha-forte-123');
 
     expect(hash.startsWith('$argon2id$')).toBe(true);
-    expect(hash).not.toContain('senha-forte-123');
-    expect(await adaptador.conferir('senha-forte-123', hash)).toBe(true);
+    expect(hash).not.toContain('Senha-forte-123');
+    expect(await adaptador.conferir('Senha-forte-123', hash)).toBe(true);
     expect(await adaptador.conferir('senha-errada', hash)).toBe(false);
   });
 

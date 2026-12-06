@@ -129,6 +129,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       notificador,
       relogio,
       mensagens,
+      { obter: () => Promise.resolve({ prazoAceiteMinutos: 15 } as never) },
     );
     expirar = new ExpirarPagamentoPix(
       unidade,
@@ -176,6 +177,8 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       expect(pedidoDe()).toMatchObject({
         status: 'cancelado',
         motivoCancelamento: MOTIVO,
+        origemCancelamento: 'pix_expirado',
+        canceladoEm: AGORA,
         historicoStatus: [
           { status: 'aguardando_pagamento', em: CRIADO },
           { status: 'cancelado', em: AGORA },
