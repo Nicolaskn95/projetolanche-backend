@@ -1,3 +1,4 @@
+import { AgendadorCancelamentoMemoria } from '../../../../../apoio/agendador-cancelamento.memoria';
 import { CifradorAesGcm } from '../../../../../../src/compartilhado/criptografia/cifrador.aes-gcm';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import {
@@ -38,6 +39,7 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
   let notificador: NotificadorPedidosMemoria;
   let agendador: AgendadorPixMemoria;
   let mensagens: AgendadorMensagensMemoria;
+  let cancelamentos: AgendadorCancelamentoMemoria;
   let unidade: UnidadeTrabalhoFalsa;
   let confirmar: ConfirmarPagamentoPix;
   let processar: ProcessarNotificacaoPagamentoPix;
@@ -103,6 +105,7 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
     notificador = new NotificadorPedidosMemoria();
     agendador = new AgendadorPixMemoria();
     mensagens = new AgendadorMensagensMemoria();
+    cancelamentos = new AgendadorCancelamentoMemoria();
     unidade = new UnidadeTrabalhoFalsa();
     const relogio = new RelogioFixo(AGORA);
     const servico = new ServicoPagamentosPix(
@@ -125,6 +128,7 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
       relogio,
       mensagens,
       { obter: () => Promise.resolve({ prazoAceiteMinutos: 15 } as never) },
+      cancelamentos,
     );
     processar = new ProcessarNotificacaoPagamentoPix(
       servico,
@@ -164,6 +168,23 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
         prazoAceiteMinutos: 15,
         limiteAceiteEm: new Date(AGORA.getTime() + 15 * 60_000),
       });
+    });
+
+    it('RF37: a confirmação agenda um só cancelamento automático, para o limite, depois da transação', async () => {
+      await semear();
+      cancelamentos.aoAgendar = () => expect(unidade.emAndamento).toBe(false);
+
+      await processar.executar(NOTIFICACAO);
+      await processar.executar(NOTIFICACAO);
+
+      expect(cancelamentos.cancelamentos).toEqual([
+        {
+          tenantId: ANA,
+          pedidoId: pedidoDe().id,
+          limiteAceiteEm: new Date(AGORA.getTime() + 15 * 60_000),
+          numeroPedido: pedidoDe().numero,
+        },
+      ]);
     });
 
     it('RF07: a confirmação agenda uma só mensagem de novo, mesmo com a notificação repetida', async () => {

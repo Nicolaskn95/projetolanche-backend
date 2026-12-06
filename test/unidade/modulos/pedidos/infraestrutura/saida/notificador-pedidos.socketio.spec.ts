@@ -5,6 +5,7 @@ import {
   cargaPedidoPublicoSchema,
   eventoPedidoAtualizadoAcompanhamento,
   eventoPedidoAtualizadoPainel,
+  eventoPedidoCanceladoAutomaticamente,
   eventoPedidoRecebido,
 } from '../../../../../../src/contratos';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
@@ -60,6 +61,32 @@ describe('NotificadorPedidosSocketio (RF09, RF17)', () => {
     expect(eventoPedidoRecebido.carga.parse(emissor.emitidos[0].carga)).toEqual(
       emissor.emitidos[0].carga,
     );
+  });
+
+  it('RF38: cancelado automaticamente: pedido:cancelado_automaticamente só na sala da loja do /painel, com a carga do contrato', () => {
+    const cancelado = {
+      ...PEDIDO,
+      status: 'cancelado' as const,
+      origemCancelamento: 'falta_resposta' as const,
+      canceladoEm: new Date('2026-11-20T22:15:00.000Z'),
+      motivoCancelamento: 'A loja não confirmou seu pedido a tempo.',
+    };
+
+    notificador.pedidoCanceladoAutomaticamente(ANA, cancelado, null);
+
+    expect(emissor.emitidos).toEqual([
+      {
+        namespace: '/painel',
+        sala: 'loja:aaaaaaaaaaaaaaaaaaaaaaaa',
+        nomeEvento: 'pedido:cancelado_automaticamente',
+        carga: { pedido: pedidoPainelDe(cancelado, null) },
+      },
+    ]);
+    expect(
+      eventoPedidoCanceladoAutomaticamente.carga.parse(
+        emissor.emitidos[0].carga,
+      ),
+    ).toEqual(emissor.emitidos[0].carga);
   });
 
   it('pedido atualizado: pedido:atualizado no /painel da loja e no /acompanhamento do pedido', () => {

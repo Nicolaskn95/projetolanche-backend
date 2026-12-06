@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
+import { getQueueToken } from '@nestjs/bullmq';
 import type { INestApplication } from '@nestjs/common';
+import type { Queue } from 'bullmq';
 import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import type { Socket } from 'socket.io-client';
@@ -23,6 +25,8 @@ import {
   MODELO_LOJAS,
   type DocumentoLoja,
 } from '../../../../../../src/modulos/lojas/infraestrutura/saida/lojas.esquema';
+import { FILA_CANCELAMENTO_AUTOMATICO } from '../../../../../../src/compartilhado/filas/filas';
+import { VarrerPedidosNovos } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/varrer-pedidos-novos.caso-de-uso';
 import { MODELO_CONTADORES } from '../../../../../../src/modulos/pedidos/infraestrutura/saida/contadores.esquema';
 import {
   MODELO_PEDIDOS,
@@ -253,5 +257,94 @@ describe('avisos dos pedidos em tempo real (aplicação inteira, MongoDB e Redis
       podeCancelar: false,
     });
     expect(noOutroPedido).toEqual([]);
+  });
+
+  describe('cancelamento automático por falta de resposta (RF37, RF38, seção 5.7)', () => {
+    const lojas = () =>
+      app.get<Model<DocumentoLoja>>(getModelToken(MODELO_LOJAS), {
+        strict: false,
+      });
+    const travar = (travada: boolean) =>
+      lojas().updateOne(
+        { slug: ANA },
+        { pausada: travada, bloqueadaPeloSuperAdmin: travada },
+      );
+
+    afterEach(async () => {
+      await travar(false);
+    });
+
+    it('agendamento perdido, loja pausada e bloqueada: a varredura cancela; o painel da loja recebe atualizado e depois cancelado_automaticamente; a outra loja nada', async () => {
+      const pedido = await criado(entrada());
+      const documento = await pedidos
+        .findOne({ numero: pedido.numero, tenantId: tenant[ANA] })
+        .orFail();
+      const id = documento._id.toHexString();
+      await pedidos.updateOne(
+        { _id: id },
+        { limiteAceiteEm: new Date('2026-11-14T22:00:00.000Z') },
+      );
+      // O agendamento da criação se perdeu: só a varredura pode pedir o cancelamento.
+      const fila = app.get<Queue>(getQueueToken(FILA_CANCELAMENTO_AUTOMATICO));
+      expect(await fila.remove(`aceite-${id}`)).toBe(1);
+      await travar(true);
+      const ordem: string[] = [];
+      const painelAna = await doPainel(ANA);
+      painelAna.onAny((nome: string) => ordem.push(nome));
+      const automaticos = eventos(
+        painelAna,
+        'pedido:cancelado_automaticamente',
+      );
+      const deBeto = eventos(
+        await doPainel(BETO),
+        'pedido:cancelado_automaticamente',
+      );
+      const noAcompanhamento = eventos(
+        await doAcompanhamento(ANA, pedido.tokenAcompanhamento),
+        'pedido:atualizado',
+      );
+
+      await app.get(VarrerPedidosNovos).executar();
+      await aguardar(() => automaticos.length > 0, 5000);
+      await semEvento();
+
+      expect(ordem).toEqual([
+        'pedido:atualizado',
+        'pedido:cancelado_automaticamente',
+      ]);
+      expect(
+        cargaPedidoPainelSchema.parse(automaticos[0]).pedido,
+      ).toMatchObject({
+        id,
+        status: 'cancelado',
+        origemCancelamento: 'falta_resposta',
+      });
+      expect(deBeto).toEqual([]);
+      expect(noAcompanhamento).toHaveLength(1);
+      expect(
+        cargaPedidoPublicoSchema.parse(noAcompanhamento[0]).pedido,
+      ).toMatchObject({
+        status: 'cancelado',
+        motivoCancelamento: 'A loja não confirmou seu pedido a tempo.',
+      });
+      const gravado = await pedidos.findById(id).lean().orFail();
+      expect(gravado).toMatchObject({
+        status: 'cancelado',
+        origemCancelamento: 'falta_resposta',
+      });
+      expect(gravado.historicoStatus).toHaveLength(2);
+
+      await travar(false);
+      const confirmar = await painel.chamar(
+        'post',
+        `/pedidos/${id}/status`,
+        tokenAna,
+        { status: 'confirmado' },
+      );
+      expect(confirmar.status).toBe(422);
+      expect((confirmar.body as { codigo: string }).codigo).toBe(
+        'TRANSICAO_STATUS_INVALIDA',
+      );
+    });
   });
 });

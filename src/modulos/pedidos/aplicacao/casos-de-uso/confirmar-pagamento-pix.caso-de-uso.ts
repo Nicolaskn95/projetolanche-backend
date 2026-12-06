@@ -9,7 +9,9 @@ import {
   confirmacaoDoPagamento,
 } from '../../dominio/mudanca-status';
 import type { Pedido } from '../../dominio/pedido';
+import { agendarCancelamentoAutomatico } from '../agendamento-do-aceite';
 import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
+import type { AgendadorCancelamento } from '../portas/agendador-cancelamento.porta';
 import type { AgendadorMensagens } from '../portas/agendador-mensagens.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
 import type { RepositorioPedidos } from '../portas/repositorio-pedidos.porta';
@@ -22,7 +24,8 @@ class ConfirmacaoNaoAplicada extends Error {}
  * passa a `aprovado` e o pedido `aguardando_pagamento` passa a `novo`, as duas por atualização
  * condicional. Se qualquer uma não valer (outra execução já confirmou, ou o cliente cancelou no
  * mesmo instante), desfaz e devolve `false`, sem erro. O aviso só sai depois da transação, e só
- * quando a confirmação aconteceu (RNF10). Usado pela notificação do webhook e, em B25, pela
+ * quando a confirmação aconteceu (RNF10), com o cancelamento automático agendado para o limite de
+ * aceite (RF37). Usado pela notificação do webhook e, em B25, pela
  * expiração.
  */
 export class ConfirmarPagamentoPix {
@@ -37,6 +40,7 @@ export class ConfirmarPagamentoPix {
     private readonly relogio: Relogio,
     private readonly mensagens: AgendadorMensagens,
     private readonly lojas: Pick<LojasParaPedido, 'obter'>,
+    private readonly cancelamentos: AgendadorCancelamento,
   ) {}
 
   async executar(
@@ -63,12 +67,13 @@ export class ConfirmarPagamentoPix {
       if (erro instanceof ConfirmacaoNaoAplicada) return false;
       throw erro;
     }
-    this.notificador.pagamentoConfirmado(
-      tenantId,
-      comMudanca(pedido, mudanca),
-      { ...pagamento, situacao: 'aprovado' },
-    );
+    const novo = comMudanca(pedido, mudanca);
+    this.notificador.pagamentoConfirmado(tenantId, novo, {
+      ...pagamento,
+      situacao: 'aprovado',
+    });
     await agendarMensagemDaMudanca(this.mensagens, tenantId, pedido, 'novo');
+    await agendarCancelamentoAutomatico(this.cancelamentos, tenantId, novo);
     return true;
   }
 }

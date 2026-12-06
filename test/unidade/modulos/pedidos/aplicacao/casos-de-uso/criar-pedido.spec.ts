@@ -1,3 +1,4 @@
+import { AgendadorCancelamentoMemoria } from '../../../../../apoio/agendador-cancelamento.memoria';
 import { Logger } from '@nestjs/common';
 
 import type {
@@ -121,6 +122,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   let unidade: UnidadeTrabalhoFalsa;
   let notificador: NotificadorPedidosMemoria;
   let criar: CriarPedido;
+  let cancelamentos: AgendadorCancelamentoMemoria;
   let criarCom: (avisos: NotificadorPedidos) => CriarPedido;
   let conexoes: RepositorioLojasMemoria;
   let provedor: ProvedorPixFalso;
@@ -180,6 +182,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     pagamentos = new RepositorioPagamentosMemoria();
     agendador = new AgendadorPixMemoria();
     mensagens = new AgendadorMensagensMemoria();
+    cancelamentos = new AgendadorCancelamentoMemoria();
     cifrador = new CifradorAesGcm(
       CONFIGURACAO_TESTE.criptografiaChaveCredenciais,
     );
@@ -215,6 +218,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         cupons.servico,
         relogio,
         configuracaoPix,
+        cancelamentos,
       );
     criar = criarCom(notificador);
   });
@@ -275,6 +279,22 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
       origemCancelamento: null,
       canceladoEm: null,
     });
+  });
+
+  it('RF37: Dinheiro agenda um só cancelamento automático, para o limite, depois da gravação, e a mesma chave de novo não agenda outro', async () => {
+    cancelamentos.aoAgendar = () => expect(unidade.emAndamento).toBe(false);
+
+    await criar.executar('ana', entrada());
+    await criar.executar('ana', entrada());
+
+    expect(cancelamentos.cancelamentos).toEqual([
+      {
+        tenantId: ana,
+        pedidoId: pedidos.pedidos[0].id,
+        limiteAceiteEm: new Date(AGORA.getTime() + 15 * 60_000),
+        numeroPedido: 1,
+      },
+    ]);
   });
 
   it('grava o número, o cliente e o pedido com o que o servidor calculou (RF04, RF11, seção 5.2)', async () => {
@@ -826,6 +846,12 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
       await criar.executar('ana', entrada(PIX));
 
       expect(mensagens.mensagens).toEqual([]);
+    });
+
+    it('RF37: o pedido aguardando pagamento não agenda o cancelamento automático (o prazo conta da confirmação)', async () => {
+      await criar.executar('ana', entrada(PIX));
+
+      expect(cancelamentos.cancelamentos).toEqual([]);
     });
 
     it('RF10: não avisa o painel', async () => {

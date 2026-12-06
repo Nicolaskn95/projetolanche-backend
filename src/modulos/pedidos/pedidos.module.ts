@@ -12,6 +12,7 @@ import {
   type Configuracao,
 } from '../../compartilhado/configuracao/configuracao';
 import {
+  FILA_CANCELAMENTO_AUTOMATICO,
   FILA_ENVIO_WHATSAPP,
   FILA_ESTORNOS_PIX,
   FILA_EXPIRACAO_PIX,
@@ -95,6 +96,14 @@ import { ListarEstornosPix } from './aplicacao/casos-de-uso/listar-estornos-pix.
 import { ListarPedidosPainel } from './aplicacao/casos-de-uso/listar-pedidos-painel.caso-de-uso';
 import { ObterPedidoAcompanhamento } from './aplicacao/casos-de-uso/obter-pedido-acompanhamento.caso-de-uso';
 import { RecusarPedido } from './aplicacao/casos-de-uso/recusar-pedido.caso-de-uso';
+import { CancelarPorFaltaDeResposta } from './aplicacao/casos-de-uso/cancelar-por-falta-de-resposta.caso-de-uso';
+import { VarrerPedidosNovos } from './aplicacao/casos-de-uso/varrer-pedidos-novos.caso-de-uso';
+import {
+  AGENDADOR_CANCELAMENTO,
+  type AgendadorCancelamento,
+} from './aplicacao/portas/agendador-cancelamento.porta';
+import { ConsumidorCancelamentoAutomatico } from './infraestrutura/entrada/consumidor-cancelamento-automatico';
+import { AgendadorCancelamentoBullmq } from './infraestrutura/saida/agendador-cancelamento.bullmq';
 import { GravacaoPedido } from './aplicacao/gravacao-pedido';
 import { MudancaNoPainel } from './aplicacao/mudanca-no-painel';
 import {
@@ -150,7 +159,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
  * pagamento (fatia B25, RF19, seção 5.4) e o estorno do PIX pago, pela fila `estornos-pix` (fatia B26,
  * RF26, seção 5.4) as mensagens de status ao cliente pela fila `envio-whatsapp` (fatia B33, RF07) e o despacho
  * com entregador e a mensagem ao motoboy (fatia B35, RF28); o cupom no pedido, com a reserva e a
- * devolução do uso (fatia B40, seção 11.29); o histórico de pedidos do cliente (fatia B41, RF13).
+ * devolução do uso (fatia B40, seção 11.29); o histórico de pedidos do cliente (fatia B41, RF13); o
+ * cancelamento automático por falta de resposta, pela fila `cancelamento-automatico` (fatia B70, RF37).
  */
 @Module({
   imports: [
@@ -172,6 +182,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
       { name: FILA_EXPIRACAO_PIX },
       { name: FILA_ESTORNOS_PIX },
       { name: FILA_WEBHOOKS_PIX },
+      { name: FILA_CANCELAMENTO_AUTOMATICO },
     ),
   ],
   controllers: [
@@ -198,6 +209,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
     CanalAcompanhamentoSocketio,
     { provide: AGENDADOR_PIX, useClass: AgendadorPixBullmq },
     { provide: AGENDADOR_MENSAGENS, useClass: AgendadorMensagensBullmq },
+    { provide: AGENDADOR_CANCELAMENTO, useClass: AgendadorCancelamentoBullmq },
     {
       provide: NOTIFICADOR_PEDIDOS,
       inject: [EMISSOR_TEMPO_REAL],
@@ -253,6 +265,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         CUPONS_PARA_PEDIDO,
         RELOGIO,
         CONFIGURACAO_PIX_PARA_CHECKOUT,
+        AGENDADOR_CANCELAMENTO,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -268,6 +281,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         cupons: CuponsParaPedido,
         relogio: Relogio,
         configuracaoPix: ConfiguracaoPixParaCheckout,
+        cancelamentos: AgendadorCancelamento,
       ) =>
         new CriarPedido(
           resolucao,
@@ -283,6 +297,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           cupons,
           relogio,
           configuracaoPix,
+          cancelamentos,
         ),
     },
     {
@@ -295,6 +310,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         RELOGIO,
         AGENDADOR_MENSAGENS,
         LOJAS_PARA_PEDIDO,
+        AGENDADOR_CANCELAMENTO,
       ],
       useFactory: (
         unidade: UnidadeTrabalho,
@@ -304,6 +320,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
         mensagens: AgendadorMensagens,
         lojas: LojasParaPedido,
+        cancelamentos: AgendadorCancelamento,
       ) =>
         new ConfirmarPagamentoPix(
           unidade,
@@ -313,6 +330,7 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           relogio,
           mensagens,
           lojas,
+          cancelamentos,
         ),
     },
     {
@@ -430,6 +448,22 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         envio: EnvioWhatsapp,
       ) => new EnviarMensagemEntregador(pedidos, lojas, envio),
     },
+    {
+      provide: CancelarPorFaltaDeResposta,
+      inject: [MudancaNoPainel, NOTIFICADOR_PEDIDOS],
+      useFactory: (mudanca: MudancaNoPainel, notificador: NotificadorPedidos) =>
+        new CancelarPorFaltaDeResposta(mudanca, notificador),
+    },
+    {
+      provide: VarrerPedidosNovos,
+      inject: [REPOSITORIO_PEDIDOS, AGENDADOR_CANCELAMENTO, RELOGIO],
+      useFactory: (
+        pedidos: RepositorioPedidos,
+        agendador: AgendadorCancelamento,
+        relogio: Relogio,
+      ) => new VarrerPedidosNovos({ pedidos, agendador, relogio }),
+    },
+    ConsumidorCancelamentoAutomatico,
     ConsumidorEnvioWhatsapp,
     ConsumidorWebhooksPix,
     ConsumidorExpiracaoPix,

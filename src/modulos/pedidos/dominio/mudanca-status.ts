@@ -1,7 +1,8 @@
-import type {
-  AvancarStatusPedidoEntrada,
-  PrazoAceiteMinutos,
-  StatusPedido,
+import {
+  MOTIVO_CANCELAMENTO_FALTA_RESPOSTA,
+  type AvancarStatusPedidoEntrada,
+  type PrazoAceiteMinutos,
+  type StatusPedido,
 } from '../../../contratos';
 import { clienteNaoPodeCancelar, transicaoInvalida } from './erros-pedido';
 import { podeMudar } from './maquina-estados';
@@ -40,6 +41,11 @@ export interface MudancaDeStatus {
   /** O registro com data e hora somado ao histórico (seção 5.1). */
   readonly registro: MudancaStatus;
   readonly campos: CamposDaMudanca;
+  /**
+   * Só no cancelamento por falta de resposta: a gravação também exige `limiteAceiteEm` até este
+   * instante (seção 5.7).
+   */
+  readonly limiteAceiteAte?: Date;
 }
 
 /** Seção 5.1: todo `cancelado` grava a origem e o instante na mesma atualização. */
@@ -90,6 +96,30 @@ export function expiracaoDoPagamento(em: Date): MudancaDeStatus {
     de: 'aguardando_pagamento',
     registro: { status: 'cancelado', em },
     campos: camposDoCancelamento(MOTIVO_PIX_EXPIRADO, 'pix_expirado', em),
+  };
+}
+
+/**
+ * O prazo de aceite venceu com o pedido em `novo` (RF37, seção 5.7): `cancelado` com o motivo fixo e
+ * a origem `falta_resposta`. Não é um ator: a saída é do tempo, e não olha horário, pausa nem bloqueio
+ * da loja. `null` quando não há o que cancelar: outra ação tirou o pedido de `novo`, o limite ainda
+ * não chegou ou o pedido entrou em `novo` sem prazo gravado (antes da rc.3, seção 12.13).
+ */
+export function cancelamentoPorFaltaDeResposta(
+  pedido: Pick<PedidoNovo, 'status' | 'limiteAceiteEm'>,
+  em: Date,
+): MudancaDeStatus | null {
+  const limite = pedido.limiteAceiteEm;
+  if (pedido.status !== 'novo' || limite === null || limite > em) return null;
+  return {
+    de: 'novo',
+    registro: { status: 'cancelado', em },
+    campos: camposDoCancelamento(
+      MOTIVO_CANCELAMENTO_FALTA_RESPOSTA,
+      'falta_resposta',
+      em,
+    ),
+    limiteAceiteAte: em,
   };
 }
 

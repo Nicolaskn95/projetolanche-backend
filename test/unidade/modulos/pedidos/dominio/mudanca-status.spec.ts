@@ -7,6 +7,7 @@ import { ErroAplicacao } from '../../../../../src/compartilhado/erros/erro-aplic
 import {
   avancoPeloLojista,
   cancelamentoPeloCliente,
+  cancelamentoPorFaltaDeResposta,
   comMudanca,
   confirmacaoDoPagamento,
   encerramentoPeloLojista,
@@ -263,4 +264,56 @@ describe('expiracaoDoPagamento (seção 5.4, seção 11.18)', () => {
       'cancelado',
     );
   });
+});
+
+describe('cancelamentoPorFaltaDeResposta (RF37, seção 5.7)', () => {
+  const LIMITE = new Date('2026-11-20T22:15:00.000Z');
+  const noNovo = (campos = {}) =>
+    pedidoDeTeste({ status: 'novo', limiteAceiteEm: LIMITE, ...campos });
+
+  it.each([
+    ['no limite', LIMITE],
+    ['depois do limite', new Date('2026-11-20T22:15:00.001Z')],
+  ])(
+    '%s: novo vira cancelado com o motivo do RF37, a origem falta_resposta e a condição do limite',
+    (_caso, em) => {
+      expect(cancelamentoPorFaltaDeResposta(noNovo(), em)).toEqual({
+        de: 'novo',
+        registro: { status: 'cancelado', em },
+        campos: {
+          motivoCancelamento: 'A loja não confirmou seu pedido a tempo.',
+          origemCancelamento: 'falta_resposta',
+          canceladoEm: em,
+        },
+        limiteAceiteAte: em,
+      });
+    },
+  );
+
+  it('antes do limite: nenhuma mudança', () => {
+    expect(
+      cancelamentoPorFaltaDeResposta(
+        noNovo(),
+        new Date('2026-11-20T22:14:59.999Z'),
+      ),
+    ).toBeNull();
+  });
+
+  it('pedido em novo sem prazo gravado (antes da rc.3): nenhuma mudança (seção 12.13)', () => {
+    expect(
+      cancelamentoPorFaltaDeResposta(noNovo({ limiteAceiteEm: null }), AGORA),
+    ).toBeNull();
+  });
+
+  it.each(STATUS_PEDIDO.filter((s) => s !== 'novo'))(
+    'em %s (outra ação chegou antes): nenhuma mudança',
+    (status) => {
+      expect(
+        cancelamentoPorFaltaDeResposta(
+          noNovo({ status }),
+          new Date('2026-11-20T23:00:00.000Z'),
+        ),
+      ).toBeNull();
+    },
+  );
 });

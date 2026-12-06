@@ -29,6 +29,8 @@ import {
 import { comPagamento, type PedidoComPagamento } from '../pagamento-do-pedido';
 import { pedidoPublicoDe } from '../pedido-publico';
 import { agendarMensagemDaMudanca } from '../mensagem-ao-cliente';
+import { agendarCancelamentoAutomatico } from '../agendamento-do-aceite';
+import type { AgendadorCancelamento } from '../portas/agendador-cancelamento.porta';
 import type { AgendadorMensagens } from '../portas/agendador-mensagens.porta';
 import type { AgendadorPix } from '../portas/agendador-pix.porta';
 import type { NotificadorPedidos } from '../portas/notificador-pedidos.porta';
@@ -65,6 +67,7 @@ export class CriarPedido {
     private readonly cupons: Pick<CuponsParaPedido, 'avaliar'>,
     private readonly relogio: Relogio,
     private readonly configuracaoPix: ConfiguracaoPixParaCheckout,
+    private readonly cancelamentos: AgendadorCancelamento,
   ) {}
 
   async executar(
@@ -139,6 +142,7 @@ export class CriarPedido {
       );
       this.notificador.pedidoRecebido(tenantId, pedido, null);
       await agendarMensagemDaMudanca(this.mensagens, tenantId, pedido, 'novo');
+      await agendarCancelamentoAutomatico(this.cancelamentos, tenantId, pedido);
       return { pedido, pagamento: null };
     }
     return this.criarComPix(tenantId, entrada, conferido, contexto.nome);

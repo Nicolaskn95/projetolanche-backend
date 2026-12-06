@@ -1,6 +1,6 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { JobsOptions, Queue } from 'bullmq';
+import type { Queue } from 'bullmq';
 
 import {
   atrasoAte,
@@ -17,10 +17,7 @@ import {
   OPCOES_JOB_EXPIRACAO_PIX,
   OPCOES_PADRAO_JOB,
 } from '../../../../compartilhado/filas/filas';
-import {
-  comTempoLimite,
-  TEMPO_LIMITE_CURTO_MS,
-} from '../../../../compartilhado/tempo/com-tempo-limite';
+import { adicionarJob } from '../../../../compartilhado/filas/adicionar-job';
 import {
   RELOGIO,
   type Relogio,
@@ -28,15 +25,8 @@ import {
 import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { AgendadorPix } from '../../aplicacao/portas/agendador-pix.porta';
-import { registrarErro } from '../../../../compartilhado/observabilidade/registrar-erro';
 
 const registro = new Logger('AgendadorPix');
-
-interface AlvoAgendamento {
-  descricao: string;
-  tenantId: TenantId;
-  numeroPedido: number;
-}
 
 /**
  * Produtor das filas `expiracao-pix`, `estornos-pix` e `webhooks-pix` (seção 11.20): o job com o
@@ -59,7 +49,8 @@ export class AgendadorPixBullmq implements AgendadorPix {
     expiraEm: Date,
     numeroPedido: number,
   ): Promise<void> {
-    return this.agendar(
+    return adicionarJob(
+      registro,
       this.filaExpiracao,
       JOBS_EXPIRACAO_PIX.expirarPagamento,
       { tenantId, pagamentoId },
@@ -77,7 +68,8 @@ export class AgendadorPixBullmq implements AgendadorPix {
     pagamentoId: string,
     numeroPedido: number,
   ): Promise<void> {
-    return this.agendar(
+    return adicionarJob(
+      registro,
       this.filaEstornos,
       JOBS_ESTORNOS_PIX.estornarPagamento,
       { tenantId, pagamentoId },
@@ -93,34 +85,13 @@ export class AgendadorPixBullmq implements AgendadorPix {
     pagamentoId: string,
     numeroPedido: number,
   ): Promise<void> {
-    return this.agendar(
+    return adicionarJob(
+      registro,
       this.filaWebhooks,
       JOBS_WEBHOOKS_PIX.notificacaoPagamento,
       { provedor, idExterno },
       { ...OPCOES_PADRAO_JOB, jobId: idJobReconsulta(pagamentoId) },
       { descricao: 'a reconsulta do PIX', tenantId, numeroPedido },
     );
-  }
-
-  private async agendar(
-    fila: Queue,
-    nome: string,
-    dados: object,
-    opcoes: JobsOptions,
-    alvo: AlvoAgendamento,
-  ): Promise<void> {
-    try {
-      await comTempoLimite(
-        fila.add(nome, dados, opcoes),
-        TEMPO_LIMITE_CURTO_MS,
-      );
-    } catch (erro) {
-      registrarErro(registro, `Falha ao agendar ${alvo.descricao}.`, erro, {
-        tenantId: alvo.tenantId,
-        numeroPedido: alvo.numeroPedido,
-        fila: fila.name,
-        job: nome,
-      });
-    }
   }
 }

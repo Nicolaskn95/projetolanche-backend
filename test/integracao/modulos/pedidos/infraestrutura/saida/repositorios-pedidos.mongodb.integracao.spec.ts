@@ -21,6 +21,7 @@ import {
 import { filtroKanban } from '../../../../../../src/modulos/pedidos/dominio/kanban';
 import {
   cancelamentoPeloCliente,
+  cancelamentoPorFaltaDeResposta,
   comMudanca,
   type MudancaDeStatus,
 } from '../../../../../../src/modulos/pedidos/dominio/mudanca-status';
@@ -572,6 +573,84 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
         tenantId: 1,
         'entregador.entregadorId': 1,
         concluidoEm: -1,
+      });
+    });
+  });
+
+  describe('RepositorioPedidosMongodb: cancelamento automático (RF37, seção 5.7)', () => {
+    const LIMITE = new Date('2026-11-20T22:15:00.000Z');
+    const DEPOIS = new Date('2026-11-20T22:16:00.000Z');
+    const comPrazo = (campos: Partial<PedidoNovo> = {}) =>
+      pedido({ prazoAceiteMinutos: 15, limiteAceiteEm: LIMITE, ...campos });
+
+    it('lista os novo com o limite até agora, de todas as lojas, cada um com o tenantId e o número do pedido', async () => {
+      const ana = await pedidos.inserir(ANA, comPrazo());
+      const beto = await pedidos.inserir(
+        BETO,
+        comPrazo({ numero: 7, limiteAceiteEm: DEPOIS }),
+      );
+      await pedidos.inserir(
+        ANA,
+        comPrazo({
+          numero: 2,
+          chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90ae8',
+          tokenAcompanhamento: 'B'.repeat(43),
+          limiteAceiteEm: new Date('2026-11-20T22:16:00.001Z'),
+        }),
+      );
+      await pedidos.inserir(
+        ANA,
+        comPrazo({
+          numero: 3,
+          status: 'confirmado',
+          chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90ae9',
+          tokenAcompanhamento: 'C'.repeat(43),
+        }),
+      );
+      await pedidos.inserir(
+        ANA,
+        pedido({
+          numero: 4,
+          chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90aea',
+          tokenAcompanhamento: 'D'.repeat(43),
+        }),
+      );
+
+      const lista = await pedidos.listarComAceiteVencido(DEPOIS);
+
+      expect(lista.sort((a, b) => a.numero - b.numero)).toEqual([
+        { tenantId: ANA, pedidoId: ana.id, numero: 1, limiteAceiteEm: LIMITE },
+        {
+          tenantId: BETO,
+          pedidoId: beto.id,
+          numero: 7,
+          limiteAceiteEm: DEPOIS,
+        },
+      ]);
+    });
+
+    it('a mudança exige o limite até o instante: limite depois dele não grava', async () => {
+      const gravado = await pedidos.inserir(ANA, comPrazo());
+      const mudanca = cancelamentoPorFaltaDeResposta(gravado, DEPOIS)!;
+
+      expect(
+        await pedidos.mudarStatus(ANA, gravado.id, {
+          ...mudanca,
+          limiteAceiteAte: new Date('2026-11-20T22:14:59.999Z'),
+        }),
+      ).toBe(false);
+      expect(await pedidos.mudarStatus(ANA, gravado.id, mudanca)).toBe(true);
+      expect(await pedidos.buscar(ANA, gravado.id)).toEqual(
+        comMudanca(gravado, mudanca),
+      );
+    });
+
+    it('declara o índice { status, limiteAceiteEm } (seção 4.10)', async () => {
+      const indices = await modelo.collection.indexes();
+
+      expect(indices.map((i) => i.key)).toContainEqual({
+        status: 1,
+        limiteAceiteEm: 1,
       });
     });
   });

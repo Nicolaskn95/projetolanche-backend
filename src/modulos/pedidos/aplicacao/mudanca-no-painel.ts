@@ -18,7 +18,7 @@ import {
   agendarMensagemDaMudanca,
   agendarMensagemDoEntregador,
 } from './mensagem-ao-cliente';
-import { comPagamento } from './pagamento-do-pedido';
+import { comPagamento, type PedidoComPagamento } from './pagamento-do-pedido';
 import { pedidoPainelDe } from './pedido-painel';
 import type { AgendadorMensagens } from './portas/agendador-mensagens.porta';
 import type { AgendadorPix } from './portas/agendador-pix.porta';
@@ -31,8 +31,15 @@ export type MontarMudanca = (
   em: Date,
 ) => MudancaDeStatus | Promise<MudancaDeStatus>;
 
+async function paraOPainel(
+  mudado: Promise<PedidoComPagamento>,
+): Promise<PedidoPainel> {
+  const { pedido, pagamento } = await mudado;
+  return pedidoPainelDe(pedido, pagamento);
+}
+
 /**
- * Mudança de status pelo lojista (ARQUITETURA.md, seção 11.11): lê o pedido da loja, confere a
+ * Mudança de status pelo lojista e, com `encerrado`, pelo prazo de aceite vencido (RF37) (ARQUITETURA.md, seção 11.11): lê o pedido da loja, confere a
  * transição no domínio e grava com atualização condicional ao status lido. Se outra requisição mudou
  * o pedido no meio, nada é gravado e a resposta é TRANSICAO_STATUS_INVALIDA com o status de agora;
  * por isso dois avanços simultâneos deixam um só registro no histórico. O aviso sai depois da gravação.
@@ -54,12 +61,14 @@ export class MudancaNoPainel {
     pedidoId: string,
     montar: MontarMudanca,
   ): Promise<PedidoPainel> {
-    return this.aplicar(tenantId, pedidoId, montar, async (pedido, mudanca) => {
-      if (!(await this.pedidos.mudarStatus(tenantId, pedido.id, mudanca))) {
-        throw new EncerramentoNaoAplicado();
-      }
-      return null;
-    });
+    return paraOPainel(
+      this.aplicar(tenantId, pedidoId, montar, async (pedido, mudanca) => {
+        if (!(await this.pedidos.mudarStatus(tenantId, pedido.id, mudanca))) {
+          throw new EncerramentoNaoAplicado();
+        }
+        return null;
+      }),
+    );
   }
 
   /**
@@ -71,6 +80,18 @@ export class MudancaNoPainel {
     pedidoId: string,
     montar: MontarMudanca,
   ): Promise<PedidoPainel> {
+    return paraOPainel(this.encerrado(tenantId, pedidoId, montar));
+  }
+
+  /**
+   * O mesmo encerramento, devolvendo o pedido mudado e o pagamento: o cancelamento automático avisa
+   * mais uma vez depois (RF38).
+   */
+  encerrado(
+    tenantId: TenantId,
+    pedidoId: string,
+    montar: MontarMudanca,
+  ): Promise<PedidoComPagamento> {
     return this.aplicar(tenantId, pedidoId, montar, async (pedido, mudanca) => {
       const { estornar } = await gravarEncerramento(
         this.unidade,
@@ -93,7 +114,7 @@ export class MudancaNoPainel {
       pedido: Pedido,
       mudanca: MudancaDeStatus,
     ) => Promise<string | null>,
-  ): Promise<PedidoPainel> {
+  ): Promise<PedidoComPagamento> {
     const pedido = await this.daLoja(tenantId, pedidoId);
     const mudanca = await montar(pedido, this.relogio.agora());
     const estornar = await this.gravarOuRecusar(tenantId, pedido, () =>
@@ -117,7 +138,7 @@ export class MudancaNoPainel {
       pedido,
       mudanca,
     );
-    return pedidoPainelDe(mudado, pagamento);
+    return { pedido: mudado, pagamento };
   }
 
   /** Mudança que não valeu: TRANSICAO_STATUS_INVALIDA com o status de agora. */

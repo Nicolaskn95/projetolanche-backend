@@ -37,6 +37,22 @@ export const JOBS_EXPIRACAO_PIX = {
 /** A varredura de PIX vencido sem job roda a cada 5 minutos (seção 11.18; suposição da seção 12.1). */
 export const INTERVALO_VARREDURA_PIX_MS = 5 * 60_000;
 
+/** Cancelamento automático por falta de resposta (RF37, seção 5.7; B70). */
+export const FILA_CANCELAMENTO_AUTOMATICO = 'cancelamento-automatico';
+
+export const JOBS_CANCELAMENTO_AUTOMATICO = {
+  cancelarPorFaltaDeResposta: 'cancelar-por-falta-de-resposta',
+  varrerPedidosNovos: 'varrer-pedidos-novos',
+} as const;
+
+/** A varredura dos pedidos novos com o prazo vencido roda a cada 1 minuto (suposição da seção 12.13). */
+export const INTERVALO_VARREDURA_PEDIDOS_NOVOS_MS = 60_000;
+
+/** `jobId` do cancelamento automático: um por pedido, sem `:` (B70). */
+export function idJobCancelamentoAutomatico(pedidoId: string): string {
+  return `aceite-${pedidoId}`;
+}
+
 /** Filas do WhatsApp (etapa 4, seção 11.26 do ARQUITETURA.md). */
 export const FILA_CONEXOES_WHATSAPP = 'conexoes-whatsapp';
 export const FILA_ENVIO_WHATSAPP = 'envio-whatsapp';
@@ -224,6 +240,7 @@ export const NOMES_FILAS: readonly string[] = [
   FILA_WEBHOOKS_PIX,
   FILA_EXPIRACAO_PIX,
   FILA_ESTORNOS_PIX,
+  FILA_CANCELAMENTO_AUTOMATICO,
   FILA_CONEXOES_WHATSAPP,
   FILA_ENVIO_WHATSAPP,
   FILA_VENCIMENTO_ASSINATURAS,

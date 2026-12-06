@@ -182,6 +182,8 @@ pedidosEsquema.index({ tenantId: 1, chaveIdempotencia: 1 }, { unique: true });
 pedidosEsquema.index({ tenantId: 1, tokenAcompanhamento: 1 }, { unique: true });
 pedidosEsquema.index({ tenantId: 1, status: 1, criadoEm: -1 });
 pedidosEsquema.index({ tenantId: 1, concluidoEm: -1 });
+/** Varredura do cancelamento automático, de todas as lojas (RF37, seção 5.7). */
+pedidosEsquema.index({ status: 1, limiteAceiteEm: 1 });
 /** Histórico de pedidos do cliente (RF13). */
 pedidosEsquema.index({ tenantId: 1, clienteId: 1, criadoEm: -1, _id: -1 });
 pedidosEsquema.index({

@@ -26,6 +26,14 @@ export type ChavePedido =
   | { readonly chaveIdempotencia: string }
   | { readonly tokenAcompanhamento: string };
 
+/** Pedido `novo` com o prazo de aceite vencido, achado pela varredura (RF37, seção 5.7). */
+export interface PedidoComAceiteVencido {
+  readonly tenantId: TenantId;
+  readonly pedidoId: string;
+  readonly numero: number;
+  readonly limiteAceiteEm: Date;
+}
+
 export interface RepositorioPedidos {
   /** O pedido da loja com a chave; `null` se nenhum pedido da loja a tiver. */
   buscarPorChave(
@@ -61,8 +69,15 @@ export interface RepositorioPedidos {
   /** Grava o pedido na loja. Chave já usada na loja: ChaveIdempotenciaJaUsada. */
   inserir(tenantId: TenantId, pedido: PedidoNovo): Promise<Pedido>;
   /**
+   * Varredura do cancelamento automático (RF37): os pedidos `novo` com `limiteAceiteEm` até `agora`,
+   * de todas as lojas, como a varredura de pagamentos. Cada um leva o `tenantId` do próprio pedido,
+   * que o job usa em tudo dali em diante (RNF08).
+   */
+  listarComAceiteVencido(agora: Date): Promise<PedidoComAceiteVencido[]>;
+  /**
    * Grava a mudança só se o pedido da loja ainda estiver em `mudanca.de` (atualização condicional,
-   * ARQUITETURA.md, seção 11.11, passo 3). `false`: alguém mudou o pedido depois da leitura.
+   * ARQUITETURA.md, seção 11.11, passo 3) e, quando `mudanca.limiteAceiteAte` vier, com
+   * `limiteAceiteEm` até ele (seção 5.7). `false`: alguém mudou o pedido depois da leitura.
    */
   mudarStatus(
     tenantId: TenantId,

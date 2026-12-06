@@ -22,6 +22,15 @@ export interface NotificadorPedidos {
     pagamento: PagamentoPixDoPedido | null,
   ): void;
   /**
+   * RF38: cancelado por falta de resposta (RF37), só para o painel da loja `tenantId`
+   * (`pedido:cancelado_automaticamente`), depois do `pedidoAtualizado` da mesma mudança.
+   */
+  pedidoCanceladoAutomaticamente(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void;
+  /**
    * Pagamento PIX confirmado (seção 5.4, RF10): `pedido:recebido` no painel, com o alerta, e
    * `pedido:atualizado` no acompanhamento; o pedido já está em `novo`.
    */

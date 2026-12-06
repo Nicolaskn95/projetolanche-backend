@@ -6,6 +6,7 @@ import type { RepositorioContadores } from '../../src/modulos/pedidos/aplicacao/
 import {
   ChaveIdempotenciaJaUsada,
   type ChavePedido,
+  type PedidoComAceiteVencido,
   type RepositorioPedidos,
 } from '../../src/modulos/pedidos/aplicacao/portas/repositorio-pedidos.porta';
 import {
@@ -199,16 +200,38 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
     );
   }
 
-  /** Atualização condicional, como o filtro `{ _id, tenantId, status }` do MongoDB. */
+  /** Como a consulta do MongoDB: `novo` com `limiteAceiteEm` até `agora`, de qualquer loja. */
+  listarComAceiteVencido(agora: Date): Promise<PedidoComAceiteVencido[]> {
+    return Promise.resolve(
+      this.pedidos.flatMap(
+        ({ tenantId, id, numero, status, limiteAceiteEm }) =>
+          status === 'novo' &&
+          limiteAceiteEm !== null &&
+          limiteAceiteEm <= agora
+            ? [{ tenantId, pedidoId: id, numero, limiteAceiteEm }]
+            : [],
+      ),
+    );
+  }
+
+  /**
+   * Atualização condicional, como o filtro `{ _id, tenantId, status }` do MongoDB, mais
+   * `limiteAceiteEm` até `limiteAceiteAte` quando a mudança o exige.
+   */
   mudarStatus(
     tenantId: TenantId,
     pedidoId: string,
     mudanca: MudancaDeStatus,
   ): Promise<boolean> {
     this.aoGravar();
+    const limite = mudanca.limiteAceiteAte;
     const indice = this.pedidos.findIndex(
       (p) =>
-        p.tenantId === tenantId && p.id === pedidoId && p.status === mudanca.de,
+        p.tenantId === tenantId &&
+        p.id === pedidoId &&
+        p.status === mudanca.de &&
+        (limite === undefined ||
+          (p.limiteAceiteEm !== null && p.limiteAceiteEm <= limite)),
     );
     if (indice >= 0) {
       this.pedidos[indice] = comMudanca(this.pedidos[indice], mudanca);
@@ -243,6 +266,9 @@ export class NotificadorPedidosMemoria implements NotificadorPedidos {
   readonly recebidos: Pedido[] = [];
   readonly atualizados: Pedido[] = [];
   readonly confirmados: Pedido[] = [];
+  readonly canceladosAutomaticamente: Pedido[] = [];
+  /** O nome de cada aviso, na ordem em que foram dados. */
+  readonly avisos: string[] = [];
   /** A loja de cada aviso, na ordem em que foram dados. */
   readonly lojasAvisadas: TenantId[] = [];
   /** O pagamento de cada aviso, na mesma ordem. */
@@ -268,9 +294,22 @@ export class NotificadorPedidosMemoria implements NotificadorPedidos {
     pagamento: PagamentoPixDoPedido | null,
   ): void {
     this.aoAvisar();
+    this.avisos.push('pedidoAtualizado');
     this.lojasAvisadas.push(tenantId);
     this.pagamentosAvisados.push(pagamento);
     this.atualizados.push(pedido);
+  }
+
+  pedidoCanceladoAutomaticamente(
+    tenantId: TenantId,
+    pedido: Pedido,
+    pagamento: PagamentoPixDoPedido | null,
+  ): void {
+    this.aoAvisar();
+    this.avisos.push('pedidoCanceladoAutomaticamente');
+    this.lojasAvisadas.push(tenantId);
+    this.pagamentosAvisados.push(pagamento);
+    this.canceladosAutomaticamente.push(pedido);
   }
 
   pagamentoConfirmado(

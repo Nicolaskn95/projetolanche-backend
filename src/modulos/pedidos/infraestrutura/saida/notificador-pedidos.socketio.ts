@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import {
   eventoPedidoAtualizadoAcompanhamento,
   eventoPedidoAtualizadoPainel,
+  eventoPedidoCanceladoAutomaticamente,
   eventoPedidoRecebido,
   type DefinicaoEventoTempoReal,
 } from '../../../../contratos';
@@ -29,13 +30,11 @@ const registro = new Logger('NotificadorPedidos');
 export class NotificadorPedidosSocketio implements NotificadorPedidos {
   constructor(private readonly emissor: EmissorTempoReal) {}
 
-  pedidoRecebido(
-    tenantId: TenantId,
-    pedido: Pedido,
-    pagamento: PagamentoPixDoPedido | null,
-  ): void {
-    this.avisarPainel(eventoPedidoRecebido, tenantId, pedido, pagamento);
-  }
+  readonly pedidoRecebido = this.soNoPainel(eventoPedidoRecebido);
+
+  readonly pedidoCanceladoAutomaticamente = this.soNoPainel(
+    eventoPedidoCanceladoAutomaticamente,
+  );
 
   pedidoAtualizado(
     tenantId: TenantId,
@@ -58,6 +57,14 @@ export class NotificadorPedidosSocketio implements NotificadorPedidos {
   ): void {
     this.pedidoRecebido(tenantId, pedido, pagamento);
     this.avisarAcompanhamento(pedido, pagamento);
+  }
+
+  /** Aviso que só vai para a sala da loja no `/painel` (RNF08). */
+  private soNoPainel(
+    evento: DefinicaoEventoTempoReal,
+  ): NotificadorPedidos['pedidoRecebido'] {
+    return (tenantId, pedido, pagamento) =>
+      this.avisarPainel(evento, tenantId, pedido, pagamento);
   }
 
   private avisarPainel(

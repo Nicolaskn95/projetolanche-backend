@@ -1,3 +1,4 @@
+import { AgendadorCancelamentoMemoria } from '../../../../../apoio/agendador-cancelamento.memoria';
 import { CifradorAesGcm } from '../../../../../../src/compartilhado/criptografia/cifrador.aes-gcm';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import {
@@ -130,6 +131,7 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
       relogio,
       mensagens,
       { obter: () => Promise.resolve({ prazoAceiteMinutos: 15 } as never) },
+      new AgendadorCancelamentoMemoria(),
     );
     expirar = new ExpirarPagamentoPix(
       unidade,

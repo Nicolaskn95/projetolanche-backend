@@ -8,10 +8,14 @@ import { RepositorioDaLoja } from '../../../../compartilhado/banco/repositorio-d
 import { FUSO_HORARIO_PADRAO, type StatusPedido } from '../../../../contratos';
 import { filtroDepoisDe } from '../../../../compartilhado/paginacao/filtro-depois-de';
 import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
-import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../compartilhado/tenant/tenant-id';
 import {
   ChaveIdempotenciaJaUsada,
   type ChavePedido,
+  type PedidoComAceiteVencido,
   type RepositorioPedidos,
 } from '../../aplicacao/portas/repositorio-pedidos.porta';
 import type { TotalDeEntregas } from '../../dominio/contagem-entregas';
@@ -147,14 +151,38 @@ export class RepositorioPedidosMongodb
   }
 
   /** Filtro `{ _id, tenantId, status lido }`, `$set` e `$push` numa só operação (seção 11.11). */
+  /**
+   * Pelo índice `{ status, limiteAceiteEm }` (seção 4.10). Sem `tenantId`, como a varredura de
+   * pagamentos: cada item leva o do próprio pedido.
+   */
+  async listarComAceiteVencido(agora: Date): Promise<PedidoComAceiteVencido[]> {
+    const documentos = await this.modelo
+      .find(
+        { status: 'novo', limiteAceiteEm: { $lte: agora } },
+        { tenantId: 1, numero: 1, limiteAceiteEm: 1 },
+      )
+      .lean();
+    return documentos.map(({ _id, tenantId, numero, limiteAceiteEm }) => ({
+      tenantId: tenantIdDe(tenantId.toString()),
+      pedidoId: _id.toString(),
+      numero,
+      // O filtro `$lte` só aceita documento com a data gravada.
+      limiteAceiteEm: limiteAceiteEm as Date,
+    }));
+  }
+
   async mudarStatus(
     tenantId: TenantId,
     pedidoId: string,
-    { de, registro, campos }: MudancaDeStatus,
+    { de, registro, campos, limiteAceiteAte }: MudancaDeStatus,
   ): Promise<boolean> {
+    const limite =
+      limiteAceiteAte === undefined
+        ? {}
+        : { limiteAceiteEm: { $lte: limiteAceiteAte } };
     return atualizouUmDocumento(
       await this.modelo.updateOne(
-        { _id: pedidoId, tenantId, status: de },
+        { _id: pedidoId, tenantId, status: de, ...limite },
         {
           $set: { ...campos, status: registro.status },
           $push: { historicoStatus: registro },
