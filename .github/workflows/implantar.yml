@@ -1,0 +1,76 @@
+# Implanta uma versão no Droplet de produção (CD), à mão: Actions > Implantar > Run workflow.
+# Pede aprovação no environment "producao" (configurado no GitHub) e só segue se as imagens da API e do front
+# daquela versão já existirem no GHCR (publicadas pelo release.yml de cada repositório na tag v*).
+# No Droplet, a chave de deploy só pode rodar implantacao/servidor-apoio/implantar.sh, que troca a VERSAO,
+# sobe, confere a saúde e volta para a versão anterior se falhar.
+# Variáveis novas de uma versão continuam manuais (seção 17 do guia, passo 2) e entram ANTES de rodar isto.
+# Nada aqui imprime segredo: o repositório e os logs do Actions são públicos.
+name: Implantar
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão sem o v (ex.: 1.0.0-rc.3)"
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: implantar-producao
+  cancel-in-progress: false
+
+jobs:
+  implantar:
+    runs-on: ubuntu-24.04
+    environment: producao
+    timeout-minutes: 20
+    steps:
+      - name: Conferir o formato da versão
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          if [[ ! "$VERSAO" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::Versão inválida: use 1.2.3 ou 1.2.3-rc.4, sem o v."
+            exit 1
+          fi
+
+      - name: Conferir se as duas imagens existem no GHCR
+        env:
+          VERSAO: ${{ inputs.versao }}
+        run: |
+          dono="${GITHUB_REPOSITORY_OWNER,,}"
+          for imagem in projetolanche-backend projetolanche-frontend; do
+            if ! docker manifest inspect "ghcr.io/$dono/$imagem:$VERSAO" > /dev/null 2>&1; then
+              echo "::error::A imagem $imagem:$VERSAO não está no GHCR. Envie a tag v$VERSAO nos dois repositórios e espere o trabalho \"imagem\" ficar verde."
+              exit 1
+            fi
+          done
+
+      - name: Implantar no Droplet
+        env:
+          VERSAO: ${{ inputs.versao }}
+          DROPLET_HOST: ${{ secrets.DROPLET_HOST }}
+          DROPLET_USER: ${{ secrets.DROPLET_USER }}
+          DROPLET_SSH_KEY: ${{ secrets.DROPLET_SSH_KEY }}
+          DROPLET_KNOWN_HOSTS: ${{ secrets.DROPLET_KNOWN_HOSTS }}
+        run: |
+          for nome in DROPLET_HOST DROPLET_USER DROPLET_SSH_KEY DROPLET_KNOWN_HOSTS; do
+            if [ -z "${!nome}" ]; then
+              echo "::error::Falta o secret $nome no environment producao."
+              exit 1
+            fi
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DROPLET_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$DROPLET_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
+          # A chave só roda o implantar.sh no Droplet; a versão vai como "comando" (SSH_ORIGINAL_COMMAND).
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            "$DROPLET_USER@$DROPLET_HOST" "$VERSAO"
+
+      - name: Apagar a chave do runner
+        if: always()
+        run: rm -f ~/.ssh/deploy
