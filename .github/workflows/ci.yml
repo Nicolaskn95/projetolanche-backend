@@ -46,6 +46,8 @@ jobs:
       SMTP_SEGURO: "false"
       EMAIL_REMETENTE: nao-responda@projetolanche.local
       VIACEP_URL: http://127.0.0.1:1/ws
+      BRASILAPI_URL: http://127.0.0.1:1/api/cep/v1
+      OPENCEP_URL: http://127.0.0.1:1/v1
       URL_API_PUBLICA: http://localhost:3001
       CRIPTOGRAFIA_CHAVE_CREDENCIAIS: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       MERCADO_PAGO_ID_CLIENTE: id-de-exemplo
