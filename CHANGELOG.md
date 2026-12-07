@@ -6,6 +6,29 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.3] - 2026-12-07
+
+Terceira candidata à 1.0.0: pedidos do dono de 06/12 e as lacunas fechadas no levantamento (RF37, RF38, RF39, RF28 ampliado).
+
+### Adicionado
+
+- Prazo de aceite da loja, de 5 a 60 minutos (RF37): `PUT /api/painel/loja/prazo-aceite`; o pedido guarda o prazo com que entrou e a origem do cancelamento.
+- Cancelamento automático do pedido não respondido no prazo (RF37): fila `cancelamento-automatico` com um job por pedido e varredura a cada minuto; evento `pedido:cancelado_automaticamente` no painel.
+- `GET /api/painel/pedidos/cancelados-automaticamente`, só os de hoje (RF38).
+- Faixas amarela e vermelha da coluna Novo em % do prazo de aceite: `PUT /api/painel/loja/faixas-aceite`.
+- Troca de senha pelo perfil, que derruba as outras sessões na hora (RF39); o token de acesso passa a levar a sessão (`sid`).
+- Consulta de CEP no painel (`GET /api/painel/loja/cep/:cep`), com ViaCEP, BrasilAPI e OpenCEP em sequência e cache do resultado.
+- Aviso ao motoboy quando um pedido em `saiu_para_entrega` é cancelado.
+
+### Alterado
+
+- Toda senha nova exige 8 caracteres ou mais, com maiúscula, minúscula e número.
+- Número do endereço aceita só dígitos ou `S/N` (loja e checkout).
+
+### Implantação
+
+- Acrescentar `BRASILAPI_URL` e `OPENCEP_URL` ao `api.env`. Tokens emitidos antes desta versão (sem `sid`) deixam de valer: todos entram de novo uma vez.
+
 ## [1.0.0-rc.2] - 2026-12-05
 
 Segunda candidata à 1.0.0: acrescenta a personalização do cardápio pedida pelo dono depois da rc.1 (RF35, RF36). Publica as imagens para a implantação de produção.
