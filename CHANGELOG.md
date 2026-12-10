@@ -6,6 +6,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.4] - 2026-12-10
+
+Quarta candidata à 1.0.0, junto com o front (pedidos do dono de 07/12 a 10/12, só no painel). Sem mudança de API.
+
+### Alterado
+
+- CI: `BRASILAPI_URL` e `OPENCEP_URL` nos testes de integração.
+- Workflow de implantação renomeado para `CD` (`cd.yml`).
+
 ## [1.0.0-rc.3] - 2026-12-07
 
 Terceira candidata à 1.0.0: pedidos do dono de 06/12 e as lacunas fechadas no levantamento (RF37, RF38, RF39, RF28 ampliado).
