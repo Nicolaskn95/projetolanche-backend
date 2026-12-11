@@ -80,6 +80,7 @@ import {
   pagamentosEsquema,
 } from './infraestrutura/saida/pagamentos.esquema';
 import { ProvedorPixMercadoPago } from './infraestrutura/saida/provedor-pix.mercado-pago';
+import { ProvedorPixPagBank } from './infraestrutura/saida/provedor-pix.pagbank';
 import { RepositorioEstadosConexaoPixMongodb } from './infraestrutura/saida/repositorio-estados-conexao-pix.mongodb';
 import { RepositorioPagamentosMongodb } from './infraestrutura/saida/repositorio-pagamentos.mongodb';
 
@@ -130,6 +131,7 @@ const urlRetorno = (configuracao: Configuracao) =>
       useFactory: (configuracao: Configuracao, relogio: Relogio) =>
         new CatalogoProvedoresPixFixo([
           new ProvedorPixMercadoPago(configuracao.mercadoPago, relogio),
+          new ProvedorPixPagBank(configuracao.pagBank, relogio),
         ]),
     },
     provedorRepositorio(

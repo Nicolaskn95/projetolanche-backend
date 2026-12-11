@@ -1,0 +1,1 @@
+{"id":"ORDE_00000000-0000-0000-0000-000000000001","reference_id":"ref-ficticia","charges":[{"id":"CHAR_00000000-0000-0000-0000-000000000001","status":"CANCELED","amount":{"value":10000,"currency":"BRL","summary":{"paid":0,"refunded":0}},"payment_method":{"type":"PIX"}}]}

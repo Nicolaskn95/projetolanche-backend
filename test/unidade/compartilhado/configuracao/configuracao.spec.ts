@@ -35,6 +35,11 @@ const ambienteValido = {
   MERCADO_PAGO_SEGREDO_WEBHOOK: 'segredo-webhook',
   MERCADO_PAGO_URL_API: 'https://api.mercadopago.com',
   MERCADO_PAGO_URL_AUTORIZACAO: 'https://auth.mercadopago.com/authorization',
+  PAGBANK_ID_CLIENTE: 'id-pagbank',
+  PAGBANK_SEGREDO_CLIENTE: 'segredo-pagbank',
+  PAGBANK_URL_API: 'https://sandbox.api.pagseguro.com',
+  PAGBANK_URL_AUTORIZACAO:
+    'https://connect.sandbox.pagbank.com.br/oauth2/authorize',
   MERCADO_PAGO_EMAIL_PAGADOR: 'pagador@projetolanche.local',
   MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO: 'token-assinatura',
   MERCADO_PAGO_ASSINATURA_SEGREDO_WEBHOOK: 'segredo-assinatura',
@@ -105,6 +110,14 @@ describe('lerConfiguracao', () => {
         emailPagador: 'pagador@projetolanche.local',
         nomePagador: null,
       },
+      pagBank: {
+        idCliente: 'id-pagbank',
+        segredoCliente: 'segredo-pagbank',
+        urlApi: 'https://sandbox.api.pagseguro.com',
+        urlAutorizacao:
+          'https://connect.sandbox.pagbank.com.br/oauth2/authorize',
+        urlNotificacao: 'http://localhost:3001/api/webhooks/pix/pagbank',
+      },
       mercadoPagoAssinatura: {
         tokenAcesso: 'token-assinatura',
         segredoWebhook: 'segredo-assinatura',
@@ -173,6 +186,8 @@ describe('lerConfiguracao', () => {
     'URL_API_PUBLICA',
     'MERCADO_PAGO_URL_API',
     'MERCADO_PAGO_URL_AUTORIZACAO',
+    'PAGBANK_URL_API',
+    'PAGBANK_URL_AUTORIZACAO',
     'EVOLUTION_URL',
     'EVOLUTION_URL_RETORNO',
   ])('recusa %s terminada em barra', (variavel) => {
@@ -185,6 +200,8 @@ describe('lerConfiguracao', () => {
     'MERCADO_PAGO_ID_CLIENTE',
     'MERCADO_PAGO_SEGREDO_CLIENTE',
     'MERCADO_PAGO_SEGREDO_WEBHOOK',
+    'PAGBANK_ID_CLIENTE',
+    'PAGBANK_SEGREDO_CLIENTE',
   ])('recusa %s vazia', (variavel) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: '' }),

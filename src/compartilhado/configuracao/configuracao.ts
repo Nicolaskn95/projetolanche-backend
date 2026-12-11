@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { rotaReceberWebhookPixPagBank } from '../../contratos';
 import { problemasDeProducao } from './regras-producao';
 
 /**
@@ -87,6 +88,10 @@ const ambienteSchema = z
     MERCADO_PAGO_SEGREDO_WEBHOOK: textoObrigatorioSchema,
     MERCADO_PAGO_URL_API: urlBaseSchema,
     MERCADO_PAGO_URL_AUTORIZACAO: urlBaseSchema,
+    PAGBANK_ID_CLIENTE: textoObrigatorioSchema,
+    PAGBANK_SEGREDO_CLIENTE: textoObrigatorioSchema,
+    PAGBANK_URL_API: urlBaseSchema,
+    PAGBANK_URL_AUTORIZACAO: urlBaseSchema,
     MERCADO_PAGO_EMAIL_PAGADOR: z.email('Use um endereço de e-mail.'),
     // Só para teste local: "APRO" aprova a order de teste. Vazio = não enviar.
     MERCADO_PAGO_NOME_PAGADOR: textoOpcionalSchema,
@@ -169,6 +174,18 @@ export interface ConfiguracaoMercadoPago {
   readonly nomePagador: string | null;
 }
 
+/** Aplicação da plataforma no PagBank (RF29, RNF08); o resto do sistema não lê isto. */
+export interface ConfiguracaoPagBank {
+  readonly idCliente: string;
+  readonly segredoCliente: string;
+  /** Base da API, sem barra no fim. */
+  readonly urlApi: string;
+  /** Página de autorização OAuth (Connect), sem barra no fim. */
+  readonly urlAutorizacao: string;
+  /** URL que o PagBank notifica: `URL_API_PUBLICA` + rota do webhook. */
+  readonly urlNotificacao: string;
+}
+
 /**
  * Conta do SaaS no Mercado Pago, só para a cobrança da mensalidade (RF32, RNF05 (b)); a base da API é
  * a mesma do PIX (`mercadoPago.urlApi`). Nunca em log (RNF08).
@@ -218,6 +235,7 @@ export interface Configuracao {
   /** Chave AES-256-GCM das credenciais OAuth dos lojistas: 32 bytes em base64 (RNF08). */
   readonly criptografiaChaveCredenciais: string;
   readonly mercadoPago: ConfiguracaoMercadoPago;
+  readonly pagBank: ConfiguracaoPagBank;
   readonly mercadoPagoAssinatura: ConfiguracaoMercadoPagoAssinatura;
   readonly evolution: ConfiguracaoEvolution;
   /** DSN do projeto do back-end no GlitchTip (RNF13); `null` = serviço de erros desligado. Nunca em log. */
@@ -282,6 +300,14 @@ export function lerConfiguracao(
       urlAutorizacao: variaveis.MERCADO_PAGO_URL_AUTORIZACAO,
       emailPagador: variaveis.MERCADO_PAGO_EMAIL_PAGADOR,
       nomePagador: variaveis.MERCADO_PAGO_NOME_PAGADOR,
+    },
+    pagBank: {
+      idCliente: variaveis.PAGBANK_ID_CLIENTE,
+      segredoCliente: variaveis.PAGBANK_SEGREDO_CLIENTE,
+      urlApi: variaveis.PAGBANK_URL_API,
+      urlAutorizacao: variaveis.PAGBANK_URL_AUTORIZACAO,
+      urlNotificacao:
+        variaveis.URL_API_PUBLICA + rotaReceberWebhookPixPagBank.caminho,
     },
     mercadoPagoAssinatura: {
       tokenAcesso: variaveis.MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO,

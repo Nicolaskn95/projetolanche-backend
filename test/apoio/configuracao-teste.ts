@@ -38,6 +38,13 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     emailPagador: 'pagador@projetolanche.local',
     nomePagador: null,
   },
+  pagBank: {
+    idCliente: 'id-pagbank',
+    segredoCliente: 'segredo-pagbank',
+    urlApi: 'http://nao-usado-pagbank',
+    urlAutorizacao: 'http://nao-usado-pagbank/autorizacao',
+    urlNotificacao: 'http://api.teste/api/webhooks/pix/pagbank',
+  },
   mercadoPagoAssinatura: {
     tokenAcesso: 'token-assinatura',
     segredoWebhook: 'segredo-webhook-assinatura',

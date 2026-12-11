@@ -1,0 +1,1 @@
+{"access_token":"token-acesso-novo","refresh_token":"token-renovacao-novo","token_type":"bearer","expires_in":"31536000","scope":"payments.read payments.create payments.refund","account_id":"ACCO_00000000-0000-0000-0000-000000000001"}
