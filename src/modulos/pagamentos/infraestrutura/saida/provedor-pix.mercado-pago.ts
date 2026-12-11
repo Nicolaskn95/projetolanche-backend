@@ -224,7 +224,13 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     throw new EstornoRecusado();
   }
 
-  validarNotificacao({
+  validarNotificacao(
+    requisicao: RequisicaoNotificacao,
+  ): Promise<NotificacaoValidada> {
+    return Promise.resolve(this.validarAssinatura(requisicao));
+  }
+
+  private validarAssinatura({
     cabecalhos,
     consulta,
   }: RequisicaoNotificacao): NotificacaoValidada {

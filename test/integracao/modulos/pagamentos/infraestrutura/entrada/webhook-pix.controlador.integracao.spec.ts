@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 
 import { getQueueToken } from '@nestjs/bullmq';
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import type { Queue } from 'bullmq';
 import type { Model } from 'mongoose';
@@ -37,6 +37,7 @@ import {
   FILA_NOTIFICACOES_PIX,
   type FilaNotificacoesPix,
 } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/fila-notificacoes-pix.porta';
+import { CATALOGO_PROVEDORES_PIX } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/catalogo-provedores-pix.porta';
 import { ProvedorIndisponivel } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 import {
   REPOSITORIO_PAGAMENTOS,
@@ -59,6 +60,7 @@ import {
   MODELO_PEDIDOS,
   type DocumentoPedido,
 } from '../../../../../../src/modulos/pedidos/infraestrutura/saida/pedidos.esquema';
+import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
 import { subirAplicacao } from '../../../../../apoio/aplicacao-teste';
 import { subirMercadoPagoSimulado } from '../../../../../apoio/mercado-pago-simulado';
 import { clientePainel, erroDa } from '../../../../../apoio/painel-http-teste';
@@ -388,6 +390,58 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
         .mockRejectedValue(new Error('Redis fora'));
 
       erroDa(await notificar(), 500, 'ERRO_INTERNO');
+    });
+
+    it('S5-3: a rota do PagBank entrega ao adaptador os bytes exatos do corpo (rawBody) e enfileira com o provedor da rota', async () => {
+      const pagbank = new ProvedorPixFalso('pagbank');
+      pagbank.aoValidar = () => ({ tipo: 'pagamento', idExterno: 'ORDE_1' });
+      jest
+        .spyOn(app.get(CATALOGO_PROVEDORES_PIX, { strict: false }), 'obter')
+        .mockReturnValue(pagbank);
+      const enfileirar = jest
+        .spyOn(filaNotificacoes, 'enfileirar')
+        .mockResolvedValue();
+      const bruto = '{ "id":"ORDE_1",  "x": 1 }';
+
+      const resposta = await request(app.getHttpServer())
+        .post('/api/webhooks/pix/pagbank')
+        .set('content-type', 'application/json')
+        .set('x-payload-signature', 'assinatura')
+        .send(bruto);
+
+      expect(resposta.status).toBe(200);
+      expect(pagbank.notificacoes).toHaveLength(1);
+      expect(
+        Buffer.from(pagbank.notificacoes[0].corpoBruto).toString('utf8'),
+      ).toBe(bruto);
+      expect(enfileirar).toHaveBeenCalledWith({
+        provedor: 'pagbank',
+        idExterno: 'ORDE_1',
+      });
+    });
+
+    it('S5-1: a rota do PagBank existe e, sem adaptador, recusa toda notificação sem enfileirar nem ler o corpo para o log (RNF13)', async () => {
+      const lidos = espioes();
+      const enfileirar = jest.spyOn(filaNotificacoes, 'enfileirar');
+      const registros = (['log', 'warn', 'error'] as const).map((nivel) =>
+        jest.spyOn(Logger.prototype, nivel),
+      );
+      const corpo = { id: 'ORDE_SEGREDO', reference_id: 'Maria da Silva' };
+
+      const resposta = await request(app.getHttpServer())
+        .post('/api/webhooks/pix/pagbank')
+        .set('x-payload-signature', 'qualquer')
+        .send(corpo);
+
+      const erro = erroDa(resposta, 401, 'ASSINATURA_WEBHOOK_INVALIDA');
+      expect(respostaErroSchema.parse(resposta.body)).toEqual(erro);
+      expect(enfileirar).not.toHaveBeenCalled();
+      expect(lidos.map((espiao) => espiao.mock.calls.length)).toEqual([
+        0, 0, 0, 0, 0,
+      ]);
+      const escrito = JSON.stringify(registros.map((r) => r.mock.calls));
+      expect(escrito).not.toContain('ORDE_SEGREDO');
+      expect(escrito).not.toContain('Maria da Silva');
     });
   });
 

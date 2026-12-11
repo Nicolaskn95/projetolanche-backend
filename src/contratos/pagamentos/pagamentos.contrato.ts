@@ -12,6 +12,10 @@
  * respondem PIX_DESATIVADO_PLATAFORMA; a conexão já feita fica guardada. As rotas de alteração daqui também
  * ficam fechadas com o painel somente leitura (PAINEL_SOMENTE_LEITURA, resposta E6-3 (b)).
  *
+ * Pós-lançamento (pedido do dono de 10/12/2026, sem mudar requisitos): o PagBank entra como segundo provedor, com
+ * adaptador próprio na mesma porta (`pagbank` em `PROVEDORES_PIX` e o webhook `rotaReceberWebhookPixPagBank`).
+ * Regras e dúvidas: ARQUITETURA.md, seção 12.13 (decisoes/pos-lancamento.md, "PagBank"); fatias B79 a B81 e F80.
+ *
  * Regras completas: ARQUITETURA.md, seções 11.14 a 11.20 (arquitetura/contratos-etapa-3.md) e 11.40
  * (arquitetura/contratos-etapa-6.md).
  */
@@ -29,16 +33,20 @@ import type { DefinicaoRota } from '../comum/rotas';
  * Provedores PIX com adaptador no back-end. Etapa 6: o Super Admin escolhe um deles para a plataforma inteira
  * (E3-1 (a), E6-11 (a); `configuracao-pix.contrato.ts`).
  */
-export const PROVEDORES_PIX = ['mercado_pago'] as const;
+export const PROVEDORES_PIX = ['mercado_pago', 'pagbank'] as const;
 export const provedorPixSchema = z.enum(PROVEDORES_PIX);
 export type ProvedorPix = z.infer<typeof provedorPixSchema>;
 
 /** Nome de cada provedor como aparece na tela (RF10: "confirmado automaticamente pelo Mercado Pago"). */
 export const ROTULOS_PROVEDOR_PIX = {
   mercado_pago: 'Mercado Pago',
+  pagbank: 'PagBank',
 } as const satisfies Record<ProvedorPix, string>;
 
-/** Validade do QR Code PIX, em minutos (seção 5.4: "expira em 30 minutos"; mínimo do Mercado Pago). */
+/**
+ * Validade do QR Code PIX, em minutos (seção 5.4: "expira em 30 minutos"; mínimo do Mercado Pago). Vale para
+ * todos os provedores.
+ */
 export const MINUTOS_EXPIRACAO_PIX = 30;
 
 /**
@@ -223,6 +231,24 @@ export const rotaReceberWebhookPixMercadoPago = {
     'job na fila `webhooks-pix` e a rota responde 200 na hora (RNF02). O corpo não é confiável nem validado por ' +
     'esquema do contrato: o job consulta a situação no provedor. Repetir a notificação não muda o pedido duas ' +
     'vezes (RNF10). Falha ao enfileirar responde ERRO_INTERNO, para o provedor tentar de novo.',
+  entrada: {},
+  saida: { status: 200, corpo: confirmacaoWebhookSchema },
+  erros: ['ASSINATURA_WEBHOOK_INVALIDA'],
+} as const satisfies DefinicaoRota;
+
+/** Pós-lançamento (10/12/2026): webhook do PagBank, segundo provedor (fatias B79 e B80). */
+export const rotaReceberWebhookPixPagBank = {
+  metodo: 'POST',
+  caminho: '/api/webhooks/pix/pagbank',
+  acesso: 'webhook',
+  descricao:
+    'Notificação de pedido do PagBank (RNF05), enviada para a URL que a cobrança informou em `notification_urls`. ' +
+    'Antes de qualquer processamento confere a assinatura (cabeçalho `x-payload-signature`, ECDSA SHA-256 sobre o ' +
+    'corpo bruto, com a chave pública do PagBank, RNF08): inválida ou ausente, ASSINATURA_WEBHOOK_INVALIDA. Válida: ' +
+    'notificação que não é de pedido é ignorada; a de pedido vira um job na fila `webhooks-pix` e a rota responde ' +
+    '200 na hora (RNF02). O corpo não é validado por esquema do contrato: só o identificador do pedido no PagBank é ' +
+    'lido, e o job consulta a situação no provedor. Repetir a notificação não muda o pedido duas vezes (RNF10). ' +
+    'Falha ao enfileirar ou ao obter a chave pública responde ERRO_INTERNO, para o provedor tentar de novo.',
   entrada: {},
   saida: { status: 200, corpo: confirmacaoWebhookSchema },
   erros: ['ASSINATURA_WEBHOOK_INVALIDA'],

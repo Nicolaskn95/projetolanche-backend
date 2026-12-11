@@ -42,6 +42,7 @@ import { UnidadeTrabalhoFalsa } from '../../../../../apoio/unidade-trabalho.fals
 import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
+import { catalogoCom } from '../../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
 import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
 import { RepositorioPagamentosMemoria } from '../../../../../apoio/repositorio-pagamentos.memoria';
@@ -188,8 +189,13 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     );
     const relogio = new RelogioFixo(AGORA);
     servicoPagamentos = new ServicoPagamentosPix(
-      new ServicoCredenciaisPix(conexoes, provedor, cifrador, relogio),
-      provedor,
+      new ServicoCredenciaisPix(
+        conexoes,
+        catalogoCom(provedor),
+        cifrador,
+        relogio,
+      ),
+      catalogoCom(provedor),
       conexoes,
       pagamentos,
       relogio,

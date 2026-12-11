@@ -1,5 +1,6 @@
 import type { HydratedDocument } from 'mongoose';
 
+import type { ProvedorPix } from '../../../../contratos';
 import { atualizouUmDocumento } from '../../../../compartilhado/banco/atualizou-um-documento';
 import { traduzirChaveDuplicada } from '../../../../compartilhado/banco/chave-duplicada';
 import { converterSeExiste } from '../../../../compartilhado/banco/converter-se-existe';
@@ -173,10 +174,15 @@ export class RepositorioLojasMongodb
 
   async reservarParaPedido(
     tenantId: TenantId,
+    provedor: ProvedorPix,
     idConta: string,
   ): Promise<boolean> {
     const resultado = await this.modelo.updateOne(
-      { _id: tenantId, 'provedorPix.idConta': idConta },
+      {
+        _id: tenantId,
+        'provedorPix.provedor': provedor,
+        'provedorPix.idConta': idConta,
+      },
       { $inc: { 'provedorPix.pedidosGravados': 1 } },
     );
     return atualizouUmDocumento(resultado);

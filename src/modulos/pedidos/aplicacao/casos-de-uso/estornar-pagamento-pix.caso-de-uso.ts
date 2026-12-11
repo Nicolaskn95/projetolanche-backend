@@ -45,6 +45,7 @@ export class EstornarPagamentoPix {
       tenantId,
       alvo.pagamento.id,
       alvo.pagamento.idExterno,
+      alvo.pagamento.provedor,
       alvo.pagamento.idConta,
     );
     return this.concluir(

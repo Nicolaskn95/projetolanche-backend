@@ -58,6 +58,7 @@ export async function subirAplicacao(
   const modulo = await construtor.compile();
   const app = modulo.createNestApplication<NestExpressApplication>({
     logger: ['error'],
+    rawBody: true,
   });
   configurarAplicacao(app, configuracao);
   await app.init();

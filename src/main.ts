@@ -25,6 +25,8 @@ async function iniciar(): Promise<void> {
       process.env['NODE_ENV'] === 'production',
     ),
     abortOnError: false,
+    // O corpo bruto confere a assinatura de webhook que a cobre (seção 11.17).
+    rawBody: true,
   });
   ligarObservabilidade(app, process);
   const configuracao = app.get<Configuracao>(CONFIGURACAO);

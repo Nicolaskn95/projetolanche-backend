@@ -6,6 +6,7 @@ import {
 } from '../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 import { ServicoCredenciaisPix } from '../../../../../src/modulos/pagamentos/aplicacao/servico-credenciais-pix';
 import { CONFIGURACAO_TESTE } from '../../../../apoio/configuracao-teste';
+import { catalogoCom } from '../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../apoio/provedor-pix.falso';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
 import { RepositorioLojasMemoria } from '../../../../apoio/repositorio-lojas.memoria';
@@ -43,7 +44,12 @@ describe('ServicoCredenciaisPix (seção 11.15)', () => {
     cifrador = new CifradorAesGcm(
       CONFIGURACAO_TESTE.criptografiaChaveCredenciais,
     );
-    servico = new ServicoCredenciaisPix(lojas, provedor, cifrador, relogio);
+    servico = new ServicoCredenciaisPix(
+      lojas,
+      catalogoCom(provedor),
+      cifrador,
+      relogio,
+    );
     let renovadas = 0;
     provedor.aoRenovar = () => {
       renovadas += 1;
@@ -58,7 +64,12 @@ describe('ServicoCredenciaisPix (seção 11.15)', () => {
   it('seção 11.15, item 5: conta do pagamento diferente da conectada: sem_conexao, mesmo com credenciais vencidas', async () => {
     conectar(1);
 
-    expect(await servico.obter(ANA, 'conta-9')).toEqual({
+    expect(
+      await servico.obter(ANA, {
+        provedor: 'mercado_pago',
+        idConta: 'conta-9',
+      }),
+    ).toEqual({
       tipo: 'sem_conexao',
     });
     expect(provedor.renovacoes).toBe(0);
@@ -67,7 +78,14 @@ describe('ServicoCredenciaisPix (seção 11.15)', () => {
   it('seção 11.15, item 5: a mesma conta serve ao pagamento', async () => {
     conectar(100);
 
-    expect((await servico.obter(ANA, 'conta-1')).tipo).toBe('validas');
+    expect(
+      (
+        await servico.obter(ANA, {
+          provedor: 'mercado_pago',
+          idConta: 'conta-1',
+        })
+      ).tipo,
+    ).toBe('validas');
   });
 
   it('loja sem conexão: sem_conexao', async () => {
@@ -81,6 +99,7 @@ describe('ServicoCredenciaisPix (seção 11.15)', () => {
 
     expect(resultado).toEqual({
       tipo: 'validas',
+      provedor: 'mercado_pago',
       credenciais: {
         idConta: 'conta-1',
         tokenAcesso: 'acesso-1',

@@ -10,6 +10,7 @@ import { ServicoCredenciaisPix } from '../../../../../src/modulos/pagamentos/apl
 import { ServicoPagamentosPix } from '../../../../../src/modulos/pagamentos/aplicacao/servico-pagamentos-pix';
 import type { PagamentoPixNovo } from '../../../../../src/modulos/pagamentos/dominio/pagamento-pix';
 import { CONFIGURACAO_TESTE } from '../../../../apoio/configuracao-teste';
+import { catalogoCom } from '../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../apoio/provedor-pix.falso';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
 import { RepositorioLojasMemoria } from '../../../../apoio/repositorio-lojas.memoria';
@@ -60,8 +61,13 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
     );
     const relogio = new RelogioFixo(AGORA);
     servico = new ServicoPagamentosPix(
-      new ServicoCredenciaisPix(lojas, provedor, cifrador, relogio),
-      provedor,
+      new ServicoCredenciaisPix(
+        lojas,
+        catalogoCom(provedor),
+        cifrador,
+        relogio,
+      ),
+      catalogoCom(provedor),
       lojas,
       repositorio,
       relogio,
@@ -205,7 +211,14 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       provedor.aoConsultar = () =>
         Promise.resolve({ situacao: 'aprovado', valor: 3500 });
 
-      expect(await servico.consultarNoProvedor(ANA, '555', 'conta-1')).toEqual({
+      expect(
+        await servico.consultarNoProvedor(
+          ANA,
+          '555',
+          'mercado_pago',
+          'conta-1',
+        ),
+      ).toEqual({
         tipo: 'consultado',
         consultado: { situacao: 'aprovado', valor: 3500 },
       });
@@ -223,7 +236,12 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
         if (extra !== null) conectar(ANA, extra);
 
         expect(
-          await servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+          await servico.consultarNoProvedor(
+            ANA,
+            '555',
+            'mercado_pago',
+            'conta-1',
+          ),
         ).toEqual({
           tipo: 'sem_credenciais',
         });
@@ -235,7 +253,14 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       conectar();
       provedor.aoConsultar = () => Promise.reject(new CredenciaisRecusadas());
 
-      expect(await servico.consultarNoProvedor(ANA, '555', 'conta-1')).toEqual({
+      expect(
+        await servico.consultarNoProvedor(
+          ANA,
+          '555',
+          'mercado_pago',
+          'conta-1',
+        ),
+      ).toEqual({
         tipo: 'sem_credenciais',
       });
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toEqual(AGORA);
@@ -245,13 +270,13 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       conectar();
       provedor.aoConsultar = () => Promise.reject(new ProvedorIndisponivel());
       await expect(
-        servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+        servico.consultarNoProvedor(ANA, '555', 'mercado_pago', 'conta-1'),
       ).rejects.toThrow(ProvedorIndisponivel);
 
       conectar(ANA, { expiraEm: AGORA });
       provedor.aoRenovar = () => Promise.reject(new ProvedorIndisponivel());
       await expect(
-        servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+        servico.consultarNoProvedor(ANA, '555', 'mercado_pago', 'conta-1'),
       ).rejects.toThrow(ProvedorIndisponivel);
     });
 
@@ -260,7 +285,7 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       provedor.aoConsultar = () => Promise.reject(new Error('inesperado'));
 
       await expect(
-        servico.consultarNoProvedor(ANA, '555', 'conta-1'),
+        servico.consultarNoProvedor(ANA, '555', 'mercado_pago', 'conta-1'),
       ).rejects.toThrow('inesperado');
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toBeNull();
     });
@@ -271,7 +296,13 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       conectar();
 
       expect(
-        await servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+        await servico.estornarNoProvedor(
+          ANA,
+          'pag-1',
+          '555',
+          'mercado_pago',
+          'conta-1',
+        ),
       ).toEqual({
         tipo: 'estornado',
       });
@@ -293,7 +324,13 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
         if (extra !== null) conectar(ANA, extra);
 
         expect(
-          await servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+          await servico.estornarNoProvedor(
+            ANA,
+            'pag-1',
+            '555',
+            'mercado_pago',
+            'conta-1',
+          ),
         ).toEqual({
           tipo: 'sem_credenciais',
         });
@@ -306,7 +343,13 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       provedor.aoEstornar = () => Promise.reject(new CredenciaisRecusadas());
 
       expect(
-        await servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+        await servico.estornarNoProvedor(
+          ANA,
+          'pag-1',
+          '555',
+          'mercado_pago',
+          'conta-1',
+        ),
       ).toEqual({
         tipo: 'sem_credenciais',
       });
@@ -317,13 +360,25 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       conectar();
       provedor.aoEstornar = () => Promise.reject(new ProvedorIndisponivel());
       await expect(
-        servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+        servico.estornarNoProvedor(
+          ANA,
+          'pag-1',
+          '555',
+          'mercado_pago',
+          'conta-1',
+        ),
       ).rejects.toThrow(ProvedorIndisponivel);
 
       conectar(ANA, { expiraEm: AGORA });
       provedor.aoRenovar = () => Promise.reject(new ProvedorIndisponivel());
       await expect(
-        servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+        servico.estornarNoProvedor(
+          ANA,
+          'pag-1',
+          '555',
+          'mercado_pago',
+          'conta-1',
+        ),
       ).rejects.toThrow(ProvedorIndisponivel);
     });
 
@@ -332,7 +387,13 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
       provedor.aoEstornar = () => Promise.reject(new EstornoRecusado());
 
       await expect(
-        servico.estornarNoProvedor(ANA, 'pag-1', '555', 'conta-1'),
+        servico.estornarNoProvedor(
+          ANA,
+          'pag-1',
+          '555',
+          'mercado_pago',
+          'conta-1',
+        ),
       ).rejects.toThrow(EstornoRecusado);
       expect((await lojas.obter(ANA))?.credenciaisRecusadasEm).toBeNull();
     });

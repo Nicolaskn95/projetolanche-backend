@@ -1,21 +1,30 @@
+import type { ProvedorPix as NomeProvedorPix } from '../../../contratos';
 import type { Cifrador } from '../../../compartilhado/criptografia/cifrador.porta';
 import type { Relogio } from '../../../compartilhado/tempo/relogio.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
 import type { ConexaoPixLoja } from '../../lojas/aplicacao/portas/conexao-pix-loja.porta';
 import type { ConexaoPix } from '../../lojas/dominio/conexao-pix';
 import { precisaRenovar } from '../dominio/credenciais';
-import { credenciaisServemAoPagamento } from '../dominio/desconexao';
+import {
+  credenciaisServemAoPagamento,
+  type ContaPix,
+} from '../dominio/desconexao';
 import { cifrarTokens, decifrarCredenciais } from './credenciais-cifradas';
+import type { CatalogoProvedoresPix } from './portas/catalogo-provedores-pix.porta';
 import {
   CredenciaisRecusadas,
   ProvedorIndisponivel,
   type CredenciaisProvedor,
-  type ProvedorPix,
 } from './portas/provedor-pix.porta';
 
 /** Resultado tipado: erro esperado não lança (ARQUITETURA-BACKEND.md, seção 2.7). */
 export type ResultadoCredenciais =
-  | { readonly tipo: 'validas'; readonly credenciais: CredenciaisProvedor }
+  | {
+      readonly tipo: 'validas';
+      /** O provedor da conexão da loja: quem cria a cobrança (seção 12.13, S5-1). */
+      readonly provedor: NomeProvedorPix;
+      readonly credenciais: CredenciaisProvedor;
+    }
   | { readonly tipo: 'sem_conexao' }
   | { readonly tipo: 'credenciais_recusadas' }
   | { readonly tipo: 'indisponivel' };
@@ -33,31 +42,31 @@ const INDISPONIVEL: ResultadoCredenciais = { tipo: 'indisponivel' };
 export class ServicoCredenciaisPix {
   constructor(
     private readonly conexaoLoja: ConexaoPixLoja,
-    private readonly provedor: ProvedorPix,
+    private readonly catalogo: CatalogoProvedoresPix,
     private readonly cifrador: Cifrador,
     private readonly relogio: Relogio,
   ) {}
 
   /**
-   * Com `idContaDoPagamento`, só serve se a conexão atual é dessa conta (seção 11.15, item 5);
-   * sem ele (a cobrança de um pedido novo), serve a conta conectada.
+   * Com `contaDoPagamento`, só serve se a conexão atual é dessa conta, no mesmo provedor (seção
+   * 11.15, item 5; S5-2); sem ela (a cobrança de um pedido novo), serve a conta conectada.
    */
   async obter(
     tenantId: TenantId,
-    idContaDoPagamento?: string,
+    contaDoPagamento?: ContaPix,
   ): Promise<ResultadoCredenciais> {
     const conexao = await this.conexaoLoja.obter(tenantId);
     if (conexao === null) return SEM_CONEXAO;
     if (
-      idContaDoPagamento !== undefined &&
-      !credenciaisServemAoPagamento(conexao.idConta, idContaDoPagamento)
+      contaDoPagamento !== undefined &&
+      !credenciaisServemAoPagamento(conexao, contaDoPagamento)
     ) {
       return SEM_CONEXAO;
     }
     if (conexao.credenciaisRecusadasEm !== null) return RECUSADAS;
     const credenciais = decifrarCredenciais(this.cifrador, conexao);
     if (!precisaRenovar(credenciais.expiraEm, this.relogio.agora())) {
-      return { tipo: 'validas', credenciais };
+      return { tipo: 'validas', provedor: conexao.provedor, credenciais };
     }
     return this.renovar(tenantId, conexao, credenciais);
   }
@@ -68,9 +77,9 @@ export class ServicoCredenciaisPix {
     atuais: CredenciaisProvedor,
   ): Promise<ResultadoCredenciais> {
     try {
-      const renovadas = await this.provedor.renovarCredenciais(
-        atuais.tokenRenovacao,
-      );
+      const renovadas = await this.catalogo
+        .obter(conexao.provedor)
+        .renovarCredenciais(atuais.tokenRenovacao);
       const novas = { ...atuais, ...renovadas };
       const gravou = await this.conexaoLoja.trocarCredenciais(
         tenantId,
@@ -78,7 +87,7 @@ export class ServicoCredenciaisPix {
         cifrarTokens(this.cifrador, novas),
       );
       return gravou
-        ? { tipo: 'validas', credenciais: novas }
+        ? { tipo: 'validas', provedor: conexao.provedor, credenciais: novas }
         : this.jaRenovadas(tenantId);
     } catch (erro) {
       if (erro instanceof ProvedorIndisponivel) return INDISPONIVEL;
@@ -98,6 +107,7 @@ export class ServicoCredenciaisPix {
     if (conexao === null) return SEM_CONEXAO;
     return {
       tipo: 'validas',
+      provedor: conexao.provedor,
       credenciais: decifrarCredenciais(this.cifrador, conexao),
     };
   }

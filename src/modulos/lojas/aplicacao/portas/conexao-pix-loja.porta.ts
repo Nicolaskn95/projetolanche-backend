@@ -1,3 +1,4 @@
+import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { ConexaoPix } from '../../dominio/conexao-pix';
 
@@ -30,11 +31,15 @@ export interface ConexaoPixLoja {
   ): Promise<boolean>;
   /**
    * Dentro da unidade de trabalho do pedido PIX: soma 1 em `provedorPix.pedidosGravados` só se a
-   * loja ainda está conectada com a conta `idConta`. A escrita no documento da loja serializa a
+   * loja ainda está conectada com a conta `idConta` desse `provedor` (S5-2). A escrita no documento da loja serializa a
    * criação com a desconexão (seção 11.15, "Corrida com a criação do pedido PIX"). `false`: a loja
    * desconectou ou trocou de conta.
    */
-  reservarParaPedido(tenantId: TenantId, idConta: string): Promise<boolean>;
+  reservarParaPedido(
+    tenantId: TenantId,
+    provedor: ProvedorPix,
+    idConta: string,
+  ): Promise<boolean>;
   /**
    * Dentro da unidade de trabalho da desconexão: grava `provedorPix` `null`, apagando as
    * credenciais cifradas (E3-6 (b)). Escreve o mesmo documento que `reservarParaPedido`, o que

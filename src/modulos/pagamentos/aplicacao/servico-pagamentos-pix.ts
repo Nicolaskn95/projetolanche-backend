@@ -24,11 +24,11 @@ import type {
   PedidoDeCobranca,
   ResultadoEstorno,
 } from './portas/pagamentos-pix.porta';
+import type { CatalogoProvedoresPix } from './portas/catalogo-provedores-pix.porta';
 import {
   CredenciaisRecusadas,
   ProvedorIndisponivel,
   type CredenciaisProvedor,
-  type ProvedorPix,
 } from './portas/provedor-pix.porta';
 import type {
   PagamentoDaNotificacao,
@@ -47,7 +47,7 @@ const SEM_CREDENCIAIS: ConsultaNoProvedor = { tipo: 'sem_credenciais' };
 export class ServicoPagamentosPix implements PagamentosPix {
   constructor(
     private readonly credenciais: Pick<ServicoCredenciaisPix, 'obter'>,
-    private readonly provedor: ProvedorPix,
+    private readonly catalogo: CatalogoProvedoresPix,
     private readonly conexaoLoja: ConexaoPixLoja,
     private readonly repositorio: RepositorioPagamentos,
     private readonly relogio: Relogio,
@@ -61,7 +61,11 @@ export class ServicoPagamentosPix implements PagamentosPix {
     if (resultado.tipo === 'indisponivel') throw cobrancaPixIndisponivel();
     if (resultado.tipo !== 'validas') throw pixIndisponivel();
     try {
-      return await this.cobrar(resultado.credenciais, pedido);
+      return await this.cobrar(
+        resultado.provedor,
+        resultado.credenciais,
+        pedido,
+      );
     } catch (erro) {
       if (erro instanceof ProvedorIndisponivel) throw cobrancaPixIndisponivel();
       if (!(erro instanceof CredenciaisRecusadas)) throw erro;
@@ -76,7 +80,11 @@ export class ServicoPagamentosPix implements PagamentosPix {
     pagamento: PagamentoPixNovo,
   ): Promise<boolean> {
     if (
-      !(await this.conexaoLoja.reservarParaPedido(tenantId, pagamento.idConta))
+      !(await this.conexaoLoja.reservarParaPedido(
+        tenantId,
+        pagamento.provedor,
+        pagamento.idConta,
+      ))
     ) {
       return false;
     }
@@ -122,16 +130,19 @@ export class ServicoPagamentosPix implements PagamentosPix {
   async consultarNoProvedor(
     tenantId: TenantId,
     idExterno: string,
+    provedor: NomeProvedorPix,
     idConta: string,
   ): Promise<ConsultaNoProvedor> {
-    const resultado = await this.credenciais.obter(tenantId, idConta);
+    const resultado = await this.credenciais.obter(tenantId, {
+      provedor,
+      idConta,
+    });
     if (resultado.tipo === 'indisponivel') throw new ProvedorIndisponivel();
     if (resultado.tipo !== 'validas') return SEM_CREDENCIAIS;
     try {
-      const consultado = await this.provedor.consultarPagamento(
-        resultado.credenciais.tokenAcesso,
-        idExterno,
-      );
+      const consultado = await this.catalogo
+        .obter(provedor)
+        .consultarPagamento(resultado.credenciais.tokenAcesso, idExterno);
       return { tipo: 'consultado', consultado };
     } catch (erro) {
       if (!(erro instanceof CredenciaisRecusadas)) throw erro;
@@ -144,17 +155,23 @@ export class ServicoPagamentosPix implements PagamentosPix {
     tenantId: TenantId,
     pagamentoId: string,
     idExterno: string,
+    provedor: NomeProvedorPix,
     idConta: string,
   ): Promise<ResultadoEstorno> {
-    const resultado = await this.credenciais.obter(tenantId, idConta);
+    const resultado = await this.credenciais.obter(tenantId, {
+      provedor,
+      idConta,
+    });
     if (resultado.tipo === 'indisponivel') throw new ProvedorIndisponivel();
     if (resultado.tipo !== 'validas') return { tipo: 'sem_credenciais' };
     try {
-      await this.provedor.estornar(
-        resultado.credenciais.tokenAcesso,
-        idExterno,
-        chaveIdempotenciaEstorno(pagamentoId),
-      );
+      await this.catalogo
+        .obter(provedor)
+        .estornar(
+          resultado.credenciais.tokenAcesso,
+          idExterno,
+          chaveIdempotenciaEstorno(pagamentoId),
+        );
       return { tipo: 'estornado' };
     } catch (erro) {
       if (!(erro instanceof CredenciaisRecusadas)) throw erro;
@@ -179,17 +196,20 @@ export class ServicoPagamentosPix implements PagamentosPix {
   }
 
   private async cobrar(
+    provedor: NomeProvedorPix,
     { idConta, tokenAcesso }: CredenciaisProvedor,
     { valor, descricao, chaveIdempotencia }: PedidoDeCobranca,
   ): Promise<CobrancaGerada> {
     const expiraEm = expiracaoDaCobranca(this.relogio.agora());
-    const cobranca = await this.provedor.criarCobranca(tokenAcesso, {
-      valor,
-      descricao,
-      referencia: chaveIdempotencia,
-      chaveIdempotencia: chaveIdempotenciaCobranca(chaveIdempotencia, valor),
-      expiraEm,
-    });
-    return { provedor: this.provedor.nome, idConta, ...cobranca, expiraEm };
+    const cobranca = await this.catalogo
+      .obter(provedor)
+      .criarCobranca(tokenAcesso, {
+        valor,
+        descricao,
+        referencia: chaveIdempotencia,
+        chaveIdempotencia: chaveIdempotenciaCobranca(chaveIdempotencia, valor),
+        expiraEm,
+      });
+    return { provedor, idConta, ...cobranca, expiraEm };
   }
 }

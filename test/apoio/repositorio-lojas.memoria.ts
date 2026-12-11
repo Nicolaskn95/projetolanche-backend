@@ -1,3 +1,4 @@
+import type { ProvedorPix } from '../../src/contratos';
 import {
   tenantIdDe,
   type TenantId,
@@ -151,9 +152,15 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
   /** Como o `$inc` condicionado ao `idConta`: a contagem fica em `pedidosGravados`. */
   readonly pedidosGravados = new Map<TenantId, number>();
 
-  reservarParaPedido(tenantId: TenantId, idConta: string): Promise<boolean> {
+  reservarParaPedido(
+    tenantId: TenantId,
+    provedor: ProvedorPix,
+    idConta: string,
+  ): Promise<boolean> {
     const atual = this.lojas.find((loja) => loja.id === tenantId)?.provedorPix;
-    if (atual?.idConta !== idConta) return Promise.resolve(false);
+    if (atual?.provedor !== provedor || atual.idConta !== idConta) {
+      return Promise.resolve(false);
+    }
     this.pedidosGravados.set(
       tenantId,
       (this.pedidosGravados.get(tenantId) ?? 0) + 1,

@@ -14,6 +14,7 @@ import {
   NotificadorPedidosMemoria,
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
+import { catalogoCom } from '../../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
@@ -92,8 +93,13 @@ describe('job estornar-pagamento (seção 11.19; RF26, RNF02, RNF14)', () => {
       CONFIGURACAO_TESTE.criptografiaChaveCredenciais,
     );
     const servico = new ServicoPagamentosPix(
-      new ServicoCredenciaisPix(lojas, provedor, cifrador, relogio),
-      provedor,
+      new ServicoCredenciaisPix(
+        lojas,
+        catalogoCom(provedor),
+        cifrador,
+        relogio,
+      ),
+      catalogoCom(provedor),
       lojas,
       pagamentos,
       relogio,

@@ -43,7 +43,8 @@ import {
   CONEXAO_PIX_LOJA,
   type ConexaoPixLoja,
 } from '../../../../../../src/modulos/lojas/aplicacao/portas/conexao-pix-loja.porta';
-import { PROVEDOR_PIX } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
+import { CATALOGO_PROVEDORES_PIX } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/catalogo-provedores-pix.porta';
+import { CatalogoProvedoresPixFixo } from '../../../../../../src/modulos/pagamentos/infraestrutura/saida/catalogo-provedores-pix.fixo';
 import {
   REPOSITORIO_PAGAMENTOS,
   type RepositorioPagamentos,
@@ -241,12 +242,14 @@ describe('pedido com PIX (aplicação inteira, MongoDB, Redis e Mercado Pago sim
     };
     app = await subirAplicacao(configuracao, relogio, [
       [
-        PROVEDOR_PIX,
-        new ProvedorPixMercadoPago(
-          configuracao.mercadoPago,
-          relogio,
-          TEMPO_LIMITE_TESTE_MS,
-        ),
+        CATALOGO_PROVEDORES_PIX,
+        new CatalogoProvedoresPixFixo([
+          new ProvedorPixMercadoPago(
+            configuracao.mercadoPago,
+            relogio,
+            TEMPO_LIMITE_TESTE_MS,
+          ),
+        ]),
       ],
     ]);
     painel = clientePainel(app);

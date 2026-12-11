@@ -1,3 +1,4 @@
+import type { ProvedorPix as NomeProvedorPix } from '../../src/contratos';
 import type {
   Cobranca,
   CredenciaisProvedor,
@@ -10,12 +11,14 @@ import type {
 } from '../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 
 /**
- * Provedor PIX falso para os casos de uso: a conexão OAuth e a renovação respondem o que o teste
+ * Provedor PIX falso para os casos de uso, com o nome que o teste escolher (`mercado_pago` ou
+ * `pagbank`); cada instância registra as próprias chamadas. A conexão OAuth: a conexão OAuth e a renovação respondem o que o teste
  * põe em `aoTrocarCodigo` e `aoRenovar`; a cobrança, o que ele põe em `aoCobrar`, guardando cada
  * pedido de cobrança com o token usado. A consulta e a validação da notificação respondem o que o teste põe em `aoConsultar` e `aoValidar`.
  */
 export class ProvedorPixFalso implements ProvedorPix {
-  readonly nome = 'mercado_pago';
+  constructor(readonly nome: NomeProvedorPix = 'mercado_pago') {}
+
   readonly codigosTrocados: { codigo: string; urlRetorno: string }[] = [];
   renovacoes = 0;
   readonly cobrancas: { tokenAcesso: string; cobranca: NovaCobranca }[] = [];
@@ -34,7 +37,10 @@ export class ProvedorPixFalso implements ProvedorPix {
   aoRenovar: (tokenRenovacao: string) => Promise<CredenciaisRenovadas> = () =>
     Promise.reject(new Error('renovação não prevista'));
 
+  readonly estadosAutorizados: string[] = [];
+
   montarUrlAutorizacao(estado: string, urlRetorno: string): string {
+    this.estadosAutorizados.push(estado);
     const url = new URL('https://auth.provedor.teste/autorizar');
     url.searchParams.set('state', estado);
     url.searchParams.set('redirect_uri', urlRetorno);
@@ -93,8 +99,10 @@ export class ProvedorPixFalso implements ProvedorPix {
   readonly notificacoes: RequisicaoNotificacao[] = [];
   aoValidar: () => NotificacaoValidada = () => ({ tipo: 'invalida' });
 
-  validarNotificacao(requisicao: RequisicaoNotificacao): NotificacaoValidada {
+  validarNotificacao(
+    requisicao: RequisicaoNotificacao,
+  ): Promise<NotificacaoValidada> {
     this.notificacoes.push(requisicao);
-    return this.aoValidar();
+    return Promise.resolve(this.aoValidar());
   }
 }

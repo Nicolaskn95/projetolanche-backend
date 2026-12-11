@@ -39,6 +39,8 @@ export type {
 export interface RequisicaoNotificacao {
   readonly cabecalhos: Readonly<Record<string, string | string[] | undefined>>;
   readonly consulta: Readonly<Record<string, unknown>>;
+  /** Os bytes exatos do corpo, para a assinatura que o cobre (seção 11.17); nunca vão para o log (RNF13). */
+  readonly corpoBruto: Uint8Array;
 }
 
 export type NotificacaoValidada =
@@ -104,7 +106,7 @@ export interface ProvedorPix {
     idExterno: string,
     chaveIdempotencia: string,
   ): Promise<void>;
-  validarNotificacao(requisicao: RequisicaoNotificacao): NotificacaoValidada;
+  validarNotificacao(
+    requisicao: RequisicaoNotificacao,
+  ): Promise<NotificacaoValidada>;
 }
-
-export const PROVEDOR_PIX = Symbol('PROVEDOR_PIX');

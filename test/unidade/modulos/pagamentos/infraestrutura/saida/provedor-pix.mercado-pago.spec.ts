@@ -14,6 +14,7 @@ import {
   CredenciaisRecusadas,
   EstornoRecusado,
   ProvedorIndisponivel,
+  type RequisicaoNotificacao,
 } from '../../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 import { ProvedorPixMercadoPago } from '../../../../../../src/modulos/pagamentos/infraestrutura/saida/provedor-pix.mercado-pago';
 
@@ -528,12 +529,17 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
 
   describe('validarNotificacao (RNF08)', () => {
     const segredo = CONFIGURACAO_TESTE.mercadoPago.segredoWebhook;
+    const validar = (requisicao: Omit<RequisicaoNotificacao, 'corpoBruto'>) =>
+      provedor.validarNotificacao({
+        ...requisicao,
+        corpoBruto: Buffer.alloc(0),
+      });
     const assinar = (id: string, req: string, ts: string) =>
       `ts=${ts},v1=${createHmac('sha256', segredo).update(`id:${id};request-id:${req};ts:${ts};`).digest('hex')}`;
 
-    it('assinatura certa de pagamento: devolve o idExterno', () => {
+    it('assinatura certa de pagamento: devolve o idExterno', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: {
             'x-signature': assinar('55', 'r1', '1'),
             'x-request-id': 'r1',
@@ -543,9 +549,9 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       ).toEqual({ tipo: 'pagamento', idExterno: '55' });
     });
 
-    it('assinatura certa de outro tipo de notificação: ignorar', () => {
+    it('assinatura certa de outro tipo de notificação: ignorar', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: {
             'x-signature': assinar('55', 'r1', '1'),
             'x-request-id': 'r1',
@@ -555,18 +561,18 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       ).toEqual({ tipo: 'ignorar' });
     });
 
-    it('aviso IPN legado (topic, sem data.id): ignorar, mesmo sem assinatura', () => {
+    it('aviso IPN legado (topic, sem data.id): ignorar, mesmo sem assinatura', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: { 'x-signature': 'ts=1,v1=abc' },
           consulta: { id: '55', topic: 'payment' },
         }),
       ).toEqual({ tipo: 'ignorar' });
     });
 
-    it('notificação de pagamento antiga (type=payment): ignorar', () => {
+    it('notificação de pagamento antiga (type=payment): ignorar', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: {
             'x-signature': assinar('55', 'r1', '1'),
             'x-request-id': 'r1',
@@ -576,9 +582,9 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       ).toEqual({ tipo: 'ignorar' });
     });
 
-    it('data.id alfanumérico da order em maiúsculas: assinado em minúsculas (documentação)', () => {
+    it('data.id alfanumérico da order em maiúsculas: assinado em minúsculas (documentação)', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: {
             'x-signature': assinar('ord01abc', 'r1', '1'),
             'x-request-id': 'r1',
@@ -588,9 +594,9 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       ).toEqual({ tipo: 'pagamento', idExterno: 'ORD01ABC' });
     });
 
-    it('sem o tipo na query: ignorar', () => {
+    it('sem o tipo na query: ignorar', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: {
             'x-signature': assinar('55', 'r1', '1'),
             'x-request-id': 'r1',
@@ -619,9 +625,9 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       ],
     ])(
       '%s: inválida, mesmo sendo de outro tipo',
-      (_caso, cabecalhos, consulta) => {
+      async (_caso, cabecalhos, consulta) => {
         expect(
-          provedor.validarNotificacao({
+          await validar({
             cabecalhos,
             consulta: { ...consulta, type: 'merchant_order' },
           }),
@@ -629,9 +635,9 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       },
     );
 
-    it('aceita cabeçalho e query repetidos, usando o primeiro valor', () => {
+    it('aceita cabeçalho e query repetidos, usando o primeiro valor', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: {
             'x-signature': [assinar('55', 'r1', '1')],
             'x-request-id': ['r1'],
@@ -641,9 +647,9 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       ).toEqual({ tipo: 'pagamento', idExterno: '55' });
     });
 
-    it('valor que não é texto na query: inválida', () => {
+    it('valor que não é texto na query: inválida', async () => {
       expect(
-        provedor.validarNotificacao({
+        await validar({
           cabecalhos: {
             'x-signature': assinar('55', 'r1', '1'),
             'x-request-id': 'r1',

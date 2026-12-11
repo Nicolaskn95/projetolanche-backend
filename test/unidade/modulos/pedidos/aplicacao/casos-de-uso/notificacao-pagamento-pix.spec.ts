@@ -18,6 +18,7 @@ import {
 } from '../../../../../apoio/pedidos-em-memoria';
 import { AgendadorMensagensMemoria } from '../../../../../apoio/agendador-mensagens.memoria';
 import { AgendadorPixMemoria } from '../../../../../apoio/agendador-pix.memoria';
+import { catalogoCom } from '../../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
@@ -111,11 +112,11 @@ describe('confirmação do pagamento PIX (seção 11.17; RF10, seção 5.4, RNF1
     const servico = new ServicoPagamentosPix(
       new ServicoCredenciaisPix(
         lojas,
-        provedor,
+        catalogoCom(provedor),
         new CifradorAesGcm(CONFIGURACAO_TESTE.criptografiaChaveCredenciais),
         relogio,
       ),
-      provedor,
+      catalogoCom(provedor),
       lojas,
       pagamentos,
       relogio,

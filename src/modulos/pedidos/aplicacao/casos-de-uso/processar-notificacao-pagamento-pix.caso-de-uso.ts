@@ -85,6 +85,7 @@ export class ProcessarNotificacaoPagamentoPix {
     const consulta = await this.pagamentos.consultarNoProvedor(
       tenantId,
       pagamento.idExterno,
+      pagamento.provedor,
       pagamento.idConta,
     );
     const alerta = { tenantId, numeroPedido: pedido.numero };

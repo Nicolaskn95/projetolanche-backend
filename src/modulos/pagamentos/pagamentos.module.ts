@@ -53,9 +53,9 @@ import {
 } from './aplicacao/portas/fila-notificacoes-pix.porta';
 import { PAGAMENTOS_PIX } from './aplicacao/portas/pagamentos-pix.porta';
 import {
-  PROVEDOR_PIX,
-  type ProvedorPix,
-} from './aplicacao/portas/provedor-pix.porta';
+  CATALOGO_PROVEDORES_PIX,
+  type CatalogoProvedoresPix,
+} from './aplicacao/portas/catalogo-provedores-pix.porta';
 import {
   REPOSITORIO_ESTADOS_CONEXAO_PIX,
   type RepositorioEstadosConexaoPix,
@@ -67,6 +67,7 @@ import {
 import { ServicoCredenciaisPix } from './aplicacao/servico-credenciais-pix';
 import { ServicoPagamentosPix } from './aplicacao/servico-pagamentos-pix';
 import { urlRetornoConexaoPix } from './aplicacao/url-retorno-conexao-pix';
+import { CatalogoProvedoresPixFixo } from './infraestrutura/saida/catalogo-provedores-pix.fixo';
 import { ProvedorPixControlador } from './infraestrutura/entrada/provedor-pix.controlador';
 import { WebhookPixControlador } from './infraestrutura/entrada/webhook-pix.controlador';
 import { FilaNotificacoesPixBullmq } from './infraestrutura/saida/fila-notificacoes-pix.bullmq';
@@ -117,15 +118,19 @@ const urlRetorno = (configuracao: Configuracao) =>
     { provide: FILA_NOTIFICACOES_PIX, useClass: FilaNotificacoesPixBullmq },
     {
       provide: ReceberNotificacaoPix,
-      inject: [PROVEDOR_PIX, FILA_NOTIFICACOES_PIX],
-      useFactory: (provedor: ProvedorPix, fila: FilaNotificacoesPix) =>
-        new ReceberNotificacaoPix(provedor, fila),
+      inject: [CATALOGO_PROVEDORES_PIX, FILA_NOTIFICACOES_PIX],
+      useFactory: (
+        catalogo: CatalogoProvedoresPix,
+        fila: FilaNotificacoesPix,
+      ) => new ReceberNotificacaoPix(catalogo, fila),
     },
     {
-      provide: PROVEDOR_PIX,
+      provide: CATALOGO_PROVEDORES_PIX,
       inject: [CONFIGURACAO, RELOGIO],
       useFactory: (configuracao: Configuracao, relogio: Relogio) =>
-        new ProvedorPixMercadoPago(configuracao.mercadoPago, relogio),
+        new CatalogoProvedoresPixFixo([
+          new ProvedorPixMercadoPago(configuracao.mercadoPago, relogio),
+        ]),
     },
     provedorRepositorio(
       REPOSITORIO_ESTADOS_CONEXAO_PIX,
@@ -181,7 +186,7 @@ const urlRetorno = (configuracao: Configuracao) =>
       inject: [
         REPOSITORIO_ESTADOS_CONEXAO_PIX,
         TOKENS_ALEATORIOS,
-        PROVEDOR_PIX,
+        CATALOGO_PROVEDORES_PIX,
         RELOGIO,
         CONFIGURACAO,
         CONFIGURACAO_PIX_PARA_CHECKOUT,
@@ -189,7 +194,7 @@ const urlRetorno = (configuracao: Configuracao) =>
       useFactory: (
         estados: RepositorioEstadosConexaoPix,
         tokens: TokensAleatorios,
-        provedor: ProvedorPix,
+        catalogo: CatalogoProvedoresPix,
         relogio: Relogio,
         configuracao: Configuracao,
         configuracaoPix: ConfiguracaoPixParaCheckout,
@@ -197,7 +202,7 @@ const urlRetorno = (configuracao: Configuracao) =>
         new IniciarConexaoProvedorPix(
           estados,
           tokens,
-          provedor,
+          catalogo,
           relogio,
           urlRetorno(configuracao),
           configuracaoPix,
@@ -207,7 +212,7 @@ const urlRetorno = (configuracao: Configuracao) =>
       provide: ConcluirConexaoProvedorPix,
       inject: [
         REPOSITORIO_ESTADOS_CONEXAO_PIX,
-        PROVEDOR_PIX,
+        CATALOGO_PROVEDORES_PIX,
         CONEXAO_PIX_LOJA,
         CIFRADOR,
         RELOGIO,
@@ -216,7 +221,7 @@ const urlRetorno = (configuracao: Configuracao) =>
       ],
       useFactory: (
         estados: RepositorioEstadosConexaoPix,
-        provedor: ProvedorPix,
+        catalogo: CatalogoProvedoresPix,
         conexaoLoja: ConexaoPixLoja,
         cifrador: Cifrador,
         relogio: Relogio,
@@ -225,7 +230,7 @@ const urlRetorno = (configuracao: Configuracao) =>
       ) =>
         new ConcluirConexaoProvedorPix(
           estados,
-          provedor,
+          catalogo,
           conexaoLoja,
           cifrador,
           relogio,
@@ -235,33 +240,33 @@ const urlRetorno = (configuracao: Configuracao) =>
     },
     {
       provide: ServicoCredenciaisPix,
-      inject: [CONEXAO_PIX_LOJA, PROVEDOR_PIX, CIFRADOR, RELOGIO],
+      inject: [CONEXAO_PIX_LOJA, CATALOGO_PROVEDORES_PIX, CIFRADOR, RELOGIO],
       useFactory: (
         conexaoLoja: ConexaoPixLoja,
-        provedor: ProvedorPix,
+        catalogo: CatalogoProvedoresPix,
         cifrador: Cifrador,
         relogio: Relogio,
-      ) => new ServicoCredenciaisPix(conexaoLoja, provedor, cifrador, relogio),
+      ) => new ServicoCredenciaisPix(conexaoLoja, catalogo, cifrador, relogio),
     },
     {
       provide: PAGAMENTOS_PIX,
       inject: [
         ServicoCredenciaisPix,
-        PROVEDOR_PIX,
+        CATALOGO_PROVEDORES_PIX,
         CONEXAO_PIX_LOJA,
         REPOSITORIO_PAGAMENTOS,
         RELOGIO,
       ],
       useFactory: (
         credenciais: ServicoCredenciaisPix,
-        provedor: ProvedorPix,
+        catalogo: CatalogoProvedoresPix,
         conexaoLoja: ConexaoPixLoja,
         repositorio: RepositorioPagamentos,
         relogio: Relogio,
       ) =>
         new ServicoPagamentosPix(
           credenciais,
-          provedor,
+          catalogo,
           conexaoLoja,
           repositorio,
           relogio,
@@ -269,7 +274,7 @@ const urlRetorno = (configuracao: Configuracao) =>
     },
   ],
   exports: [
-    PROVEDOR_PIX,
+    CATALOGO_PROVEDORES_PIX,
     ServicoCredenciaisPix,
     PAGAMENTOS_PIX,
     CONFIGURACAO_PIX_PARA_CHECKOUT,

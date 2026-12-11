@@ -1,3 +1,4 @@
+import type { ProvedorPix } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 
 /**
@@ -5,12 +6,27 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
  * SHA-256 do estado (RNF08).
  */
 export interface RepositorioEstadosConexaoPix {
-  criar(tenantId: TenantId, estado: string, expiraEm: Date): Promise<void>;
+  /** `provedor`: o da configuração da plataforma quando a conexão começou (seção 12.13, S5-1). */
+  criar(
+    tenantId: TenantId,
+    estado: string,
+    provedor: ProvedorPix,
+    expiraEm: Date,
+  ): Promise<void>;
   /**
-   * Apaga e confere numa operação só: `true` se o estado era dessa loja e ainda valia em
-   * `agora`. Qualquer outro caso (outra loja, vencido, já usado, inventado) é `false`.
+   * Apaga e confere numa operação só: o estado dessa loja que ainda valia em `agora`, com o
+   * provedor gravado (`undefined` no estado de antes de haver mais de um provedor). Qualquer outro
+   * caso (outra loja, vencido, já usado, inventado) é `null`.
    */
-  consumir(tenantId: TenantId, estado: string, agora: Date): Promise<boolean>;
+  consumir(
+    tenantId: TenantId,
+    estado: string,
+    agora: Date,
+  ): Promise<EstadoConsumido | null>;
+}
+
+export interface EstadoConsumido {
+  readonly provedor: ProvedorPix | undefined;
 }
 
 export const REPOSITORIO_ESTADOS_CONEXAO_PIX = Symbol(

@@ -9,6 +9,7 @@ import {
   ProvedorIndisponivel,
 } from '../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 import { CONFIGURACAO_TESTE } from '../../../../apoio/configuracao-teste';
+import { catalogoCom } from '../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../apoio/provedor-pix.falso';
 import { RelogioFixo } from '../../../../apoio/relogio.fixo';
 import { RepositorioEstadosConexaoPixMemoria } from '../../../../apoio/repositorio-estados-conexao-pix.memoria';
@@ -59,14 +60,14 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
     iniciar = new IniciarConexaoProvedorPix(
       estados,
       { gerar: () => sorteados.shift()! },
-      provedor,
+      catalogoCom(provedor),
       relogio,
       URL_RETORNO,
       configuracao,
     );
     concluir = new ConcluirConexaoProvedorPix(
       estados,
-      provedor,
+      catalogoCom(provedor),
       lojas,
       cifrador,
       relogio,
@@ -91,6 +92,7 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
         {
           tenantId: ANA,
           estado: 'estado-a',
+          provedor: 'mercado_pago',
           expiraEm: new Date(relogio.agora().getTime() + 10 * MINUTO),
         },
       ]);

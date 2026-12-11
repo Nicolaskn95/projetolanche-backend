@@ -407,18 +407,29 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
       ).toBeNull();
     });
 
-    it('seção 11.15: reservar para o pedido soma 1 em pedidosGravados só com a mesma conta', async () => {
+    it('seção 11.15: reservar para o pedido soma 1 em pedidosGravados só com a mesma conta no mesmo provedor (S5-2)', async () => {
       const { ana } = await duasLojas();
       const contagem = async () =>
         (await modelo.findById(ana).lean())?.provedorPix as
           (ConexaoPix & { pedidosGravados?: number }) | null;
-      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(false);
+      expect(
+        await repositorio.reservarParaPedido(ana, 'mercado_pago', '123'),
+      ).toBe(false);
       await repositorio.salvar(ana, CONEXAO);
       expect((await contagem())?.pedidosGravados).toBeUndefined();
 
-      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(true);
-      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(true);
-      expect(await repositorio.reservarParaPedido(ana, '456')).toBe(false);
+      expect(
+        await repositorio.reservarParaPedido(ana, 'mercado_pago', '123'),
+      ).toBe(true);
+      expect(
+        await repositorio.reservarParaPedido(ana, 'mercado_pago', '123'),
+      ).toBe(true);
+      expect(
+        await repositorio.reservarParaPedido(ana, 'mercado_pago', '456'),
+      ).toBe(false);
+      expect(await repositorio.reservarParaPedido(ana, 'pagbank', '123')).toBe(
+        false,
+      );
 
       expect((await contagem())?.pedidosGravados).toBe(2);
     });
@@ -427,7 +438,7 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
       const { ana, beto } = await duasLojas();
       await repositorio.salvar(ana, CONEXAO);
       await repositorio.salvar(beto, CONEXAO);
-      await repositorio.reservarParaPedido(ana, '123');
+      await repositorio.reservarParaPedido(ana, 'mercado_pago', '123');
 
       await repositorio.remover(ana);
       await repositorio.remover(ana);
@@ -435,14 +446,18 @@ describe('RepositorioLojasMongodb (MongoDB de teste)', () => {
       expect((await modelo.findById(ana).lean())?.provedorPix).toBeNull();
       expect(await repositorio.obter(ana)).toBeNull();
       expect(await repositorio.obter(beto)).toEqual(CONEXAO);
-      expect(await repositorio.reservarParaPedido(ana, '123')).toBe(false);
+      expect(
+        await repositorio.reservarParaPedido(ana, 'mercado_pago', '123'),
+      ).toBe(false);
     });
 
     it('isolamento (RNF14): reservar com o tenantId de outra loja não mexe na conexão dela', async () => {
       const { ana, beto } = await duasLojas();
       await repositorio.salvar(ana, CONEXAO);
 
-      expect(await repositorio.reservarParaPedido(beto, '123')).toBe(false);
+      expect(
+        await repositorio.reservarParaPedido(beto, 'mercado_pago', '123'),
+      ).toBe(false);
       expect(
         (await modelo.findById(ana).lean())?.provedorPix,
       ).not.toHaveProperty('pedidosGravados');

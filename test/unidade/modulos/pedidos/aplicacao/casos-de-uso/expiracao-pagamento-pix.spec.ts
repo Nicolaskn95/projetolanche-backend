@@ -20,6 +20,7 @@ import {
   NotificadorPedidosMemoria,
   RepositorioPedidosMemoria,
 } from '../../../../../apoio/pedidos-em-memoria';
+import { catalogoCom } from '../../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../../apoio/provedor-pix.falso';
 import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 import { RepositorioLojasMemoria } from '../../../../../apoio/repositorio-lojas.memoria';
@@ -114,11 +115,11 @@ describe('expiração do PIX e varredura (seção 11.18; seção 5.4, RNF14)', (
     servico = new ServicoPagamentosPix(
       new ServicoCredenciaisPix(
         lojas,
-        provedor,
+        catalogoCom(provedor),
         new CifradorAesGcm(CONFIGURACAO_TESTE.criptografiaChaveCredenciais),
         relogio,
       ),
-      provedor,
+      catalogoCom(provedor),
       lojas,
       pagamentos,
       relogio,
