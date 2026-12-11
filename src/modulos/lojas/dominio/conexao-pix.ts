@@ -45,3 +45,20 @@ export function pixDisponivel(
     conexao.provedor === configuracao.provedor
   );
 }
+
+/** A definição de PIX da plataforma com o que o checkout precisa saber do provedor dela (R5-5). */
+export type ConfiguracaoPixDoCheckout = ConfiguracaoPixPlataforma & {
+  /** O adaptador do provedor da plataforma pede o CPF do pagador (`ProvedorPix.exigeCpfPagador`). */
+  readonly exigeCpfPagador: boolean;
+};
+
+/**
+ * O checkout pede o CPF só com o PIX disponível e o provedor da plataforma exigindo o CPF (R5-5);
+ * `pixDisponivel` já garante que é o provedor da conexão da loja, o mesmo que cria a cobrança.
+ */
+export function pixExigeCpf(
+  conexao: ConexaoPix | null,
+  configuracao: ConfiguracaoPixDoCheckout,
+): boolean {
+  return configuracao.exigeCpfPagador && pixDisponivel(conexao, configuracao);
+}

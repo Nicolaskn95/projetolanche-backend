@@ -22,6 +22,7 @@ import {
 import { RepositorioConfiguracaoPixMongodb } from './infraestrutura/saida/repositorio-configuracao-pix.mongodb';
 import { ConfiguracaoPixAdminControlador } from './infraestrutura/entrada/configuracao-pix-admin.controlador';
 import { ObterConfiguracaoPix } from './aplicacao/casos-de-uso/obter-configuracao-pix.caso-de-uso';
+import { ObterConfiguracaoPixDoCheckout } from './aplicacao/casos-de-uso/obter-configuracao-pix-do-checkout.caso-de-uso';
 import { SalvarConfiguracaoPix } from './aplicacao/casos-de-uso/salvar-configuracao-pix.caso-de-uso';
 import {
   CONFIGURACAO_PIX_PARA_CHECKOUT,
@@ -119,11 +120,16 @@ const urlRetorno = (configuracao: Configuracao) =>
     { provide: FILA_NOTIFICACOES_PIX, useClass: FilaNotificacoesPixBullmq },
     {
       provide: ReceberNotificacaoPix,
-      inject: [CATALOGO_PROVEDORES_PIX, FILA_NOTIFICACOES_PIX],
+      inject: [
+        CATALOGO_PROVEDORES_PIX,
+        FILA_NOTIFICACOES_PIX,
+        REPOSITORIO_PAGAMENTOS,
+      ],
       useFactory: (
         catalogo: CatalogoProvedoresPix,
         fila: FilaNotificacoesPix,
-      ) => new ReceberNotificacaoPix(catalogo, fila),
+        pagamentos: RepositorioPagamentos,
+      ) => new ReceberNotificacaoPix(catalogo, fila, pagamentos),
     },
     {
       provide: CATALOGO_PROVEDORES_PIX,
@@ -152,7 +158,11 @@ const urlRetorno = (configuracao: Configuracao) =>
     },
     {
       provide: CONFIGURACAO_PIX_PARA_CHECKOUT,
-      useExisting: ObterConfiguracaoPix,
+      inject: [ObterConfiguracaoPix, CATALOGO_PROVEDORES_PIX],
+      useFactory: (
+        configuracao: ObterConfiguracaoPix,
+        catalogo: CatalogoProvedoresPix,
+      ) => new ObterConfiguracaoPixDoCheckout(catalogo, configuracao),
     },
     {
       provide: SalvarConfiguracaoPix,

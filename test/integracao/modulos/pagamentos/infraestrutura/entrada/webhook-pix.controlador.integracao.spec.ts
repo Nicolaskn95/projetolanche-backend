@@ -420,28 +420,61 @@ describe('webhook do PIX e confirmação do pagamento (aplicação inteira, Mong
       });
     });
 
-    it('S5-1: a rota do PagBank existe e, sem adaptador, recusa toda notificação sem enfileirar nem ler o corpo para o log (RNF13)', async () => {
-      const lidos = espioes();
-      const enfileirar = jest.spyOn(filaNotificacoes, 'enfileirar');
-      const registros = (['log', 'warn', 'error'] as const).map((nivel) =>
-        jest.spyOn(Logger.prototype, nivel),
+    describe('PagBank sem assinatura: reconsulta (R5-6, S5-15)', () => {
+      const ID_PAGBANK = 'ORDE_00000000-0000-0000-0000-0000000000a1';
+      const enviarPagBank = (corpo: string) =>
+        request(app.getHttpServer())
+          .post('/api/webhooks/pix/pagbank')
+          .set('content-type', 'application/json')
+          .send(corpo);
+
+      it('id de pagamento registrado: 200 e enfileira { provedor: pagbank, idExterno }', async () => {
+        await repositorioPagamentos.inserir(ana, {
+          pedidoId: 'cccccccccccccccccccccccc',
+          provedor: 'pagbank',
+          idConta: 'ACCO_1',
+          idExterno: ID_PAGBANK,
+          copiaECola: 'copia',
+          expiraEm: new Date('2026-11-21T22:15:00.000Z'),
+          valor: COBRADO,
+        });
+        const enfileirar = jest
+          .spyOn(filaNotificacoes, 'enfileirar')
+          .mockResolvedValue();
+
+        const resposta = await enviarPagBank(`{"id":"${ID_PAGBANK}"}`);
+
+        expect(resposta.status).toBe(200);
+        expect(resposta.body).toEqual({ recebido: true });
+        expect(enfileirar).toHaveBeenCalledWith({
+          provedor: 'pagbank',
+          idExterno: ID_PAGBANK,
+        });
+      });
+
+      it.each([
+        ['id desconhecido', `{"id":"${ID_PAGBANK}"}`],
+        ['sem id', '{"reference_id":"x"}'],
+        ['corpo sem id de pedido do PagBank', '{"id":"nao-e-pedido"}'],
+      ])(
+        '%s: 200, sem job, sem consultar o PagBank e sem o id no log',
+        async (_caso, corpo) => {
+          const enfileirar = jest.spyOn(filaNotificacoes, 'enfileirar');
+          const registros = (['log', 'warn', 'error'] as const).map((nivel) =>
+            jest.spyOn(Logger.prototype, nivel),
+          );
+
+          const resposta = await enviarPagBank(corpo);
+
+          expect(resposta.status).toBe(200);
+          expect(resposta.body).toEqual({ recebido: true });
+          expect(enfileirar).not.toHaveBeenCalled();
+          expect(simulado.recebidas).toEqual([]);
+          expect(
+            JSON.stringify(registros.map((r) => r.mock.calls)),
+          ).not.toContain(ID_PAGBANK);
+        },
       );
-      const corpo = { id: 'ORDE_SEGREDO', reference_id: 'Maria da Silva' };
-
-      const resposta = await request(app.getHttpServer())
-        .post('/api/webhooks/pix/pagbank')
-        .set('x-payload-signature', 'qualquer')
-        .send(corpo);
-
-      const erro = erroDa(resposta, 401, 'ASSINATURA_WEBHOOK_INVALIDA');
-      expect(respostaErroSchema.parse(resposta.body)).toEqual(erro);
-      expect(enfileirar).not.toHaveBeenCalled();
-      expect(lidos.map((espiao) => espiao.mock.calls.length)).toEqual([
-        0, 0, 0, 0, 0,
-      ]);
-      const escrito = JSON.stringify(registros.map((r) => r.mock.calls));
-      expect(escrito).not.toContain('ORDE_SEGREDO');
-      expect(escrito).not.toContain('Maria da Silva');
     });
   });
 

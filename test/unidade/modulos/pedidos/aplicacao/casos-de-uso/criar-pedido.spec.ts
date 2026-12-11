@@ -153,7 +153,11 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     };
     configuracaoPix = {
       obter: () =>
-        Promise.resolve({ ativo: plataformaLigada, provedor: 'mercado_pago' }),
+        Promise.resolve({
+          ativo: plataformaLigada,
+          provedor: 'mercado_pago',
+          exigeCpfPagador: false,
+        }),
     };
     produtosDaLoja = new Map([[ana, [LANCHE]]]);
     produtosPedidos = [];
@@ -844,8 +848,40 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
           referencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
           chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7-3500',
           expiraEm: new Date('2026-11-20T22:30:00.000Z'),
+          cpfPagador: null,
         },
       ]);
+    });
+
+    describe('CPF do pagador (R5-5, S5-11)', () => {
+      const CPF = '52998224725';
+      const PIX_COM_CPF = { pagamento: { forma: 'pix', cpf: CPF } } as const;
+
+      it('provedor que exige: o CPF segue até a cobrança e não fica em nenhum pedido nem pagamento', async () => {
+        provedor.exigeCpfPagador = true;
+
+        await criar.executar('ana', entrada(PIX_COM_CPF));
+
+        expect(provedor.cobrancas[0].cobranca.cpfPagador).toBe(CPF);
+        expect(JSON.stringify(pedidos.pedidos)).not.toContain(CPF);
+        expect(JSON.stringify(pagamentos.pagamentos)).not.toContain(CPF);
+      });
+
+      it('provedor que exige e o CPF falta: CPF_PAGADOR_OBRIGATORIO, sem gravar nada', async () => {
+        provedor.exigeCpfPagador = true;
+
+        await expect(criar.executar('ana', entrada(PIX))).rejects.toMatchObject(
+          { codigo: 'CPF_PAGADOR_OBRIGATORIO' },
+        );
+        expect(pedidos.pedidos).toEqual([]);
+        expect(pagamentos.pagamentos).toEqual([]);
+      });
+
+      it('provedor que não exige: o CPF enviado não vai ao provedor', async () => {
+        await criar.executar('ana', entrada(PIX_COM_CPF));
+
+        expect(provedor.cobrancas[0].cobranca.cpfPagador).toBeNull();
+      });
     });
 
     it('seção 5.1: o pedido aguardando pagamento não gera mensagem', async () => {

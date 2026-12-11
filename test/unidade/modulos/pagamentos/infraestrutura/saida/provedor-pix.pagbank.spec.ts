@@ -179,11 +179,66 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
       );
       simulado.responder('GET', `/orders/${ID_PEDIDO}`, {
         status: 200,
-        corpo: { charges: [] },
+        corpo: { charges: [{ id: 'sem-valor' }] },
       });
       await expect(provedor.consultarPagamento('t', ID_PEDIDO)).rejects.toThrow(
         ProvedorIndisponivel,
       );
+    });
+
+    it('S5-14: pedido sem charges ou com lista vazia ainda não foi pago: pendente, valor 0', async () => {
+      consultaCom('pedido-sem-cobranca.json');
+      await expect(
+        provedor.consultarPagamento('t', ID_PEDIDO),
+      ).resolves.toEqual({ situacao: 'pendente', valor: 0 });
+      simulado.responder('GET', `/orders/${ID_PEDIDO}`, {
+        status: 200,
+        corpo: { id: ID_PEDIDO, charges: [] },
+      });
+      await expect(
+        provedor.consultarPagamento('t', ID_PEDIDO),
+      ).resolves.toEqual({ situacao: 'pendente', valor: 0 });
+    });
+
+    it('cobrança sem resumo de valores: pago vale o valor da cobrança e nada foi devolvido', async () => {
+      const cobranca = (status: string) => ({
+        id: ID_COBRANCA,
+        status,
+        amount: { value: 3500 },
+      });
+      simulado.responder('GET', `/orders/${ID_PEDIDO}`, {
+        status: 200,
+        corpo: { charges: [cobranca('PAID')] },
+      });
+      await expect(
+        provedor.consultarPagamento('t', ID_PEDIDO),
+      ).resolves.toEqual({ situacao: 'aprovado', valor: 3500 });
+      simulado.responder('GET', `/orders/${ID_PEDIDO}`, {
+        status: 200,
+        corpo: { charges: [cobranca('CANCELED')] },
+      });
+      await expect(
+        provedor.consultarPagamento('t', ID_PEDIDO),
+      ).resolves.toEqual({ situacao: 'outra', valor: 3500 });
+    });
+
+    it('S5-14: com várias cobranças vale a de PIX', async () => {
+      const pedido = gravada('pedido-pago.json') as {
+        charges: Record<string, unknown>[];
+      };
+      pedido.charges.unshift({
+        id: 'CHAR_cartao',
+        status: 'DECLINED',
+        amount: { value: 500 },
+        payment_method: { type: 'CREDIT_CARD' },
+      });
+      simulado.responder('GET', `/orders/${ID_PEDIDO}`, {
+        status: 200,
+        corpo: pedido,
+      });
+      await expect(
+        provedor.consultarPagamento('t', ID_PEDIDO),
+      ).resolves.toEqual({ situacao: 'aprovado', valor: 10000 });
     });
 
     it('tempo esgotado é provedor indisponível', async () => {
@@ -264,10 +319,123 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
     });
   });
 
-  it('as partes que dependem de decisão do dono recusam em vez de inventar', async () => {
-    await expect(provedor.criarCobranca()).rejects.toThrow('tax_id');
-    await expect(provedor.validarNotificacao()).resolves.toEqual({
-      tipo: 'invalida',
+  describe('estornar sem cobrança paga', () => {
+    it('pedido sem cobrança: estorno recusado, sem chamar o cancel', async () => {
+      consultaCom('pedido-sem-cobranca.json');
+      await expect(provedor.estornar('t', ID_PEDIDO)).rejects.toThrow(
+        EstornoRecusado,
+      );
+      expect(simulado.recebidas).toHaveLength(1);
     });
+  });
+
+  describe('criarCobranca (POST /orders com qr_codes)', () => {
+    const CPF = '52998224725';
+    const cobranca = {
+      valor: 3500,
+      descricao: 'Pedido na Lanche Ana',
+      referencia: 'chave-do-pedido',
+      chaveIdempotencia: 'chave-do-pedido-3500',
+      expiraEm: new Date('2026-12-10T12:30:00.000Z'),
+      cpfPagador: CPF,
+    };
+    const criar = (resposta: {
+      status: number;
+      corpo?: unknown;
+      esperaMs?: number;
+    }) => simulado.responder('POST', '/orders', resposta);
+
+    it('envia customer com tax_id e e-mail fixo, sem nome, telefone nem endereço, e devolve id e Copia e Cola', async () => {
+      criar({ status: 201, corpo: gravada('pedido-criado.json') });
+
+      expect(await provedor.criarCobranca('token-loja', cobranca)).toEqual({
+        idExterno: ID_PEDIDO,
+        copiaECola: '00020126ficticio6304ABCD',
+      });
+      expect(ultima().cabecalhos['authorization']).toBe('Bearer token-loja');
+      expect(ultima().corpo).toEqual({
+        reference_id: 'chave-do-pedido',
+        customer: { tax_id: CPF, email: 'pagador@projetolanche.local' },
+        items: [
+          { name: 'Pedido na Lanche Ana', quantity: 1, unit_amount: 3500 },
+        ],
+        qr_codes: [
+          {
+            amount: { value: 3500 },
+            expiration_date: '2026-12-10T09:31:00-03:00',
+          },
+        ],
+        notification_urls: [CONFIGURACAO_TESTE.pagBank.urlNotificacao],
+      });
+    });
+
+    it('sem CPF é erro de programação: lança sem chamar o PagBank', async () => {
+      await expect(
+        provedor.criarCobranca('t', { ...cobranca, cpfPagador: null }),
+      ).rejects.toThrow('CPF do pagador');
+      expect(simulado.recebidas).toEqual([]);
+    });
+
+    it('401 recusa as credenciais', async () => {
+      criar({ status: 401 });
+      await expect(provedor.criarCobranca('t', cobranca)).rejects.toThrow(
+        CredenciaisRecusadas,
+      );
+    });
+
+    it('4xx de validação, 5xx, tempo esgotado e resposta fora do formato: indisponível, sem CPF nem corpo no log', async () => {
+      const aviso = jest.spyOn(Logger.prototype, 'warn');
+      criar({ status: 400, corpo: { error_messages: [{ description: CPF }] } });
+      await expect(provedor.criarCobranca('t', cobranca)).rejects.toThrow(
+        ProvedorIndisponivel,
+      );
+      expect(aviso).toHaveBeenCalledWith(
+        'PagBank respondeu 400 em POST /orders',
+      );
+      criar({ status: 503 });
+      await expect(provedor.criarCobranca('t', cobranca)).rejects.toThrow(
+        ProvedorIndisponivel,
+      );
+      criar({ status: 201, corpo: { id: ID_PEDIDO, qr_codes: [] } });
+      await expect(provedor.criarCobranca('t', cobranca)).rejects.toThrow(
+        ProvedorIndisponivel,
+      );
+      criar({
+        status: 201,
+        corpo: gravada('pedido-criado.json'),
+        esperaMs: 200,
+      });
+      await expect(montar(20).criarCobranca('t', cobranca)).rejects.toThrow(
+        ProvedorIndisponivel,
+      );
+      expect(JSON.stringify(aviso.mock.calls)).not.toContain(CPF);
+    });
+  });
+
+  describe('validarNotificacao (R5-6: sem assinatura, o id aponta a reconsulta)', () => {
+    const requisicao = (corpo: string, cabecalhos = {}) => ({
+      cabecalhos,
+      consulta: {},
+      corpoBruto: Buffer.from(corpo),
+    });
+
+    it('com o id do pedido: reconsultar, sem ler o cabeçalho de assinatura', async () => {
+      await expect(
+        provedor.validarNotificacao(
+          requisicao(`{"id":"${ID_PEDIDO}","charges":[]}`, {
+            'x-payload-signature': 'qualquer',
+          }),
+        ),
+      ).resolves.toEqual({ tipo: 'reconsultar', idExterno: ID_PEDIDO });
+    });
+
+    it.each(['{"id":"outra-coisa"}', '{}', 'não é json', ''])(
+      'sem id de pedido ou corpo ilegível (%s): ignorar, nunca invalida',
+      async (corpo) => {
+        await expect(
+          provedor.validarNotificacao(requisicao(corpo)),
+        ).resolves.toEqual({ tipo: 'ignorar' });
+      },
+    );
   });
 });

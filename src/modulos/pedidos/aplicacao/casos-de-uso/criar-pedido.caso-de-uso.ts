@@ -14,7 +14,10 @@ import {
   SEM_CUPOM,
   type DescontoDoPedido,
 } from '../../dominio/cupom-do-pedido';
-import { descricaoDaCobranca } from '../../dominio/pagamento-do-pedido';
+import {
+  cpfDaEntrada,
+  descricaoDaCobranca,
+} from '../../dominio/pagamento-do-pedido';
 import {
   conferirCarrinho,
   conferirPedido,
@@ -174,6 +177,7 @@ export class CriarPedido {
       valor: conferido.total,
       descricao: descricaoDaCobranca(nomeLoja),
       chaveIdempotencia: entrada.chaveIdempotencia,
+      cpfPagador: cpfDaEntrada(entrada),
     });
     const pedido = await this.gravacao.gravar(
       tenantId,

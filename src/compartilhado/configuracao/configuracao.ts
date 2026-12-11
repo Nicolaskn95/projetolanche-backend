@@ -184,6 +184,8 @@ export interface ConfiguracaoPagBank {
   readonly urlAutorizacao: string;
   /** URL que o PagBank notifica: `URL_API_PUBLICA` + rota do webhook. */
   readonly urlNotificacao: string;
+  /** E-mail fixo do comprador (S5-12): o mesmo `MERCADO_PAGO_EMAIL_PAGADOR`, sem dado do cliente. */
+  readonly emailPagador: string;
 }
 
 /**
@@ -308,6 +310,7 @@ export function lerConfiguracao(
       urlAutorizacao: variaveis.PAGBANK_URL_AUTORIZACAO,
       urlNotificacao:
         variaveis.URL_API_PUBLICA + rotaReceberWebhookPixPagBank.caminho,
+      emailPagador: variaveis.MERCADO_PAGO_EMAIL_PAGADOR,
     },
     mercadoPagoAssinatura: {
       tokenAcesso: variaveis.MERCADO_PAGO_ASSINATURA_TOKEN_ACESSO,

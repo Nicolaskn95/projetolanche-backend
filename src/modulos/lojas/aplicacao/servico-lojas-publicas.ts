@@ -1,7 +1,4 @@
-import type {
-  ConfiguracaoPixPlataforma,
-  LojaPublica,
-} from '../../../contratos';
+import type { LojaPublica } from '../../../contratos';
 import type { UrlsImagens } from '../../../compartilhado/imagens/gravacao-imagens';
 import type { Relogio } from '../../../compartilhado/tempo/relogio.porta';
 import {
@@ -9,7 +6,11 @@ import {
   type ResolucaoTenant,
 } from '../../../compartilhado/tenant/resolucao-tenant.porta';
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
-import { pixDisponivel } from '../dominio/conexao-pix';
+import {
+  pixDisponivel,
+  pixExigeCpf,
+  type ConfiguracaoPixDoCheckout,
+} from '../dominio/conexao-pix';
 import { disponibilidadeParaPedidos } from '../dominio/disponibilidade';
 import { lojaAbertaEm } from '../dominio/horario-funcionamento';
 import type { Loja } from '../dominio/loja';
@@ -46,7 +47,7 @@ export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
 
   async obter(
     tenantId: TenantId,
-    configuracaoPix: ConfiguracaoPixPlataforma,
+    configuracaoPix: ConfiguracaoPixDoCheckout,
   ): Promise<LojaPublica> {
     const loja = existente(await this.repositorio.buscarPorId(tenantId));
     const agora = this.relogio.agora();
@@ -58,6 +59,7 @@ export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
       proximaAberturaEm: emTextoIso(disponibilidade.proximaAberturaEm),
       ...regrasPedidoDe(loja),
       pixDisponivel: pixDisponivel(loja.provedorPix, configuracaoPix),
+      pixExigeCpf: pixExigeCpf(loja.provedorPix, configuracaoPix),
     };
   }
 }

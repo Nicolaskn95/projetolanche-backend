@@ -1,17 +1,12 @@
-import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 
 import { vencimentoNoProvedor } from '../../dominio/cobranca';
 
 import type { ConfiguracaoMercadoPago } from '../../../../compartilhado/configuracao/configuracao';
 import { lerJson } from '../../../../compartilhado/http/ler-json';
-import { comTempoLimite } from '../../../../compartilhado/tempo/com-tempo-limite';
-import type { Relogio } from '../../../../compartilhado/tempo/relogio.porta';
 import {
   CodigoRecusado,
-  CredenciaisRecusadas,
   EstornoRecusado,
-  ProvedorIndisponivel,
   type Cobranca,
   type CredenciaisProvedor,
   type CredenciaisRenovadas,
@@ -30,26 +25,19 @@ import {
   textoUnico,
 } from '../../../../compartilhado/mercado-pago/conversoes-mercado-pago';
 import {
+  ProvedorPixHttp,
+  type ChamadaHttp,
+  type Resposta,
+} from './provedor-pix-http';
+import {
   converterStatusOrder,
   duracaoEmMinutos,
 } from './conversoes-mercado-pago';
 
-/** Tempo máximo de cada chamada ao provedor (seção 11.14, suposição da seção 12.1). */
-export const TEMPO_LIMITE_PROVEDOR_MS = 10_000;
-
 /** Código da API de Orders para "order já estornada" (referência de estorno de order). */
 const CODIGO_JA_ESTORNADO = 'order_already_refunded';
 
-const registro = new Logger('ProvedorPixMercadoPago');
-
-interface Resposta {
-  readonly status: number;
-  readonly corpo: unknown;
-}
-
-interface Chamada {
-  readonly metodo: 'GET' | 'POST';
-  readonly caminho: string;
+interface Chamada extends ChamadaHttp {
   readonly corpo?: unknown;
   readonly tokenAcesso?: string;
   readonly chaveIdempotencia?: string;
@@ -96,14 +84,13 @@ function respostaJaEstornado(corpo: unknown): boolean {
  * cabeçalho, campo e status do Mercado Pago (requisito novo do dono, seção 12.5). Usa o `fetch`
  * do Node, sem o SDK oficial.
  */
-export class ProvedorPixMercadoPago implements ProvedorPix {
+export class ProvedorPixMercadoPago
+  extends ProvedorPixHttp<ConfiguracaoMercadoPago, Chamada>
+  implements ProvedorPix
+{
   readonly nome = 'mercado_pago';
-
-  constructor(
-    private readonly configuracao: ConfiguracaoMercadoPago,
-    private readonly relogio: Relogio,
-    private readonly tempoLimiteMs: number = TEMPO_LIMITE_PROVEDOR_MS,
-  ) {}
+  /** O CPF do pagador não vai ao Mercado Pago (seção 12.1, RNF09). */
+  readonly exigeCpfPagador = false;
 
   montarUrlAutorizacao(estado: string, urlRetorno: string): string {
     const consulta = new URLSearchParams({
@@ -137,8 +124,7 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
       grant_type: 'refresh_token',
       refresh_token: tokenRenovacao,
     });
-    if (resposta.status >= 400) throw new CredenciaisRecusadas();
-    return this.credenciaisDe(this.ler(tokensSchema, resposta));
+    return this.renovada(resposta, tokensSchema);
   }
 
   async criarCobranca(
@@ -268,54 +254,11 @@ export class ProvedorPixMercadoPago implements ProvedorPix {
     });
   }
 
-  private credenciaisDe(
-    tokens: z.infer<typeof tokensSchema>,
-  ): CredenciaisRenovadas {
-    return {
-      tokenAcesso: tokens.access_token,
-      tokenRenovacao: tokens.refresh_token,
-      expiraEm: new Date(
-        this.relogio.agora().getTime() + tokens.expires_in * 1000,
-      ),
-    };
+  protected avisoDeErro(resposta: Resposta, chamada: Chamada): string {
+    return `Mercado Pago respondeu ${resposta.status} em ${chamada.metodo} ${caminhoSemId(chamada.caminho)}: ${resumoDoErro(resposta.corpo)}`;
   }
 
-  /** Só o 401 é token da loja recusado; o 403 (ex.: pagador, código 4390) não revoga a conexão. */
-  private recusarCredenciais({ status }: Resposta): void {
-    if (status === 401) throw new CredenciaisRecusadas();
-  }
-
-  /** Corpo de sucesso no formato esperado; qualquer outra resposta é falha do provedor. */
-  private ler<T extends z.ZodType>(
-    esquema: T,
-    { status, corpo }: Resposta,
-  ): z.infer<T> {
-    const dados = esquema.safeParse(corpo);
-    if (status >= 300 || !dados.success) throw new ProvedorIndisponivel();
-    return dados.data;
-  }
-
-  /** Tempo esgotado, erro de rede e 5xx viram ProvedorIndisponivel. */
-  private async chamar(chamada: Chamada): Promise<Resposta> {
-    let resposta: Resposta;
-    try {
-      resposta = await comTempoLimite(
-        this.requisitar(chamada),
-        this.tempoLimiteMs,
-      );
-    } catch {
-      throw new ProvedorIndisponivel();
-    }
-    if (resposta.status >= 400) {
-      registro.warn(
-        `Mercado Pago respondeu ${resposta.status} em ${chamada.metodo} ${caminhoSemId(chamada.caminho)}: ${resumoDoErro(resposta.corpo)}`,
-      );
-    }
-    if (resposta.status >= 500) throw new ProvedorIndisponivel();
-    return resposta;
-  }
-
-  private async requisitar({
+  protected async requisitar({
     metodo,
     caminho,
     corpo,

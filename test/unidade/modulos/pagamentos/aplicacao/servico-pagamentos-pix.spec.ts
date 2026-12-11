@@ -23,6 +23,7 @@ const COBRANCA = {
   valor: 3500,
   descricao: 'Pedido na Lanche Ana',
   chaveIdempotencia: 'chave-1',
+  cpfPagador: null,
 };
 
 async function erroDe(promessa: Promise<unknown>): Promise<ErroAplicacao> {
@@ -99,9 +100,57 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
             referencia: 'chave-1',
             chaveIdempotencia: 'chave-1-3500',
             expiraEm: new Date('2026-11-21T22:30:00.000Z'),
+            cpfPagador: null,
           },
         },
       ]);
+    });
+
+    describe('CPF do pagador (R5-5, S5-11)', () => {
+      const CPF = '52998224725';
+      const comAdaptadorQueExige = (exige: boolean) => {
+        provedor = new ProvedorPixFalso('mercado_pago', exige);
+        const relogio = new RelogioFixo(AGORA);
+        servico = new ServicoPagamentosPix(
+          new ServicoCredenciaisPix(
+            lojas,
+            catalogoCom(provedor),
+            cifrador,
+            relogio,
+          ),
+          catalogoCom(provedor),
+          lojas,
+          repositorio,
+          relogio,
+        );
+        conectar();
+      };
+
+      it('adaptador que exige e o CPF veio: repassa na NovaCobranca', async () => {
+        comAdaptadorQueExige(true);
+
+        await servico.gerarCobranca(ANA, { ...COBRANCA, cpfPagador: CPF });
+
+        expect(provedor.cobrancas[0].cobranca.cpfPagador).toBe(CPF);
+      });
+
+      it('adaptador que exige e o CPF falta: CPF_PAGADOR_OBRIGATORIO, sem chamar o provedor nem gravar', async () => {
+        comAdaptadorQueExige(true);
+
+        const erro = await erroDe(servico.gerarCobranca(ANA, COBRANCA));
+
+        expect(erro.codigo).toBe('CPF_PAGADOR_OBRIGATORIO');
+        expect(provedor.cobrancas).toEqual([]);
+        expect(repositorio.pagamentos).toEqual([]);
+      });
+
+      it('adaptador que não exige: o CPF enviado é descartado (null)', async () => {
+        comAdaptadorQueExige(false);
+
+        await servico.gerarCobranca(ANA, { ...COBRANCA, cpfPagador: CPF });
+
+        expect(provedor.cobrancas[0].cobranca.cpfPagador).toBeNull();
+      });
     });
 
     it('RF29: loja sem conexão ou com as credenciais recusadas: PIX_INDISPONIVEL sem chamar o provedor', async () => {

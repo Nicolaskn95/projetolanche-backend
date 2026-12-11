@@ -19,7 +19,12 @@ import { RepositorioPagamentosMemoria } from '../../../../apoio/repositorio-paga
 const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
 const AGORA = new Date('2026-11-21T22:00:00.000Z');
 const URL_RETORNO = 'http://localhost:3000/painel/pagamentos/retorno';
-const COBRANCA = { valor: 3500, descricao: 'Pedido', chaveIdempotencia: 'c-1' };
+const COBRANCA = {
+  valor: 3500,
+  descricao: 'Pedido',
+  chaveIdempotencia: 'c-1',
+  cpfPagador: null,
+};
 
 describe('vários provedores PIX na mesma porta (RF29, E6-11; seção 12.13, S5-1 e S5-2)', () => {
   let mp: ProvedorPixFalso;
@@ -36,7 +41,11 @@ describe('vários provedores PIX na mesma porta (RF29, E6-11; seção 12.13, S5-
     const catalogo = catalogoCom(...adaptadores);
     const configuracao = {
       obter: () =>
-        Promise.resolve({ ativo: true, provedor: provedorDaConfiguracao }),
+        Promise.resolve({
+          ativo: true,
+          provedor: provedorDaConfiguracao,
+          exigeCpfPagador: false,
+        }),
     };
     const servicoCredenciais = new ServicoCredenciaisPix(
       lojas,

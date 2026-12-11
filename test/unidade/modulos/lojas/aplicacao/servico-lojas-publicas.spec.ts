@@ -19,9 +19,17 @@ import {
   RepositorioLojasMemoria,
 } from '../../../../apoio/repositorio-lojas.memoria';
 
-const LIGADO = { ativo: true, provedor: 'mercado_pago' } as const;
+const LIGADO = {
+  ativo: true,
+  provedor: 'mercado_pago',
+  exigeCpfPagador: false,
+} as const;
 
-const DESLIGADO = { ativo: false, provedor: 'mercado_pago' } as const;
+const DESLIGADO = {
+  ativo: false,
+  provedor: 'mercado_pago',
+  exigeCpfPagador: false,
+} as const;
 
 const ENDERECO: EnderecoLoja = {
   cep: '01310100',
@@ -112,6 +120,7 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       tempoEstimadoEntregaMinutos: null,
       tempoEstimadoRetiradaMinutos: null,
       pixDisponivel: false,
+      pixExigeCpf: false,
     });
   });
 
@@ -131,6 +140,19 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
     repositorio.conectarPix(id, conexao);
 
     expect((await servico.obter(id, LIGADO)).pixDisponivel).toBe(esperado);
+  });
+
+  it('R5-5: pixExigeCpf true só com o PIX disponível e o provedor da plataforma exigindo o CPF', async () => {
+    const id = (await cadastrar('ana')).id;
+    repositorio.conectarPix(id, CONEXAO_PIX_DE_TESTE);
+    const exigente = { ...LIGADO, exigeCpfPagador: true };
+
+    expect((await servico.obter(id, exigente)).pixExigeCpf).toBe(true);
+    expect((await servico.obter(id, LIGADO)).pixExigeCpf).toBe(false);
+    expect(
+      (await servico.obter(id, { ...DESLIGADO, exigeCpfPagador: true }))
+        .pixExigeCpf,
+    ).toBe(false);
   });
 
   it('E6-11 (a): com o PIX da plataforma desligado, a loja conectada traz pixDisponivel false; religar volta a true', async () => {

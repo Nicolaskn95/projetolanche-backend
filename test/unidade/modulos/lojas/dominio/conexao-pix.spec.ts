@@ -1,6 +1,7 @@
 import type { ConfiguracaoPixPlataforma } from '../../../../../src/contratos';
 import {
   pixDisponivel,
+  pixExigeCpf,
   situacaoConexaoPix,
   type ConexaoPix,
 } from '../../../../../src/modulos/lojas/dominio/conexao-pix';
@@ -63,5 +64,30 @@ describe('pixDisponivel (seção 11.40: PIX ligado, loja conectada, mesmo proved
     ],
   ] as const)('%s', (_caso, configuracao, dado, esperado) => {
     expect(pixDisponivel(dado, configuracao)).toBe(esperado);
+  });
+});
+
+describe('pixExigeCpf (R5-5: PIX disponível e provedor que exige o CPF)', () => {
+  const recusada = conexao({
+    credenciaisRecusadasEm: new Date('2026-11-22T00:00:00.000Z'),
+  });
+  it.each([
+    ['disponível, provedor exige', LIGADO, conexao(), true, true],
+    ['disponível, provedor não exige', LIGADO, conexao(), false, false],
+    ['desligado, provedor exige', DESLIGADO, conexao(), true, false],
+    ['desligado, provedor não exige', DESLIGADO, conexao(), false, false],
+    ['loja desconectada, provedor exige', LIGADO, null, true, false],
+    ['loja a reconectar, provedor exige', LIGADO, recusada, true, false],
+    [
+      'loja em outro provedor, provedor exige',
+      OUTRO_PROVEDOR,
+      conexao(),
+      true,
+      false,
+    ],
+  ] as const)('%s', (_caso, configuracao, dado, exige, esperado) => {
+    expect(pixExigeCpf(dado, { ...configuracao, exigeCpfPagador: exige })).toBe(
+      esperado,
+    );
   });
 });

@@ -17,6 +17,8 @@ export interface PedidoDeCobranca {
   readonly descricao: string;
   /** A chave de idempotência do pedido (RNF10). */
   readonly chaveIdempotencia: string;
+  /** CPF informado no checkout, só em trânsito até o provedor (S5-11); `null` se não veio. */
+  readonly cpfPagador: string | null | undefined;
 }
 
 /** O que o job da notificação manda para a fila `webhooks-pix` (seção 11.20). */

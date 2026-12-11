@@ -45,6 +45,7 @@ describe('ObterCardapioPublico (cardápio do cliente final pelo slug, RF01)', ()
           Promise.resolve({
             ativo: plataformaLigada,
             provedor: 'mercado_pago',
+            exigeCpfPagador: false,
           }),
       },
     );

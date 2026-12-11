@@ -2,6 +2,8 @@
  * Etapa 2 - Pedido pelo cliente final: checkout (RF03 a RF06, RF16, RF20, RF25, seção 5.6, RNF10),
  * página de acompanhamento (RF17) e cancelamento pelo cliente (RF19).
  * Etapa 5 - Cupom de desconto no checkout (RF18, seções 5.2, 5.5 e 5.6; ARQUITETURA.md, seção 11.29).
+ * Pós-lançamento (11/12/2026) - CPF do pagador no PIX quando o provedor o exige (RF04, decisão R5-5; ARQUITETURA.md,
+ * seção 12.13; fatias B80 e F81).
  *
  * Rotas públicas, com a loja identificada pelo slug (RNF03, RNF08). Na página de acompanhamento, o
  * pedido é procurado pelo token **dentro** da loja do slug: token de outra loja é PEDIDO_NAO_ENCONTRADO.
@@ -10,7 +12,7 @@ import { z } from 'zod';
 
 import { MAXIMO_GRUPOS_POR_PRODUTO, MAXIMO_OPCOES_POR_GRUPO } from '../cardapio/cardapio.contrato';
 import { parametrosLojaPublicaSchema } from '../cardapio/cardapio-publico.contrato';
-import { centavosSchema, idSchema, telefoneSchema } from '../comum/primitivos';
+import { centavosSchema, cpfSchema, idSchema, telefoneSchema } from '../comum/primitivos';
 import type { DefinicaoRota } from '../comum/rotas';
 import { codigoCupomSchema } from '../cupons/cupons.contrato';
 import {
@@ -100,7 +102,17 @@ export const pagamentoPedidoEntradaSchema = z.discriminatedUnion('forma', [
     trocoPara: centavosSchema.min(1, 'Informe para quanto precisa de troco.').nullable(),
   }),
   z.object({ forma: z.literal('cartao_entrega') }),
-  z.object({ forma: z.literal('pix') }),
+  z.object({
+    forma: z.literal('pix'),
+    /**
+     * Pós-lançamento (RF04; decisão do dono R5-5, 11/12/2026): CPF do pagador, só dígitos. Enviado só quando
+     * `lojaPublicaSchema.pixExigeCpf` é `true`; ausente ou `null` nos demais casos. Com o provedor exigindo o CPF e o
+     * campo ausente, CPF_PAGADOR_OBRIGATORIO (campo `pagamento.cpf`). Com o provedor que não exige, o servidor o
+     * ignora (não vai ao provedor). **Nunca é gravado** nem sai em fila, log, evento ou resposta: só vai ao provedor
+     * na criação da cobrança.
+     */
+    cpf: cpfSchema.nullable().optional(),
+  }),
 ]);
 export type PagamentoPedidoEntrada = z.infer<typeof pagamentoPedidoEntradaSchema>;
 
@@ -164,7 +176,9 @@ export const rotaCriarPedido = {
     'campo `itens.<i>`), cupom valendo e com o desconto que o cliente viu (CUPOM_INVALIDO, RF18, seção 5.6, etapa 5, ' +
     'ARQUITETURA.md, seção 11.29), pedido mínimo sobre o subtotal, só no Delivery (PEDIDO_MINIMO_NAO_ATINGIDO, ' +
     'RF25, dúvida E2-5), troco (TROCO_INSUFICIENTE, seção 5.3, campo `pagamento.trocoPara`), PIX com a loja conectada ' +
-    '(PIX_INDISPONIVEL, RF06, RF29, campo `pagamento.forma`) e a cobrança gerada no provedor ' +
+    '(PIX_INDISPONIVEL, RF06, RF29, campo `pagamento.forma`), o CPF do pagador quando o provedor da conexão o exige ' +
+    '(CPF_PAGADOR_OBRIGATORIO, campo `pagamento.cpf`, RF04, decisão R5-5; o CPF vai só ao provedor e nunca é gravado) ' +
+    'e a cobrança gerada no provedor ' +
     '(PROVEDOR_PIX_INDISPONIVEL; repetir com a mesma chave é seguro). Com cupom, reserva o uso na mesma transação ' +
     'do pedido (seção 5.5); o uso é devolvido quando o pedido for Cancelado ou Recusado. Nenhum erro cria pedido. ' +
     'Idempotente (RNF10): uma `chaveIdempotencia` já usada na loja devolve 201 com o pedido já criado, sem conferir ' +
@@ -181,6 +195,7 @@ export const rotaCriarPedido = {
     'PEDIDO_MINIMO_NAO_ATINGIDO',
     'TROCO_INSUFICIENTE',
     'PIX_INDISPONIVEL',
+    'CPF_PAGADOR_OBRIGATORIO',
     'PROVEDOR_PIX_INDISPONIVEL',
     'LIMITE_REQUISICOES',
   ],

@@ -17,7 +17,10 @@ import type {
  * pedido de cobrança com o token usado. A consulta e a validação da notificação respondem o que o teste põe em `aoConsultar` e `aoValidar`.
  */
 export class ProvedorPixFalso implements ProvedorPix {
-  constructor(readonly nome: NomeProvedorPix = 'mercado_pago') {}
+  constructor(
+    readonly nome: NomeProvedorPix = 'mercado_pago',
+    public exigeCpfPagador: boolean = false,
+  ) {}
 
   readonly codigosTrocados: { codigo: string; urlRetorno: string }[] = [];
   renovacoes = 0;

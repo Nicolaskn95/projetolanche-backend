@@ -1,7 +1,5 @@
-import type {
-  ConfiguracaoPixPlataforma,
-  LojaPublica,
-} from '../../../../contratos';
+import type { LojaPublica } from '../../../../contratos';
+import type { ConfiguracaoPixDoCheckout } from '../../dominio/conexao-pix';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 
 /**
@@ -16,7 +14,7 @@ export interface LojasPublicas {
    */
   obter(
     tenantId: TenantId,
-    configuracaoPix: ConfiguracaoPixPlataforma,
+    configuracaoPix: ConfiguracaoPixDoCheckout,
   ): Promise<LojaPublica>;
 }
 

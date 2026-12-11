@@ -1,8 +1,17 @@
 import type {
+  PagamentoPedidoEntrada,
   ProvedorPix,
   SituacaoPagamentoPix,
   StatusPedido,
 } from '../../../contratos';
+
+/** O CPF da forma `pix` da entrada (R5-5); `null` nas outras formas e sem CPF. Só em trânsito (S5-11). */
+export function cpfDaEntrada(entrada: {
+  readonly pagamento: PagamentoPedidoEntrada;
+}): string | null | undefined {
+  const { pagamento } = entrada;
+  return pagamento.forma === 'pix' ? pagamento.cpf : null;
+}
 
 /** O pagamento PIX do pedido, no que as saídas mostram (seção 11.16, "Saídas"). */
 export interface PagamentoPixDoPedido {

@@ -117,6 +117,7 @@ describe('lerConfiguracao', () => {
         urlAutorizacao:
           'https://connect.sandbox.pagbank.com.br/oauth2/authorize',
         urlNotificacao: 'http://localhost:3001/api/webhooks/pix/pagbank',
+        emailPagador: 'pagador@projetolanche.local',
       },
       mercadoPagoAssinatura: {
         tokenAcesso: 'token-assinatura',

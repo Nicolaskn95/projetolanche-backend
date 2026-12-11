@@ -23,6 +23,11 @@ export interface NovaCobranca {
   readonly chaveIdempotencia: string;
   /** O fim da validade do pedido; o adaptador soma a margem do provedor (seção 11.16). */
   readonly expiraEm: Date;
+  /**
+   * CPF do pagador, só se o provedor o exige (`exigeCpfPagador`); `null` nos demais. Só em trânsito
+   * (R5-5, S5-11): nunca vai a log, fila, banco, evento, resposta nem chave de idempotência.
+   */
+  readonly cpfPagador: string | null;
 }
 
 export interface Cobranca {
@@ -45,6 +50,11 @@ export interface RequisicaoNotificacao {
 
 export type NotificacaoValidada =
   | { readonly tipo: 'pagamento'; readonly idExterno: string }
+  /**
+   * Notificação sem assinatura (PagBank, R5-6): o id só aponta o pedido; quem confirma é a consulta à
+   * API do provedor, feita pelo job.
+   */
+  | { readonly tipo: 'reconsultar'; readonly idExterno: string }
   | { readonly tipo: 'ignorar' }
   | { readonly tipo: 'invalida' };
 
@@ -89,6 +99,8 @@ export class EstornoRecusado extends erroDoProvedor(
  */
 export interface ProvedorPix {
   readonly nome: NomeProvedorPix;
+  /** O provedor pede o CPF do pagador na cobrança (RF04, R5-5): o checkout o coleta. */
+  readonly exigeCpfPagador: boolean;
   montarUrlAutorizacao(estado: string, urlRetorno: string): string;
   trocarCodigo(
     codigo: string,

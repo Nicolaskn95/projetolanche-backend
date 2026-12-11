@@ -44,6 +44,7 @@ export const CONFIGURACAO_TESTE: Configuracao = {
     urlApi: 'http://nao-usado-pagbank',
     urlAutorizacao: 'http://nao-usado-pagbank/autorizacao',
     urlNotificacao: 'http://api.teste/api/webhooks/pix/pagbank',
+    emailPagador: 'pagador@projetolanche.local',
   },
   mercadoPagoAssinatura: {
     tokenAcesso: 'token-assinatura',

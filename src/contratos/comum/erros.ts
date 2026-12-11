@@ -74,6 +74,8 @@ export const CODIGOS_ERRO = [
   'CLIENTE_COM_PEDIDO_EM_ANDAMENTO',
   // rc.3 - Troca de senha pelo perfil (RF39, RF14; fatia B74)
   'SENHA_ATUAL_INCORRETA',
+  // Pós-lançamento - CPF do pagador no PIX do PagBank (RF04, decisão R5-5 de 11/12/2026; fatias B80 e F81)
+  'CPF_PAGADOR_OBRIGATORIO',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -93,7 +95,8 @@ export type CodigoErro = z.infer<typeof codigoErroSchema>;
  *        com uma assinatura já autorizada, E6-6 (a)) e `PIX_DESATIVADO_PLATAFORMA` (conectar o PIX com o PIX da
  *        plataforma desligado pelo Super Admin, E6-11 (a)). Etapa 7: `CLIENTE_COM_PEDIDO_EM_ANDAMENTO` (excluir os
  *        dados de um cliente com pedido fora de Concluído, Recusado ou Cancelado, E7-3 (a)).
- * - 422: entrada bem formada que viola uma regra de negócio.
+ * - 422: entrada bem formada que viola uma regra de negócio. Pós-lançamento: `CPF_PAGADOR_OBRIGATORIO` (pedido PIX sem
+ *        CPF quando o provedor exige o CPF do pagador, decisão R5-5).
  * - 503 (etapa 3): o provedor PIX não respondeu ou falhou; repetir a mesma requisição é seguro.
  *        Etapa 4: idem para a Evolution API (`WHATSAPP_INDISPONIVEL`). Etapa 6: idem para a cobrança da
  *        assinatura no Mercado Pago (`COBRANCA_ASSINATURA_INDISPONIVEL`).
@@ -150,6 +153,7 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   PIX_DESATIVADO_PLATAFORMA: 409,
   CLIENTE_COM_PEDIDO_EM_ANDAMENTO: 409,
   SENHA_ATUAL_INCORRETA: 422,
+  CPF_PAGADOR_OBRIGATORIO: 422,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

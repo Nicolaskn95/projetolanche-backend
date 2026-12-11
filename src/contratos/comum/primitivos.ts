@@ -153,6 +153,30 @@ export const telefoneSchema = z
   .regex(/^\d{10,11}$/, 'Telefone inválido. Informe DDD e número, apenas dígitos.');
 export type Telefone = z.infer<typeof telefoneSchema>;
 
+/**
+ * CPF só com dígitos (11), sem máscara, com os dois dígitos verificadores conferidos; 11 dígitos iguais são
+ * recusados. Pós-lançamento (decisão do dono R5-5, 11/12/2026; ARQUITETURA.md, seção 12.13): pedido no checkout
+ * só para pagar com PIX quando o provedor exige o CPF do pagador (PagBank). **Nunca é gravado** (banco, fila, log,
+ * evento nem resposta): vai só ao provedor, na criação da cobrança.
+ */
+export const cpfSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{11}$/, 'Informe os 11 números do CPF.')
+  .refine((cpf) => {
+    if (/^(\d)\1{10}$/.test(cpf)) return false;
+    const digitos = [...cpf].map(Number);
+    /** Dígito verificador sobre os `quantidade` primeiros dígitos, com pesos de `quantidade + 1` até 2. */
+    const verificador = (quantidade: number) => {
+      const soma = digitos
+        .slice(0, quantidade)
+        .reduce((total, digito, indice) => total + digito * (quantidade + 1 - indice), 0);
+      return ((soma * 10) % 11) % 10;
+    };
+    return verificador(9) === digitos[9] && verificador(10) === digitos[10];
+  }, 'CPF inválido. Confira os números.');
+export type Cpf = z.infer<typeof cpfSchema>;
+
 /** CEP só com dígitos (8 dígitos). */
 export const cepSchema = z.string().regex(/^\d{8}$/, 'CEP inválido. Informe os 8 dígitos.');
 export type Cep = z.infer<typeof cepSchema>;

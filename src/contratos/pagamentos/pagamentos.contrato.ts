@@ -236,20 +236,25 @@ export const rotaReceberWebhookPixMercadoPago = {
   erros: ['ASSINATURA_WEBHOOK_INVALIDA'],
 } as const satisfies DefinicaoRota;
 
-/** Pós-lançamento (10/12/2026): webhook do PagBank, segundo provedor (fatias B79 e B80). */
+/**
+ * Pós-lançamento (10/12/2026): webhook do PagBank, segundo provedor (fatias B79 e B80). Decisão do dono R5-6
+ * (11/12/2026; ARQUITETURA.md, seção 12.13): sem assinatura nem chave pública; a notificação é só um aviso e o
+ * pagamento é confirmado pela reconsulta à API do PagBank com as credenciais da loja dona do pagamento.
+ */
 export const rotaReceberWebhookPixPagBank = {
   metodo: 'POST',
   caminho: '/api/webhooks/pix/pagbank',
   acesso: 'webhook',
   descricao:
     'Notificação de pedido do PagBank (RNF05), enviada para a URL que a cobrança informou em `notification_urls`. ' +
-    'Antes de qualquer processamento confere a assinatura (cabeçalho `x-payload-signature`, ECDSA SHA-256 sobre o ' +
-    'corpo bruto, com a chave pública do PagBank, RNF08): inválida ou ausente, ASSINATURA_WEBHOOK_INVALIDA. Válida: ' +
-    'notificação que não é de pedido é ignorada; a de pedido vira um job na fila `webhooks-pix` e a rota responde ' +
-    '200 na hora (RNF02). O corpo não é validado por esquema do contrato: só o identificador do pedido no PagBank é ' +
-    'lido, e o job consulta a situação no provedor. Repetir a notificação não muda o pedido duas vezes (RNF10). ' +
-    'Falha ao enfileirar ou ao obter a chave pública responde ERRO_INTERNO, para o provedor tentar de novo.',
+    'Sem conferência de assinatura (decisão R5-6): o corpo não é confiável e só o identificador do pedido no PagBank ' +
+    'é lido dele. Sem identificador de pedido: ignorada. Com identificador que não é de um pagamento PIX do PagBank ' +
+    'já registrado: ignorada, sem job e sem dizer nada a quem chamou. Com o de um pagamento registrado: vira um job ' +
+    'na fila `webhooks-pix`, que consulta o pedido na API do PagBank com as credenciais da loja desse pagamento e só ' +
+    'confirma com a situação devolvida pela API (RNF08). Responde 200 `{ recebido: true }` nos três casos, na hora ' +
+    '(RNF02). Repetir a notificação não muda o pedido duas vezes (RNF10). Falha ao enfileirar responde ERRO_INTERNO, ' +
+    'para o provedor tentar de novo.',
   entrada: {},
   saida: { status: 200, corpo: confirmacaoWebhookSchema },
-  erros: ['ASSINATURA_WEBHOOK_INVALIDA'],
+  erros: [],
 } as const satisfies DefinicaoRota;

@@ -3,6 +3,7 @@
  * Etapa 2 - RF20 (loja indisponível) e RF25 (pedido mínimo e tempos), acrescentados à loja.
  * Etapa 3 - RF06 e RF29 (PIX disponível), acrescentado à loja.
  * Etapa 6 - RF14 e RF33: motivo de indisponibilidade `bloqueada` (cardápio visível, checkout desabilitado).
+ * Pós-lançamento (11/12/2026) - RF04 e decisão R5-5: `pixExigeCpf`, acrescentado à loja.
  *
  * O cliente final não tem login. A loja é identificada apenas pelo slug da URL (RNF03, RNF08).
  * Uma única chamada devolve tudo o que a página do cardápio precisa: dados e tema da loja,
@@ -100,6 +101,14 @@ export const lojaPublicaSchema = z.object({
    * (`configuracao-pix.contrato.ts`).
    */
   pixDisponivel: z.boolean(),
+  /**
+   * Pós-lançamento (RF04; decisão do dono R5-5, 11/12/2026; ARQUITETURA.md, seção 12.13): `true` quando
+   * `pixDisponivel` é `true` e o provedor PIX da plataforma exige o CPF do pagador (hoje só o PagBank). Só então o
+   * checkout pede o CPF, e só com a forma PIX escolhida (`pagamento.cpf` de `rotaCriarPedido`). Sempre `false`
+   * quando `pixDisponivel` é `false`. Calculado no servidor; o servidor confere de novo ao criar o pedido
+   * (CPF_PAGADOR_OBRIGATORIO).
+   */
+  pixExigeCpf: z.boolean(),
 });
 export type LojaPublica = z.infer<typeof lojaPublicaSchema>;
 

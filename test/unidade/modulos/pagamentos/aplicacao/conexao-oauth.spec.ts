@@ -46,7 +46,11 @@ describe('conexão OAuth com o provedor PIX (RF29, seção 11.15)', () => {
     plataformaLigada = true;
     configuracao = {
       obter: () =>
-        Promise.resolve({ ativo: plataformaLigada, provedor: 'mercado_pago' }),
+        Promise.resolve({
+          ativo: plataformaLigada,
+          provedor: 'mercado_pago',
+          exigeCpfPagador: false,
+        }),
     };
     estados = new RepositorioEstadosConexaoPixMemoria();
     lojas = new RepositorioLojasMemoria();

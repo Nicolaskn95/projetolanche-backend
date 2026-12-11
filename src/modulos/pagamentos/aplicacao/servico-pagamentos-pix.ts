@@ -12,6 +12,7 @@ import {
   pixIndisponivel,
 } from '../dominio/erros-pagamentos';
 import type { MudancaDeSituacao } from '../dominio/mudanca-situacao';
+import { cpfParaCobranca } from '../dominio/cpf-pagador';
 import { vencidoParaVarredura } from '../dominio/varredura';
 import type {
   CobrancaGerada,
@@ -198,18 +199,19 @@ export class ServicoPagamentosPix implements PagamentosPix {
   private async cobrar(
     provedor: NomeProvedorPix,
     { idConta, tokenAcesso }: CredenciaisProvedor,
-    { valor, descricao, chaveIdempotencia }: PedidoDeCobranca,
+    { valor, descricao, chaveIdempotencia, cpfPagador }: PedidoDeCobranca,
   ): Promise<CobrancaGerada> {
+    const adaptador = this.catalogo.obter(provedor);
+    const cpf = cpfParaCobranca(adaptador.exigeCpfPagador, cpfPagador);
     const expiraEm = expiracaoDaCobranca(this.relogio.agora());
-    const cobranca = await this.catalogo
-      .obter(provedor)
-      .criarCobranca(tokenAcesso, {
-        valor,
-        descricao,
-        referencia: chaveIdempotencia,
-        chaveIdempotencia: chaveIdempotenciaCobranca(chaveIdempotencia, valor),
-        expiraEm,
-      });
+    const cobranca = await adaptador.criarCobranca(tokenAcesso, {
+      valor,
+      descricao,
+      referencia: chaveIdempotencia,
+      chaveIdempotencia: chaveIdempotenciaCobranca(chaveIdempotencia, valor),
+      expiraEm,
+      cpfPagador: cpf,
+    });
     return { provedor, idConta, ...cobranca, expiraEm };
   }
 }

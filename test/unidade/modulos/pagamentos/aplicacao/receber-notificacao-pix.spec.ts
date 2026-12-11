@@ -4,6 +4,8 @@ import type { NotificacaoDePagamento } from '../../../../../src/modulos/pagament
 import type { RequisicaoNotificacao } from '../../../../../src/modulos/pagamentos/aplicacao/portas/provedor-pix.porta';
 import { catalogoCom } from '../../../../apoio/catalogo-provedores-pix';
 import { ProvedorPixFalso } from '../../../../apoio/provedor-pix.falso';
+import { RepositorioPagamentosMemoria } from '../../../../apoio/repositorio-pagamentos.memoria';
+import { tenantIdDe } from '../../../../../src/compartilhado/tenant/tenant-id';
 
 const REQUISICAO: RequisicaoNotificacao = {
   cabecalhos: { 'x-signature': 'ts=1,v1=abc' },
@@ -26,13 +28,19 @@ describe('ReceberNotificacaoPix (seção 11.17, "Rota")', () => {
   let provedor: ProvedorPixFalso;
   let pagbank: ProvedorPixFalso;
   let fila: FilaFalsa;
+  let pagamentos: RepositorioPagamentosMemoria;
   let caso: ReceberNotificacaoPix;
 
   beforeEach(() => {
     provedor = new ProvedorPixFalso();
     pagbank = new ProvedorPixFalso('pagbank');
     fila = new FilaFalsa();
-    caso = new ReceberNotificacaoPix(catalogoCom(provedor, pagbank), fila);
+    pagamentos = new RepositorioPagamentosMemoria();
+    caso = new ReceberNotificacaoPix(
+      catalogoCom(provedor, pagbank),
+      fila,
+      pagamentos,
+    );
   });
 
   it('RNF08: notificação inválida: invalida, sem enfileirar', async () => {
@@ -80,9 +88,61 @@ describe('ReceberNotificacaoPix (seção 11.17, "Rota")', () => {
   });
 
   it('S5-1: provedor sem adaptador: invalida, sem enfileirar', async () => {
-    const semPagBank = new ReceberNotificacaoPix(catalogoCom(provedor), fila);
+    const semPagBank = new ReceberNotificacaoPix(
+      catalogoCom(provedor),
+      fila,
+      pagamentos,
+    );
 
     expect(await semPagBank.executar('pagbank', REQUISICAO)).toBe('invalida');
     expect(fila.enfileiradas).toEqual([]);
+  });
+
+  describe('reconsultar (PagBank, R5-6 e S5-15)', () => {
+    const guardar = (provedorDoPagamento: 'pagbank' | 'mercado_pago') =>
+      pagamentos.inserir(tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa'), {
+        provedor: provedorDoPagamento,
+        idConta: 'conta-1',
+        idExterno: 'ORDE_1',
+        copiaECola: 'copia',
+        expiraEm: new Date('2026-12-10T12:30:00.000Z'),
+        pedidoId: 'pedido-1',
+        valor: 3500,
+      });
+
+    it('id de pagamento já registrado: enfileira { provedor, idExterno } e recebe', async () => {
+      await guardar('pagbank');
+      pagbank.aoValidar = () => ({ tipo: 'reconsultar', idExterno: 'ORDE_1' });
+
+      expect(await caso.executar('pagbank', REQUISICAO)).toBe('recebida');
+      expect(fila.enfileiradas).toEqual([
+        { provedor: 'pagbank', idExterno: 'ORDE_1' },
+      ]);
+    });
+
+    it('id desconhecido: recebida, sem job', async () => {
+      pagbank.aoValidar = () => ({ tipo: 'reconsultar', idExterno: 'ORDE_9' });
+
+      expect(await caso.executar('pagbank', REQUISICAO)).toBe('recebida');
+      expect(fila.enfileiradas).toEqual([]);
+    });
+
+    it('o mesmo id registrado em outro provedor não conta', async () => {
+      await guardar('mercado_pago');
+      pagbank.aoValidar = () => ({ tipo: 'reconsultar', idExterno: 'ORDE_1' });
+
+      expect(await caso.executar('pagbank', REQUISICAO)).toBe('recebida');
+      expect(fila.enfileiradas).toEqual([]);
+    });
+
+    it('fila fora do ar com id conhecido: a falha chega a quem chamou', async () => {
+      await guardar('pagbank');
+      pagbank.aoValidar = () => ({ tipo: 'reconsultar', idExterno: 'ORDE_1' });
+      fila.falhar = true;
+
+      await expect(caso.executar('pagbank', REQUISICAO)).rejects.toThrow(
+        'Redis fora',
+      );
+    });
   });
 });

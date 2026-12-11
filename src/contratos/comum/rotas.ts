@@ -19,7 +19,9 @@ export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  * - `cookie_renovacao`: apenas o cookie de renovação da sessão, sem token de acesso.
  * - `webhook` (etapa 3): chamada por um serviço externo (o provedor PIX; na etapa 4, a Evolution API), sem
  *   sessão. A assinatura (PIX) ou o token da URL (Evolution API) é conferido antes de qualquer outro
- *   processamento (RNF08). O front-end nunca chama estas rotas.
+ *   processamento (RNF08). Exceção (decisão do dono R5-6, 11/12/2026): o webhook PIX do PagBank não tem
+ *   assinatura; só aceita o identificador de um pagamento já registrado e confirma pela consulta à API do
+ *   provedor (`rotaReceberWebhookPixPagBank`). O front-end nunca chama estas rotas.
  */
 export type Acesso = 'publico' | 'lojista' | 'super_admin' | 'cookie_renovacao' | 'webhook';
 

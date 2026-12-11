@@ -171,6 +171,7 @@ describe('ProvedorPixMercadoPago contra o servidor HTTP simulado (seção 11.14,
       referencia: 'chave-do-pedido',
       chaveIdempotencia: 'chave-do-pedido-1999',
       expiraEm: new Date('2026-11-21T12:30:00.000Z'),
+      cpfPagador: null,
     };
     const sucesso = {
       status: 201,
