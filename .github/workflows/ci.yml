@@ -57,6 +57,7 @@ jobs:
       MERCADO_PAGO_URL_AUTORIZACAO: http://127.0.0.1:1/authorization
       PAGBANK_ID_CLIENTE: id-pagbank-de-exemplo
       PAGBANK_SEGREDO_CLIENTE: segredo-pagbank-de-exemplo
+      PAGBANK_TOKEN_PLATAFORMA: token-plataforma-pagbank-de-exemplo
       PAGBANK_URL_API: http://127.0.0.1:1
       PAGBANK_URL_AUTORIZACAO: http://127.0.0.1:1/oauth2/authorize
       MERCADO_PAGO_EMAIL_PAGADOR: pagador@projetolanche.local

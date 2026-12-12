@@ -37,6 +37,7 @@ const ambienteValido = {
   MERCADO_PAGO_URL_AUTORIZACAO: 'https://auth.mercadopago.com/authorization',
   PAGBANK_ID_CLIENTE: 'id-pagbank',
   PAGBANK_SEGREDO_CLIENTE: 'segredo-pagbank',
+  PAGBANK_TOKEN_PLATAFORMA: 'token-plataforma-pagbank',
   PAGBANK_URL_API: 'https://sandbox.api.pagseguro.com',
   PAGBANK_URL_AUTORIZACAO:
     'https://connect.sandbox.pagbank.com.br/oauth2/authorize',
@@ -113,6 +114,7 @@ describe('lerConfiguracao', () => {
       pagBank: {
         idCliente: 'id-pagbank',
         segredoCliente: 'segredo-pagbank',
+        tokenPlataforma: 'token-plataforma-pagbank',
         urlApi: 'https://sandbox.api.pagseguro.com',
         urlAutorizacao:
           'https://connect.sandbox.pagbank.com.br/oauth2/authorize',
@@ -203,6 +205,7 @@ describe('lerConfiguracao', () => {
     'MERCADO_PAGO_SEGREDO_WEBHOOK',
     'PAGBANK_ID_CLIENTE',
     'PAGBANK_SEGREDO_CLIENTE',
+    'PAGBANK_TOKEN_PLATAFORMA',
   ])('recusa %s vazia', (variavel) => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: '' }),

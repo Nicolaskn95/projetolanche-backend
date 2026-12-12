@@ -89,6 +89,9 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
       });
       expect(ultima().cabecalhos['x_client_id']).toBe('id-pagbank');
       expect(ultima().cabecalhos['x_client_secret']).toBe('segredo-pagbank');
+      expect(ultima().cabecalhos['authorization']).toBe(
+        'Bearer token-plataforma-pagbank',
+      );
       expect(ultima().corpo).toEqual({
         grant_type: 'authorization_code',
         code: 'codigo-1',
@@ -141,6 +144,9 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
         refresh_token: 'renovacao-antiga',
       });
       expect(ultima().cabecalhos['x_client_secret']).toBe('segredo-pagbank');
+      expect(ultima().cabecalhos['authorization']).toBe(
+        'Bearer token-plataforma-pagbank',
+      );
     });
 
     it('4xx são credenciais recusadas', async () => {

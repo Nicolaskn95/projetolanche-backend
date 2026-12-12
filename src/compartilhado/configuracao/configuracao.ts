@@ -90,6 +90,7 @@ const ambienteSchema = z
     MERCADO_PAGO_URL_AUTORIZACAO: urlBaseSchema,
     PAGBANK_ID_CLIENTE: textoObrigatorioSchema,
     PAGBANK_SEGREDO_CLIENTE: textoObrigatorioSchema,
+    PAGBANK_TOKEN_PLATAFORMA: textoObrigatorioSchema,
     PAGBANK_URL_API: urlBaseSchema,
     PAGBANK_URL_AUTORIZACAO: urlBaseSchema,
     MERCADO_PAGO_EMAIL_PAGADOR: z.email('Use um endereço de e-mail.'),
@@ -178,6 +179,8 @@ export interface ConfiguracaoMercadoPago {
 export interface ConfiguracaoPagBank {
   readonly idCliente: string;
   readonly segredoCliente: string;
+  /** Token da conta da plataforma, `Authorization: Bearer` nas chamadas de token (R5-10). Nunca em log. */
+  readonly tokenPlataforma: string;
   /** Base da API, sem barra no fim. */
   readonly urlApi: string;
   /** Página de autorização OAuth (Connect), sem barra no fim. */
@@ -306,6 +309,7 @@ export function lerConfiguracao(
     pagBank: {
       idCliente: variaveis.PAGBANK_ID_CLIENTE,
       segredoCliente: variaveis.PAGBANK_SEGREDO_CLIENTE,
+      tokenPlataforma: variaveis.PAGBANK_TOKEN_PLATAFORMA,
       urlApi: variaveis.PAGBANK_URL_API,
       urlAutorizacao: variaveis.PAGBANK_URL_AUTORIZACAO,
       urlNotificacao:

@@ -267,6 +267,7 @@ export class ProvedorPixPagBank
         'Content-Type': 'application/json',
         ...(tokenAcesso && { Authorization: `Bearer ${tokenAcesso}` }),
         ...(comCredenciaisDaAplicacao && {
+          Authorization: `Bearer ${this.configuracao.tokenPlataforma}`,
           X_CLIENT_ID: this.configuracao.idCliente,
           X_CLIENT_SECRET: this.configuracao.segredoCliente,
         }),

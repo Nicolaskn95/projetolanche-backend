@@ -41,6 +41,7 @@ export const CONFIGURACAO_TESTE: Configuracao = {
   pagBank: {
     idCliente: 'id-pagbank',
     segredoCliente: 'segredo-pagbank',
+    tokenPlataforma: 'token-plataforma-pagbank',
     urlApi: 'http://nao-usado-pagbank',
     urlAutorizacao: 'http://nao-usado-pagbank/autorizacao',
     urlNotificacao: 'http://api.teste/api/webhooks/pix/pagbank',
