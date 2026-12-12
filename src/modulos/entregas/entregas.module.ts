@@ -1,10 +1,12 @@
-import { Logger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import type { Redis } from 'ioredis';
 
 import {
   CONFIGURACAO,
   type Configuracao,
 } from '../../compartilhado/configuracao/configuracao';
+import { CONEXAO_REDIS } from '../../compartilhado/filas/conexao-redis';
 import { provedorRepositorio } from '../../compartilhado/banco/repositorio-mongoose';
 import {
   RESOLUCAO_TENANT,
@@ -44,30 +46,19 @@ import { EntregaPublicaControlador } from './infraestrutura/entrada/entrega-publ
 import { EntregaRaioPublicaControlador } from './infraestrutura/entrada/entrega-raio-publica.controlador';
 import { LocalizacaoLojaControlador } from './infraestrutura/entrada/localizacao-loja.controlador';
 import { ZonasEntregaControlador } from './infraestrutura/entrada/zonas-entrega.controlador';
+import { servicoConfigurado } from './infraestrutura/saida/servico-configurado';
+import { CacheTextoRedis } from './infraestrutura/saida/cache-texto.redis';
+import { GeocodificacaoComCache } from './infraestrutura/saida/geocodificacao.cache';
+import { GeocodificacaoGeoapify } from './infraestrutura/saida/geocodificacao.geoapify';
 import { GeocodificacaoIndisponivel } from './infraestrutura/saida/geocodificacao.indisponivel';
+import { MedicaoRotaComCache } from './infraestrutura/saida/medicao-rota.cache';
+import { MedicaoRotaGeoapify } from './infraestrutura/saida/medicao-rota.geoapify';
 import { MedicaoRotaIndisponivel } from './infraestrutura/saida/medicao-rota.indisponivel';
 import { RepositorioZonasEntregaMongodb } from './infraestrutura/saida/repositorio-zonas-entrega.mongodb';
 import {
   MODELO_ZONAS_ENTREGA,
   zonasEntregaEsquema,
 } from './infraestrutura/saida/zonas-entrega.esquema';
-
-const registro = new Logger('Entregas');
-
-/**
- * Serviços de mapas (S6-5). Os adaptadores reais são da B86: até lá, as duas portas respondem "indisponível" e o
- * sistema segue o modelo (p6: pino na região aproximada; p9: contingência). Nunca registra a chave.
- */
-function avisarSemProvedor(
-  nome: string,
-  servico: { url: string | null },
-): void {
-  registro.warn(
-    servico.url === null
-      ? `${nome} sem URL configurada: o serviço de mapas fica indisponível.`
-      : `${nome} configurada, mas o adaptador do provedor ainda não existe: o serviço de mapas fica indisponível.`,
-  );
-}
 
 /**
  * Entregas (B82: modo, faixas e raio em `/api/painel/entrega`): zonas de entrega do painel (fatia B14, RF11), bairros atendidos e consulta de CEP do
@@ -119,20 +110,31 @@ function avisarSemProvedor(
     },
     {
       provide: GEOCODIFICACAO_ENDERECO,
-      inject: [CONFIGURACAO],
-      useFactory: ({
-        geocodificacao,
-      }: Configuracao): GeocodificacaoEndereco => {
-        avisarSemProvedor('GEOCODIFICACAO_URL', geocodificacao);
-        return new GeocodificacaoIndisponivel();
+      inject: [CONFIGURACAO, CONEXAO_REDIS],
+      useFactory: (
+        { geocodificacao }: Configuracao,
+        redis: Redis,
+      ): GeocodificacaoEndereco => {
+        const servico = servicoConfigurado('Geocodificação', geocodificacao);
+        return servico === null
+          ? new GeocodificacaoIndisponivel()
+          : new GeocodificacaoComCache(
+              new GeocodificacaoGeoapify(servico),
+              new CacheTextoRedis(redis),
+            );
       },
     },
     {
       provide: MEDICAO_ROTA,
-      inject: [CONFIGURACAO],
-      useFactory: ({ rotas }: Configuracao): MedicaoRota => {
-        avisarSemProvedor('ROTAS_URL', rotas);
-        return new MedicaoRotaIndisponivel();
+      inject: [CONFIGURACAO, CONEXAO_REDIS],
+      useFactory: ({ rotas }: Configuracao, redis: Redis): MedicaoRota => {
+        const servico = servicoConfigurado('Rotas', rotas);
+        return servico === null
+          ? new MedicaoRotaIndisponivel()
+          : new MedicaoRotaComCache(
+              new MedicaoRotaGeoapify(servico),
+              new CacheTextoRedis(redis),
+            );
       },
     },
     {
