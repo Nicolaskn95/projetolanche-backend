@@ -47,6 +47,7 @@ const ambienteValido = {
   EVOLUTION_URL: 'http://localhost:8085',
   EVOLUTION_CHAVE_API: 'chave-local-evolution',
   EVOLUTION_URL_RETORNO: 'http://host.docker.internal:3001',
+  ENTREGA_FATOR_CORRECAO_CONTINGENCIA: '1.3',
 };
 
 describe('lerConfiguracao', () => {
@@ -132,6 +133,9 @@ describe('lerConfiguracao', () => {
       },
       registroErrosDsn: null,
       alertaEmailDestino: null,
+      geocodificacao: { url: null, chave: null },
+      rotas: { url: null, chave: null },
+      entregaFatorCorrecaoContingencia: 1.3,
     });
   });
 
@@ -405,6 +409,77 @@ describe('lerConfiguracao', () => {
     expect(() =>
       lerConfiguracao({ ...ambienteValido, [variavel]: valor }),
     ).not.toThrow();
+  });
+
+  describe('mapas da taxa por raio (seção 9.9)', () => {
+    it('serviços de mapas são opcionais: vazios viram null', () => {
+      const config = lerConfiguracao({
+        ...ambienteValido,
+        GEOCODIFICACAO_URL: '',
+        GEOCODIFICACAO_CHAVE: '',
+      });
+      expect(config.geocodificacao).toEqual({ url: null, chave: null });
+      expect(config.rotas).toEqual({ url: null, chave: null });
+    });
+
+    it('lê URL e chave de cada serviço', () => {
+      const config = lerConfiguracao({
+        ...ambienteValido,
+        GEOCODIFICACAO_URL: 'https://geo.exemplo.test/v1',
+        GEOCODIFICACAO_CHAVE: 'chave-geo',
+        ROTAS_URL: 'https://rotas.exemplo.test',
+        ROTAS_CHAVE: 'chave-rotas',
+      });
+      expect(config.geocodificacao).toEqual({
+        url: 'https://geo.exemplo.test/v1',
+        chave: 'chave-geo',
+      });
+      expect(config.rotas).toEqual({
+        url: 'https://rotas.exemplo.test',
+        chave: 'chave-rotas',
+      });
+    });
+
+    it.each(['GEOCODIFICACAO_URL', 'ROTAS_URL'])(
+      'recusa %s terminada em barra',
+      (variavel) => {
+        expect(() =>
+          lerConfiguracao({ ...ambienteValido, [variavel]: 'https://a.test/' }),
+        ).toThrow(variavel);
+      },
+    );
+
+    it('o fator de correção é obrigatório', () => {
+      const { ENTREGA_FATOR_CORRECAO_CONTINGENCIA: _, ...sem } = ambienteValido;
+      expect(() => lerConfiguracao(sem)).toThrow(
+        'ENTREGA_FATOR_CORRECAO_CONTINGENCIA',
+      );
+    });
+
+    it.each([
+      ['1', 1],
+      ['1.25', 1.25],
+      ['2', 2],
+    ])('aceita o fator %s', (texto, numero) => {
+      expect(
+        lerConfiguracao({
+          ...ambienteValido,
+          ENTREGA_FATOR_CORRECAO_CONTINGENCIA: texto,
+        }).entregaFatorCorrecaoContingencia,
+      ).toBe(numero);
+    });
+
+    it.each(['0.99', '0', '-1', '1,3', 'abc', ''])(
+      'recusa o fator %p (menor que 1 ou fora do formato)',
+      (texto) => {
+        expect(() =>
+          lerConfiguracao({
+            ...ambienteValido,
+            ENTREGA_FATOR_CORRECAO_CONTINGENCIA: texto,
+          }),
+        ).toThrow('ENTREGA_FATOR_CORRECAO_CONTINGENCIA');
+      },
+    );
   });
 
   describe('produção (RNF08)', () => {

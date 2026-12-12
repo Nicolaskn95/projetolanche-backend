@@ -28,6 +28,13 @@ const booleanoSchema = z
 
 const textoObrigatorioSchema = z.string().min(1, 'Informe um valor.');
 
+// Decimal com ponto (ex.: 1.3), no mínimo 1: a contingência nunca encurta a linha reta (p10, S6-2).
+const fatorSchema = z
+  .string()
+  .regex(/^\d+(\.\d+)?$/, 'Use um número decimal com ponto, como 1.3.')
+  .transform(Number)
+  .pipe(z.number().min(1, 'Use um valor maior ou igual a 1.'));
+
 const urlHttpSchema = z.url({ protocol: /^https?$/ });
 
 // Base que recebe "/" + resto do caminho: sem barra no fim, para não gerar "//".
@@ -109,6 +116,13 @@ const ambienteSchema = z
     ALERTA_EMAIL_DESTINO: textoOpcionalSchema.pipe(
       z.email('Use um endereço de e-mail.').nullable(),
     ),
+    // Seção 9.9 (taxa por raio): serviços de mapas, opcionais; vazios, as portas ficam "indisponíveis" (p6, p9).
+    GEOCODIFICACAO_URL: textoOpcionalSchema.pipe(urlBaseSchema.nullable()),
+    GEOCODIFICACAO_CHAVE: textoOpcionalSchema,
+    ROTAS_URL: textoOpcionalSchema.pipe(urlBaseSchema.nullable()),
+    ROTAS_CHAVE: textoOpcionalSchema,
+    // Parâmetro interno da plataforma (S6-2); invisível ao lojista.
+    ENTREGA_FATOR_CORRECAO_CONTINGENCIA: fatorSchema,
   })
   .transform(({ SMTP_USUARIO, SMTP_SENHA, ...variaveis }, contexto) => {
     const problemas = problemasDeProducao({ ...variaveis });
@@ -210,6 +224,14 @@ export interface ConfiguracaoEvolution {
   readonly urlRetorno: string;
 }
 
+/** Um serviço de mapas (geocodificação ou rotas); o provedor é detalhe do adaptador (R6-1, R6-2). */
+export interface ConfiguracaoServicoMapa {
+  /** Base da API, sem barra no fim; `null` = sem provedor, a porta fica "indisponível". */
+  readonly url: string | null;
+  /** Chave do serviço. Nunca em log (RNF08). */
+  readonly chave: string | null;
+}
+
 export interface Configuracao {
   readonly ambiente: 'development' | 'test' | 'production';
   readonly porta: number;
@@ -246,6 +268,10 @@ export interface Configuracao {
   /** DSN do projeto do back-end no GlitchTip (RNF13); `null` = serviço de erros desligado. Nunca em log. */
   readonly registroErrosDsn: string | null;
   readonly alertaEmailDestino: string | null;
+  readonly geocodificacao: ConfiguracaoServicoMapa;
+  readonly rotas: ConfiguracaoServicoMapa;
+  /** Fator da Estimativa por contingência (p9, p10), >= 1. */
+  readonly entregaFatorCorrecaoContingencia: number;
 }
 
 /** Token de injeção da configuração já validada. */
@@ -327,6 +353,13 @@ export function lerConfiguracao(
     },
     registroErrosDsn: variaveis.REGISTRO_ERROS_DSN,
     alertaEmailDestino: variaveis.ALERTA_EMAIL_DESTINO,
+    geocodificacao: {
+      url: variaveis.GEOCODIFICACAO_URL,
+      chave: variaveis.GEOCODIFICACAO_CHAVE,
+    },
+    rotas: { url: variaveis.ROTAS_URL, chave: variaveis.ROTAS_CHAVE },
+    entregaFatorCorrecaoContingencia:
+      variaveis.ENTREGA_FATOR_CORRECAO_CONTINGENCIA,
   };
 }
 

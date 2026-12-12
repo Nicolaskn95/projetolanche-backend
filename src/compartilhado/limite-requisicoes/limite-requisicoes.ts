@@ -1,4 +1,9 @@
-import type { DefinicaoRota } from '../../contratos';
+import {
+  rotaCalcularEntregaRaio,
+  rotaLocalizarEnderecoEntrega,
+  rotaObterEnderecoPorLocalizacao,
+  type DefinicaoRota,
+} from '../../contratos';
 import { fabricaErro } from '../erros/erro-aplicacao';
 
 /**
@@ -6,6 +11,23 @@ import { fabricaErro } from '../erros/erro-aplicacao';
  * padrão é a suposição da seção 12.1 do ARQUITETURA.md: 10 por minuto, por IP, em cada rota.
  */
 export const LIMITE_REQUISICOES = { maximo: 10, janelaSegundos: 60 } as const;
+
+/**
+ * Rotas de mapa do cliente (S6-8): 30 por minuto por IP, cada uma. O mapa é usado várias vezes por pedido (pino
+ * arrastado, nova localização), e o limite protege a cota do provedor de todas as lojas.
+ */
+const MAXIMO_ROTAS_DE_MAPA = 30;
+const MAXIMO_POR_ROTA = new Map<DefinicaoRota, number>([
+  [rotaLocalizarEnderecoEntrega, MAXIMO_ROTAS_DE_MAPA],
+  [rotaObterEnderecoPorLocalizacao, MAXIMO_ROTAS_DE_MAPA],
+  [rotaCalcularEntregaRaio, MAXIMO_ROTAS_DE_MAPA],
+]);
+
+/** Máximo de requisições por janela da rota: o próprio da rota ou o padrão. */
+export function maximoDaRota(definicao: DefinicaoRota): number {
+  const proprio = MAXIMO_POR_ROTA.get(definicao);
+  return proprio === undefined ? LIMITE_REQUISICOES.maximo : proprio;
+}
 
 /** Começo das chaves dos contadores no Redis. */
 export const PREFIXO_CHAVE_LIMITE = 'limite-requisicoes';
@@ -35,10 +57,8 @@ export const CONTAGEM_INDISPONIVEL = null;
  */
 export function conferirContagem(
   contagem: number | typeof CONTAGEM_INDISPONIVEL,
+  maximo: number = LIMITE_REQUISICOES.maximo,
 ): void {
-  if (
-    contagem !== CONTAGEM_INDISPONIVEL &&
-    contagem > LIMITE_REQUISICOES.maximo
-  )
+  if (contagem !== CONTAGEM_INDISPONIVEL && contagem > maximo)
     throw limiteExcedido();
 }

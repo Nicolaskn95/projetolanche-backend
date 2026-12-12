@@ -20,6 +20,7 @@ import {
   CONTAGEM_INDISPONIVEL,
   conferirContagem,
   LIMITE_REQUISICOES,
+  maximoDaRota,
   rotaTemLimite,
 } from './limite-requisicoes';
 
@@ -57,7 +58,7 @@ export function guardasDoLimite(definicao: DefinicaoRota): Type<CanActivate>[] {
         );
         return CONTAGEM_INDISPONIVEL;
       });
-      conferirContagem(contagem);
+      conferirContagem(contagem, maximoDaRota(definicao));
       return true;
     }
   }

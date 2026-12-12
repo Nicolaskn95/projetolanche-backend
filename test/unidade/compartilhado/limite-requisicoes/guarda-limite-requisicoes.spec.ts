@@ -6,6 +6,7 @@ import type { App } from 'supertest/types';
 
 import {
   respostaErroSchema,
+  rotaCalcularEntregaRaio,
   rotaCadastrarLojista,
   rotaEntrar,
 } from '../../../../src/contratos';
@@ -32,6 +33,11 @@ class ControladorLimiteTeste {
   @Rota(rotaCadastrarLojista)
   cadastrar(): object {
     return { cadastrou: true };
+  }
+
+  @Rota(rotaCalcularEntregaRaio)
+  calcularRaio(): object {
+    return { calculou: true };
   }
 
   // Rota pública cujo contrato não prevê LIMITE_REQUISICOES.
@@ -95,6 +101,15 @@ describe('limite de requisições por IP (HTTP, com contador em memória)', () =
 
   it('deixa passar 10 requisições por minuto na mesma rota', async () => {
     expect(await chamarVezes(entrar, 10)).toEqual(Array(10).fill(200));
+  });
+
+  it('rota de mapa do cliente aceita 30 por minuto e recusa a 31ª (S6-8)', async () => {
+    const calcular = () =>
+      request(app.getHttpServer()).post(
+        '/api/publico/lojas/ana/entrega/raio/calculo',
+      );
+    expect(await chamarVezes(calcular, 30)).toEqual(Array(30).fill(200));
+    expect((await calcular()).status).toBe(429);
   });
 
   it('responde 429 LIMITE_REQUISICOES na 11ª requisição do minuto, no formato de erro', async () => {

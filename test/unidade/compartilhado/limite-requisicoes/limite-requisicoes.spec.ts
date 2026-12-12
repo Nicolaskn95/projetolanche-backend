@@ -1,8 +1,15 @@
-import { rotaEntrar, rotaSair } from '../../../../src/contratos';
+import {
+  rotaCalcularEntregaRaio,
+  rotaEntrar,
+  rotaLocalizarEnderecoEntrega,
+  rotaObterEnderecoPorLocalizacao,
+  rotaSair,
+} from '../../../../src/contratos';
 import {
   chaveContador,
   CONTAGEM_INDISPONIVEL,
   conferirContagem,
+  maximoDaRota,
   rotaTemLimite,
 } from '../../../../src/compartilhado/limite-requisicoes/limite-requisicoes';
 
@@ -35,5 +42,23 @@ describe('conferirContagem (passa ou não passa)', () => {
 
   it('deixa passar quando a contagem está indisponível (falha aberta, seção 5.2)', () => {
     expect(() => conferirContagem(CONTAGEM_INDISPONIVEL)).not.toThrow();
+  });
+});
+
+describe('maximoDaRota (S6-8)', () => {
+  it('as três rotas de mapa do cliente aceitam 30 por minuto', () => {
+    expect(maximoDaRota(rotaLocalizarEnderecoEntrega)).toBe(30);
+    expect(maximoDaRota(rotaObterEnderecoPorLocalizacao)).toBe(30);
+    expect(maximoDaRota(rotaCalcularEntregaRaio)).toBe(30);
+  });
+
+  it('as demais rotas usam o padrão de 10', () => {
+    expect(maximoDaRota(rotaEntrar)).toBe(10);
+  });
+
+  it('conferirContagem usa o máximo informado', () => {
+    expect(() => conferirContagem(30, 30)).not.toThrow();
+    expect(() => conferirContagem(31, 30)).toThrow('Muitas tentativas');
+    expect(() => conferirContagem(11)).toThrow('Muitas tentativas');
   });
 });

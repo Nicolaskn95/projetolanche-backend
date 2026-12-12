@@ -58,4 +58,7 @@ export const CONFIGURACAO_TESTE: Configuracao = {
   },
   registroErrosDsn: null,
   alertaEmailDestino: null,
+  geocodificacao: { url: null, chave: null },
+  rotas: { url: null, chave: null },
+  entregaFatorCorrecaoContingencia: 1.3,
 };
