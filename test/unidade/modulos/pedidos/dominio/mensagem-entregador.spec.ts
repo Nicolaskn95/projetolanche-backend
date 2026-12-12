@@ -22,6 +22,7 @@ const DADOS: DadosDaMensagemEntregador = {
   formaPagamento: 'dinheiro',
   total: 4500,
   trocoPara: 5000,
+  pontoEntrega: null,
 };
 
 const CABECALHO =
@@ -95,5 +96,48 @@ describe('textoDaMensagemEntregador (seção 11.25, RF28)', () => {
     });
 
     expect(texto).toContain('Cliente: Maria Souza, (11) 3333-4444\n');
+  });
+
+  describe('link do mapa no modo raio (p24, S6-11)', () => {
+    const MAPA = (c: string) =>
+      `Mapa: https://www.google.com/maps/search/?api=1&query=${c}`;
+
+    it('com referência: o mapa vem logo depois dela', () => {
+      const texto = textoDaMensagemEntregador({
+        ...DADOS,
+        pontoEntrega: { latitude: -23.55052, longitude: -46.633308 },
+      });
+
+      expect(texto).toContain(
+        'Referência: perto da padaria\n' +
+          MAPA('-23.550520,-46.633308') +
+          '\nCobrar:',
+      );
+    });
+
+    it('sem referência: o mapa vem logo depois do endereço', () => {
+      const texto = textoDaMensagemEntregador({
+        ...DADOS,
+        endereco: { ...ENDERECO, pontoReferencia: null },
+        pontoEntrega: { latitude: 1.5, longitude: 20 },
+      });
+
+      expect(texto).toContain(
+        'CEP 01234-567\n' + MAPA('1.500000,20.000000') + '\nCobrar:',
+      );
+    });
+
+    it('coordenadas com 6 casas e ponto decimal', () => {
+      const texto = textoDaMensagemEntregador({
+        ...DADOS,
+        pontoEntrega: { latitude: -0.1234567, longitude: 179.9999994 },
+      });
+
+      expect(texto).toContain(MAPA('-0.123457,179.999999'));
+    });
+
+    it('sem ponto (modo bairro, pedido antigo ou dados excluídos): sem linha de mapa', () => {
+      expect(textoDaMensagemEntregador(DADOS)).not.toContain('Mapa');
+    });
   });
 });

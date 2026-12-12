@@ -8,7 +8,7 @@ import type { ResultadoMensagemStatus } from './enviar-mensagem-status.caso-de-u
 
 /**
  * Job `mensagem-entregador` (seção 11.25): manda ao WhatsApp da cópia do entregador gravada no
- * pedido o endereço, o cliente e o valor a cobrar (RF28). Pedido de outra loja, inexistente, sem
+ * pedido o endereço, o cliente e o valor a cobrar (RF28); no modo raio, também o link do mapa (p24). As coordenadas vão só no texto. Pedido de outra loja, inexistente, sem
  * entregador ou sem endereço: nada é enviado (RNF14). Os dados do cliente vão só ao entregador e
  * nunca a log (RNF13).
  */
@@ -38,6 +38,10 @@ export class EnviarMensagemEntregador {
       formaPagamento: pedido.formaPagamento,
       total: pedido.total,
       trocoPara: pedido.trocoPara,
+      pontoEntrega:
+        pedido.calculoEntrega === null
+          ? null
+          : pedido.calculoEntrega.pontoEntrega,
     });
     const resultado = await this.envio.enviar(
       tenantId,

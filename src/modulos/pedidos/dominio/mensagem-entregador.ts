@@ -1,4 +1,8 @@
-import type { EnderecoEntrega, FormaPagamento } from '../../../contratos';
+import type {
+  Coordenadas,
+  EnderecoEntrega,
+  FormaPagamento,
+} from '../../../contratos';
 import { formatarReais } from '../../../compartilhado/formatacao/reais';
 
 /** O que o texto da mensagem ao entregador usa, já lido do pedido e da loja (seção 11.25). */
@@ -11,6 +15,8 @@ export interface DadosDaMensagemEntregador {
   readonly total: number;
   /** Só no Dinheiro; `null` = sem troco (seção 5.3). */
   readonly trocoPara: number | null;
+  /** O Ponto de entrega do modo raio; `null` no modo bairro, em pedido antigo ou com dados excluídos (p24). */
+  readonly pontoEntrega: Coordenadas | null;
 }
 
 /** `(DD) NNNNN-NNNN` ou `(DD) NNNN-NNNN`, de dígitos já validados na entrada. */
@@ -26,6 +32,11 @@ function enderecoEmLinha(e: EnderecoEntrega): string {
   const cidade = e.uf === null ? e.cidade : `${e.cidade}/${e.uf}`;
   const cep = `${e.cep.slice(0, 5)}-${e.cep.slice(5)}`;
   return `${rua} - ${e.bairro}, ${cidade} - CEP ${cep}`;
+}
+
+/** Link do mapa no ponto de entrega (S6-11): 6 casas, ponto decimal. */
+function linhaDoMapa({ latitude, longitude }: Coordenadas): string {
+  return `Mapa: https://www.google.com/maps/search/?api=1&query=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
 }
 
 /** "Cobrar", pela forma de pagamento (seção 11.25; troco da seção 5.3). */
@@ -56,6 +67,7 @@ export function textoDaMensagemEntregador(
     ...(endereco.pontoReferencia === null
       ? []
       : [`Referência: ${endereco.pontoReferencia}`]),
+    ...(dados.pontoEntrega === null ? [] : [linhaDoMapa(dados.pontoEntrega)]),
     linhaDeCobranca(dados),
   ];
   return linhas.join('\n');

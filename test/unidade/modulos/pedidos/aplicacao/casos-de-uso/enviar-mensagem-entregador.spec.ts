@@ -77,6 +77,44 @@ describe('EnviarMensagemEntregador (RF28; seção 11.25)', () => {
     });
   });
 
+  describe('link do mapa (p24)', () => {
+    const RAIO = {
+      modo: 'raio',
+      bairro: null,
+      cidade: null,
+      distanciaMetros: 2500,
+      faixaTetoMetros: 3000,
+      origemMedicao: 'rota',
+    } as const;
+
+    it('modo raio com ponto: a mensagem leva o link do mapa', async () => {
+      pedidos.pedidos[0] = {
+        ...pedidos.pedidos[0],
+        calculoEntrega: {
+          ...RAIO,
+          pontoEntrega: { latitude: -23.55052, longitude: -46.633308 },
+        },
+      };
+
+      await caso.executar(ANA, 'pedido-1');
+
+      expect(envio.envios[0].texto).toContain(
+        'CEP 01234-567\nMapa: https://www.google.com/maps/search/?api=1&query=-23.550520,-46.633308\nCobrar:',
+      );
+    });
+
+    it('modo raio com ponto excluído: só o endereço em texto', async () => {
+      pedidos.pedidos[0] = {
+        ...pedidos.pedidos[0],
+        calculoEntrega: { ...RAIO, pontoEntrega: null },
+      };
+
+      await caso.executar(ANA, 'pedido-1');
+
+      expect(envio.envios[0].texto).not.toContain('Mapa');
+    });
+  });
+
   it('pedido sem entregador: nada é enviado', async () => {
     pedidos.pedidos[0] = { ...pedidos.pedidos[0], entregador: null };
 
