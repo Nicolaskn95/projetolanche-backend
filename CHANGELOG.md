@@ -6,6 +6,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Taxa de entrega por raio: modo por bairro ou por raio, faixas de distância e Ponto da loja. A distância é a da rota pelas ruas; com o serviço de mapas fora do ar, linha reta vezes o fator de correção (RF05, RF11, RF16, RF20).
+- O pedido guarda o cálculo da entrega e só é criado se a taxa e o modo ainda são os que o cliente viu.
+- Link do mapa na mensagem ao motoboy, no modo raio (RF28).
+- Adaptadores do Geoapify para endereços e rotas, com cache curto.
+- Variáveis `ENTREGA_FATOR_CORRECAO_CONTINGENCIA` (obrigatória), `GEOCODIFICACAO_URL`, `GEOCODIFICACAO_CHAVE`, `ROTAS_URL` e `ROTAS_CHAVE`.
+
 ### Alterado
 
 - Mensagens do WhatsApp com ritmo por loja, para reduzir o risco de banimento do número: de 3 a 8 s, sorteados, entre dois textos da mesma loja, com "digitando" de 1 a 3 s antes de cada um. Uma loja não espera pela outra (RNF04).
