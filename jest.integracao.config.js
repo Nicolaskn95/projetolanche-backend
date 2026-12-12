@@ -4,6 +4,9 @@
 module.exports = {
   rootDir: '.',
   testEnvironment: 'node',
+  // A limpeza de globais do Jest 30 entra em recursao infinita quando algo de uma suite ja encerrada
+  // escreve num objeto limpo (`Maximum call stack size exceeded` em Reflect.set).
+  testEnvironmentOptions: { globalsCleanup: 'off' },
   moduleFileExtensions: ['ts', 'js', 'json'],
   roots: ['<rootDir>/test/integracao'],
   testRegex: '\\.integracao\\.spec\\.ts$',
