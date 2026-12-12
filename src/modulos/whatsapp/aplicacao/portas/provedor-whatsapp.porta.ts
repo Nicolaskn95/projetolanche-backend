@@ -19,6 +19,12 @@ export class Indisponivel extends erroDoProvedor(
   'O provedor de WhatsApp não está disponível.',
 ) {}
 
+/** O envio foi pedido, mas a resposta não chegou: o texto pode ter saído. Repetir pode duplicar. */
+export class EnvioSemConfirmacao extends erroDoProvedor(
+  'EnvioSemConfirmacao',
+  'O provedor de WhatsApp não confirmou o envio.',
+) {}
+
 /** A instância da loja não existe no provedor. */
 export class InstanciaInexistente extends erroDoProvedor(
   'InstanciaInexistente',
@@ -68,8 +74,16 @@ export interface ProvedorWhatsapp {
   gerarQrCode(instancia: string): Promise<ResultadoQrCode>;
   /** Erros: `Indisponivel`. */
   consultarConexao(instancia: string): Promise<ConexaoConsultada>;
-  /** `numero` só com dígitos e `55`. Erros: `Indisponivel`, `NumeroInvalido`, `InstanciaDesconectada`. */
-  enviarTexto(instancia: string, numero: string, texto: string): Promise<void>;
+  /**
+   * `numero` só com dígitos e `55`; mostra "digitando..." por `digitandoMs` antes do texto. Erros:
+   * `Indisponivel`, `EnvioSemConfirmacao`, `NumeroInvalido`, `InstanciaDesconectada`.
+   */
+  enviarTexto(
+    instancia: string,
+    numero: string,
+    texto: string,
+    digitandoMs: number,
+  ): Promise<void>;
   /** Nunca lança: o que não é reconhecido vira `ignorar`. */
   interpretarNotificacao(corpo: unknown): NotificacaoWhatsapp;
 }

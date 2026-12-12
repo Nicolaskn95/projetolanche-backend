@@ -6,6 +6,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+
+- Mensagens do WhatsApp com ritmo por loja, para reduzir o risco de banimento do número: de 3 a 8 s, sorteados, entre dois textos da mesma loja, com "digitando" de 1 a 3 s antes de cada um. Uma loja não espera pela outra (RNF04).
+- Número que a Evolution API diz não ter WhatsApp não é consultado de novo por 24 horas.
+
+### Corrigido
+
+- Envio do WhatsApp sem resposta da Evolution API (tempo esgotado) não é mais repetido: o cliente podia receber a mesma mensagem várias vezes.
+
 ## [1.0.0-rc.5] - 2026-12-12
 
 Quinta candidata à 1.0.0: PagBank como segundo provedor de PIX (RF29), escolhido pelo Super Admin.

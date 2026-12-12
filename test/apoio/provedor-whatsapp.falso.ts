@@ -16,6 +16,7 @@ export interface ChamadaWhatsappFalsa {
   readonly url?: string;
   readonly numero?: string;
   readonly texto?: string;
+  readonly digitandoMs?: number;
 }
 
 /** Implementação em memória de `ProvedorWhatsapp` com ganchos para simular falhas e corridas. */
@@ -60,8 +61,19 @@ export class ProvedorWhatsappFalso implements ProvedorWhatsapp {
     return this.aoConsultarConexao(instancia);
   }
 
-  enviarTexto(instancia: string, numero: string, texto: string): Promise<void> {
-    this.chamadas.push({ operacao: 'enviarTexto', instancia, numero, texto });
+  enviarTexto(
+    instancia: string,
+    numero: string,
+    texto: string,
+    digitandoMs: number,
+  ): Promise<void> {
+    this.chamadas.push({
+      operacao: 'enviarTexto',
+      instancia,
+      numero,
+      texto,
+      digitandoMs,
+    });
     return this.aoEnviarTexto(instancia, numero, texto);
   }
 

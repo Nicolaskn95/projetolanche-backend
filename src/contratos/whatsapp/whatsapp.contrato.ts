@@ -27,7 +27,7 @@ import { confirmacaoWebhookSchema } from '../pagamentos/pagamentos.contrato';
  */
 export const AVISO_RISCO_WHATSAPP =
   'A conexão usa uma integração que não é a API oficial do WhatsApp (Meta). Existe o risco de o WhatsApp ' +
-  'banir o número conectado.';
+  'banir o número conectado, mesmo com uso correto.';
 
 // ---------------------------------------------------------------------------
 // Situação da conexão (RF30)

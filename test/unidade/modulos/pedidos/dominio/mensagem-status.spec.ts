@@ -103,6 +103,7 @@ describe('decisaoDoEnvio (seção 11.24, passo 3)', () => {
     ['sem_conexao', 'informar'],
     ['numero_invalido', 'avisar'],
     ['indisponivel', 'repetir'],
+    ['sem_confirmacao', 'nao_repetir'],
   ] as const)('%s: %s', (resultado, decisao) => {
     expect(decisaoDoEnvio(resultado)).toBe(decisao);
   });

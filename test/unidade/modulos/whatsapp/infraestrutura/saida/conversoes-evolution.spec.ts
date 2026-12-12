@@ -1,4 +1,5 @@
 import {
+  envioNaoSaiu,
   estadoDaEvolution,
   interpretarNotificacao,
   numeroDaInstancia,
@@ -130,5 +131,33 @@ describe('numeroDaInstancia', () => {
     );
     expect(numeroDaInstancia({})).toBeNull();
     expect(numeroDaInstancia(null)).toBeNull();
+  });
+});
+
+describe('envioNaoSaiu: só a falha antes de conectar garante que o texto não saiu', () => {
+  const erroDeRede = (code: string) =>
+    new TypeError('fetch failed', {
+      cause: Object.assign(new Error(code), { code }),
+    });
+
+  it.each([
+    'ECONNREFUSED',
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'EHOSTUNREACH',
+    'ENETUNREACH',
+    'UND_ERR_CONNECT_TIMEOUT',
+  ])('%s: não saiu', (codigo) => {
+    expect(envioNaoSaiu(erroDeRede(codigo))).toBe(true);
+  });
+
+  it.each([
+    ['conexão cortada', erroDeRede('ECONNRESET')],
+    ['tempo esgotado, sem causa', new Error('Tempo limite')],
+    ['causa sem código', new TypeError('x', { cause: new Error('y') })],
+    ['causa que não é erro', new TypeError('x', { cause: 'ECONNREFUSED' })],
+    ['valor que não é erro', 'ECONNREFUSED'],
+  ])('%s: na dúvida, pode ter saído', (_nome, erro) => {
+    expect(envioNaoSaiu(erro)).toBe(false);
   });
 });

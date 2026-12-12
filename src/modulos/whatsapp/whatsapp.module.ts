@@ -1,10 +1,12 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 
 import {
   CONFIGURACAO,
   type Configuracao,
 } from '../../compartilhado/configuracao/configuracao';
+import { CONEXAO_REDIS } from '../../compartilhado/filas/conexao-redis';
 import { FILA_CONEXOES_WHATSAPP } from '../../compartilhado/filas/filas';
 import {
   EMISSOR_TEMPO_REAL,
@@ -27,6 +29,7 @@ import { NotificarQrCodeWhatsapp } from './aplicacao/casos-de-uso/notificar-qr-c
 import { ObterWhatsapp } from './aplicacao/casos-de-uso/obter-whatsapp.caso-de-uso';
 import { ReceberWebhookWhatsapp } from './aplicacao/casos-de-uso/receber-webhook-whatsapp.caso-de-uso';
 import { VarrerConexoesWhatsapp } from './aplicacao/casos-de-uso/varrer-conexoes-whatsapp.caso-de-uso';
+import { CADENCIA_ENVIO } from './aplicacao/portas/cadencia-envio.porta';
 import {
   FILA_CONEXOES_WHATSAPP_PORTA,
   type FilaConexoesWhatsapp,
@@ -38,14 +41,21 @@ import {
   type NotificadorWhatsapp,
 } from './aplicacao/portas/notificador-whatsapp.porta';
 import {
+  NUMEROS_SEM_WHATSAPP,
+  type NumerosSemWhatsapp,
+} from './aplicacao/portas/numeros-sem-whatsapp.porta';
+import {
   PROVEDOR_WHATSAPP,
   type ProvedorWhatsapp,
 } from './aplicacao/portas/provedor-whatsapp.porta';
+import { sortear } from './dominio/ritmo-envio';
 import { ConsumidorConexoesWhatsapp } from './infraestrutura/entrada/consumidor-conexoes-whatsapp';
 import { WebhookWhatsappControlador } from './infraestrutura/entrada/webhook-whatsapp.controlador';
 import { WhatsappControlador } from './infraestrutura/entrada/whatsapp.controlador';
+import { CadenciaEnvioRedis } from './infraestrutura/saida/cadencia-envio.redis';
 import { FilaConexoesWhatsappBullmq } from './infraestrutura/saida/fila-conexoes-whatsapp.bullmq';
 import { NotificadorWhatsappSocketio } from './infraestrutura/saida/notificador-whatsapp.socketio';
+import { NumerosSemWhatsappRedis } from './infraestrutura/saida/numeros-sem-whatsapp.redis';
 import { ProvedorWhatsappEvolution } from './infraestrutura/saida/provedor-whatsapp.evolution';
 
 /**
@@ -159,14 +169,27 @@ import { ProvedorWhatsappEvolution } from './infraestrutura/saida/provedor-whats
     },
     {
       provide: ENVIO_WHATSAPP,
-      inject: [CONEXAO_WHATSAPP_LOJA, PROVEDOR_WHATSAPP],
+      inject: [CONEXAO_WHATSAPP_LOJA, PROVEDOR_WHATSAPP, NUMEROS_SEM_WHATSAPP],
       useFactory: (
         conexaoLoja: ConexaoWhatsappLoja,
         provedor: ProvedorWhatsapp,
-      ) => new ServicoEnvioWhatsapp(conexaoLoja, provedor),
+        semWhatsapp: NumerosSemWhatsapp,
+      ) =>
+        new ServicoEnvioWhatsapp(conexaoLoja, provedor, semWhatsapp, sortear),
+    },
+    {
+      provide: NUMEROS_SEM_WHATSAPP,
+      inject: [CONEXAO_REDIS],
+      useFactory: (redis: Redis) => new NumerosSemWhatsappRedis(redis),
+    },
+    {
+      provide: CADENCIA_ENVIO,
+      inject: [CONEXAO_REDIS, RELOGIO],
+      useFactory: (redis: Redis, relogio: Relogio) =>
+        new CadenciaEnvioRedis(redis, relogio, sortear),
     },
     ConsumidorConexoesWhatsapp,
   ],
-  exports: [PROVEDOR_WHATSAPP, ENVIO_WHATSAPP],
+  exports: [PROVEDOR_WHATSAPP, ENVIO_WHATSAPP, CADENCIA_ENVIO],
 })
 export class WhatsappModule {}

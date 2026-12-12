@@ -4,6 +4,7 @@ import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
 import { subirMercadoPagoSimulado as subirEvolutionSimulada } from '../../../../../apoio/mercado-pago-simulado';
 import { RegistroFalso } from '../../../../../apoio/registro.falso';
 import {
+  EnvioSemConfirmacao,
   Indisponivel,
   InstanciaDesconectada,
   InstanciaInexistente,
@@ -316,13 +317,17 @@ describe('ProvedorWhatsappEvolution contra o servidor HTTP simulado (seção 11.
   describe('enviarTexto', () => {
     const caminho = `/message/sendText/${INSTANCIA}`;
 
-    it('envia número e texto com a chave no cabeçalho', async () => {
+    it('envia número, texto e o tempo de "digitando" com a chave no cabeçalho', async () => {
       simulada.responder('POST', caminho, { status: 201, corpo: {} });
 
-      await provedor.enviarTexto(INSTANCIA, NUMERO, 'Olá');
+      await provedor.enviarTexto(INSTANCIA, NUMERO, 'Olá', 1500);
 
       expect(ultima().cabecalhos.apikey).toBe(CHAVE);
-      expect(ultima().corpo).toEqual({ number: NUMERO, text: 'Olá' });
+      expect(ultima().corpo).toEqual({
+        number: NUMERO,
+        text: 'Olá',
+        delay: 1500,
+      });
     });
 
     it('número sem WhatsApp (400 com exists false) é NumeroInvalido', async () => {
@@ -338,7 +343,7 @@ describe('ProvedorWhatsappEvolution contra o servidor HTTP simulado (seção 11.
       });
 
       await expect(
-        provedor.enviarTexto(INSTANCIA, NUMERO, 'x'),
+        provedor.enviarTexto(INSTANCIA, NUMERO, 'x', 0),
       ).rejects.toBeInstanceOf(NumeroInvalido);
     });
 
@@ -351,7 +356,7 @@ describe('ProvedorWhatsappEvolution contra o servidor HTTP simulado (seção 11.
         });
 
         await expect(
-          provedor.enviarTexto(INSTANCIA, NUMERO, 'x'),
+          provedor.enviarTexto(INSTANCIA, NUMERO, 'x', 0),
         ).rejects.toBeInstanceOf(InstanciaDesconectada);
       },
     );
@@ -360,7 +365,48 @@ describe('ProvedorWhatsappEvolution contra o servidor HTTP simulado (seção 11.
       simulada.responder('POST', caminho, { status, corpo: {} });
 
       await expect(
-        provedor.enviarTexto(INSTANCIA, NUMERO, 'x'),
+        provedor.enviarTexto(INSTANCIA, NUMERO, 'x', 0),
+      ).rejects.toBeInstanceOf(Indisponivel);
+    });
+  });
+
+  describe('enviarTexto sem resposta: o texto pode ter saído', () => {
+    const caminho = `/message/sendText/${INSTANCIA}`;
+
+    it('tempo esgotado é EnvioSemConfirmacao, não Indisponivel', async () => {
+      simulada.responder('POST', caminho, { status: 201, esperaMs: 400 });
+
+      await expect(
+        montar(50).enviarTexto(INSTANCIA, NUMERO, 'x', 0),
+      ).rejects.toBeInstanceOf(EnvioSemConfirmacao);
+    });
+
+    it('o "digitando" entra no tempo limite', async () => {
+      simulada.responder('POST', caminho, { status: 201, esperaMs: 200 });
+
+      await expect(
+        montar(50).enviarTexto(INSTANCIA, NUMERO, 'x', 1000),
+      ).resolves.toBeUndefined();
+    });
+
+    it('504 do proxy é EnvioSemConfirmacao', async () => {
+      simulada.responder('POST', caminho, { status: 504 });
+
+      await expect(
+        provedor.enviarTexto(INSTANCIA, NUMERO, 'x', 0),
+      ).rejects.toBeInstanceOf(EnvioSemConfirmacao);
+    });
+
+    it('conexão recusada é Indisponivel: o pedido nem chegou', async () => {
+      const livre = await subirEvolutionSimulada();
+      await livre.fechar();
+      const recusada = new ProvedorWhatsappEvolution({
+        ...CONFIGURACAO_TESTE.evolution,
+        url: livre.url,
+      });
+
+      await expect(
+        recusada.enviarTexto(INSTANCIA, NUMERO, 'x', 0),
       ).rejects.toBeInstanceOf(Indisponivel);
     });
   });
@@ -423,7 +469,7 @@ describe('ProvedorWhatsappEvolution contra o servidor HTTP simulado (seção 11.
         status: 300,
       });
       await expect(
-        provedor.enviarTexto(INSTANCIA, NUMERO, 'x'),
+        provedor.enviarTexto(INSTANCIA, NUMERO, 'x', 0),
       ).rejects.toBeInstanceOf(Indisponivel);
     });
   });
@@ -463,7 +509,7 @@ describe('ProvedorWhatsappEvolution contra o servidor HTTP simulado (seção 11.
       });
       try {
         await provedor
-          .enviarTexto(INSTANCIA, NUMERO, 'texto-secreto')
+          .enviarTexto(INSTANCIA, NUMERO, 'texto-secreto', 0)
           .catch(() => {});
       } finally {
         Logger.overrideLogger(false);

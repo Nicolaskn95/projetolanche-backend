@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq';
 import { ConfiguracaoModule } from '../../../../../../src/compartilhado/configuracao/configuracao.module';
 import { FILA_ENVIO_WHATSAPP } from '../../../../../../src/compartilhado/filas/filas';
 import { FilasModule } from '../../../../../../src/compartilhado/filas/filas.module';
+import { RELOGIO } from '../../../../../../src/compartilhado/tempo/relogio.porta';
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import type { StatusPedido } from '../../../../../../src/contratos';
 import type { LojasParaPedido } from '../../../../../../src/modulos/lojas/aplicacao/portas/lojas-para-pedido.porta';
@@ -18,10 +19,12 @@ import {
 import { ConsumidorEnvioWhatsapp } from '../../../../../../src/modulos/pedidos/infraestrutura/entrada/consumidor-envio-whatsapp';
 import { AgendadorMensagensBullmq } from '../../../../../../src/modulos/pedidos/infraestrutura/saida/agendador-mensagens.bullmq';
 import { ServicoEnvioWhatsapp } from '../../../../../../src/modulos/whatsapp/aplicacao/servico-envio-whatsapp';
+import { CADENCIA_ENVIO } from '../../../../../../src/modulos/whatsapp/aplicacao/portas/cadencia-envio.porta';
 import { ProvedorWhatsappEvolution } from '../../../../../../src/modulos/whatsapp/infraestrutura/saida/provedor-whatsapp.evolution';
 import { ConexaoWhatsappLojaMemoria } from '../../../../../apoio/conexao-whatsapp-loja.memoria';
 import { CONFIGURACAO_TESTE } from '../../../../../apoio/configuracao-teste';
 import { subirMercadoPagoSimulado as subirEvolutionSimulada } from '../../../../../apoio/mercado-pago-simulado';
+import { NumerosSemWhatsappMemoria } from '../../../../../apoio/numeros-sem-whatsapp.memoria';
 import { pedidoDeTeste } from '../../../../../apoio/pedido-de-teste';
 import { RepositorioPedidosMemoria } from '../../../../../apoio/pedidos-em-memoria';
 
@@ -43,6 +46,7 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
   let pedidos: RepositorioPedidosMemoria;
   let conexoes: ConexaoWhatsappLojaMemoria;
   let agendador: AgendadorMensagensBullmq;
+  let horarios: Date[];
 
   beforeAll(async () => {
     evolution = await subirEvolutionSimulada();
@@ -57,6 +61,8 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
         ...CONFIGURACAO_TESTE.evolution,
         url: evolution.url,
       }),
+      new NumerosSemWhatsappMemoria(),
+      () => 0,
     );
     modulo = await Test.createTestingModule({
       imports: [
@@ -86,6 +92,13 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
             envio,
           ),
         },
+        {
+          provide: CADENCIA_ENVIO,
+          useValue: {
+            reservar: () => Promise.resolve(horarios.shift() ?? new Date(0)),
+          },
+        },
+        { provide: RELOGIO, useValue: { agora: () => new Date() } },
         ConsumidorEnvioWhatsapp,
         AgendadorMensagensBullmq,
       ],
@@ -107,6 +120,7 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
     evolution.responder('POST', ENVIO, { status: 201, corpo: {} });
     conexoes.registrar(ANA, { situacao: 'conectado', instancia: 'loja-ana' });
     pedidos.pedidos = [];
+    horarios = [];
     await fila.obliterate({ force: true });
   });
 
@@ -170,6 +184,7 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
 
       expect(evolution.recebidas).toHaveLength(1);
       expect(evolution.recebidas[0].corpo).toEqual({
+        delay: 0,
         number: '5513999990000',
         text: frase + LINK,
       });
@@ -185,6 +200,55 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
     await new Promise((resolver) => setTimeout(resolver, 300));
 
     expect(evolution.recebidas).toHaveLength(1);
+  });
+
+  it('RNF04: antes do horário da loja o job espera na fila, sem gastar tentativa, e depois envia', async () => {
+    const horario = new Date(Date.now() + 1500);
+    horarios = [horario];
+    gravar('p-espera');
+
+    await enviar('p-espera', 'novo');
+    await new Promise((resolver) => setTimeout(resolver, 500));
+
+    expect(evolution.recebidas).toEqual([]);
+    const job = await fila.getJob('status-p-espera-novo');
+    expect(await job?.getState()).toBe('delayed');
+    expect(job?.attemptsMade).toBe(0);
+
+    await esperar(() => evolution.recebidas.length > 0);
+    await new Promise((resolver) => setTimeout(resolver, 300));
+    expect(Date.now()).toBeGreaterThanOrEqual(horario.getTime());
+    expect(evolution.recebidas).toHaveLength(1);
+    expect(await job?.getState()).toBe('completed');
+  });
+
+  it('RNF04: a espera de um job não segura os que já podem sair', async () => {
+    horarios = [new Date(Date.now() + 60_000)];
+    gravar('p-lento');
+    gravar('p-livre');
+
+    await enviar('p-lento', 'novo');
+    await new Promise((resolver) => setTimeout(resolver, 200));
+    await enviar('p-livre', 'em_preparo');
+    await esperar(() => evolution.recebidas.length > 0);
+
+    expect(evolution.recebidas).toHaveLength(1);
+    expect(evolution.recebidas[0].corpo).toMatchObject({
+      text: `Lanche Ana: seu pedido #12 está em preparo.${LINK}`,
+    });
+  });
+
+  it('RNF04: sem confirmação do envio (504) o job termina, para não duplicar a mensagem', async () => {
+    evolution.responder('POST', ENVIO, { status: 504 });
+    gravar('p-504');
+
+    await enviar('p-504', 'novo');
+    await esperar(() => evolution.recebidas.length > 0);
+    await new Promise((resolver) => setTimeout(resolver, 300));
+
+    expect(evolution.recebidas).toHaveLength(1);
+    const job = await fila.getJob('status-p-504-novo');
+    expect(await job?.getState()).toBe('completed');
   });
 
   it('RF30: loja fora de conectado não chama a Evolution API e o job termina sem nova tentativa', async () => {
@@ -297,8 +361,48 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
 
         expect(evolution.recebidas).toHaveLength(1);
         expect(evolution.recebidas[0].corpo).toEqual({
+          delay: 0,
           number: '5511955554444',
           text: CABECALHO + endereco + cobranca,
+        });
+      },
+    );
+
+    it.each([
+      [
+        'modo raio com ponto',
+        { pontoEntrega: { latitude: -23.55052, longitude: -46.633308 } },
+        'Mapa: https://www.google.com/maps/search/?api=1&query=-23.550520,-46.633308\n',
+      ],
+      ['modo raio com ponto excluído', { pontoEntrega: null }, ''],
+    ] as const)(
+      'p24: %s: o texto exato ao entregador',
+      async (_nome, ponto, mapa) => {
+        gravar(
+          'p-raio',
+          despachado({
+            formaPagamento: 'pix',
+            trocoPara: null,
+            calculoEntrega: {
+              modo: 'raio',
+              bairro: null,
+              cidade: null,
+              distanciaMetros: 2500,
+              faixaTetoMetros: 3000,
+              origemMedicao: 'rota',
+              ...ponto,
+            },
+          }),
+        );
+
+        await agendador.agendarMensagemEntregador(ANA, 'p-raio', 12);
+        await esperar(() => evolution.recebidas.length > 0);
+
+        expect(evolution.recebidas[0].corpo).toEqual({
+          delay: 0,
+          number: '5511955554444',
+          text:
+            CABECALHO + ENDERECO_COMPLETO + mapa + 'Pago por PIX. Não cobrar.',
         });
       },
     );
@@ -358,6 +462,7 @@ describe('mensagens de status pela fila envio-whatsapp contra a Evolution API si
 
       expect(evolution.recebidas).toHaveLength(1);
       expect(evolution.recebidas[0].corpo).toEqual({
+        delay: 0,
         number: '5511955554444',
         text: 'Lanche Ana: a entrega do pedido #12 foi cancelada.\nMotivo: Cliente desistiu.',
       });

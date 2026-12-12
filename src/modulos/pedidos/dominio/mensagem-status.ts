@@ -59,16 +59,22 @@ export function linkDoPedido(
 }
 
 /** O que o consumidor faz com o resultado do envio (seção 11.24, passo 3). */
-export type DecisaoDoEnvio = 'concluir' | 'informar' | 'avisar' | 'repetir';
+export type DecisaoDoEnvio =
+  'concluir' | 'informar' | 'avisar' | 'repetir' | 'nao_repetir';
 
 const DECISOES: Record<
-  'enviada' | 'sem_conexao' | 'numero_invalido' | 'indisponivel',
+  | 'enviada'
+  | 'sem_conexao'
+  | 'numero_invalido'
+  | 'indisponivel'
+  | 'sem_confirmacao',
   DecisaoDoEnvio
 > = {
   enviada: 'concluir',
   sem_conexao: 'informar',
   numero_invalido: 'avisar',
   indisponivel: 'repetir',
+  sem_confirmacao: 'nao_repetir',
 };
 
 export function decisaoDoEnvio(

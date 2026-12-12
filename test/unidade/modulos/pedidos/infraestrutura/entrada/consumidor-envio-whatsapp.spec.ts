@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { Job } from 'bullmq';
+import { DelayedError, type Job } from 'bullmq';
 
 import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
 import type { EnviarMensagemEntregadorCancelamento } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-entregador-cancelamento.caso-de-uso';
@@ -9,11 +9,13 @@ import type {
   ResultadoMensagemStatus,
 } from '../../../../../../src/modulos/pedidos/aplicacao/casos-de-uso/enviar-mensagem-status.caso-de-uso';
 import {
+  ATRASO_ACEITO_MS,
   ConsumidorEnvioWhatsapp,
   EnvioIndisponivel,
   type DadosMensagemStatus,
 } from '../../../../../../src/modulos/pedidos/infraestrutura/entrada/consumidor-envio-whatsapp';
 import { RegistroFalso } from '../../../../../apoio/registro.falso';
+import { RelogioFixo } from '../../../../../apoio/relogio.fixo';
 
 const ANA = tenantIdDe('aaaaaaaaaaaaaaaaaaaaaaaa');
 const DADOS: DadosMensagemStatus = {
@@ -29,11 +31,17 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
   let chamadasCancelamento: unknown[][];
   let resultado: () => Promise<ResultadoMensagemStatus | null>;
   let consumidor: ConsumidorEnvioWhatsapp;
+  let relogio: RelogioFixo;
+  let esperaDaLojaMs: number;
+  let reservas: unknown[];
 
   beforeEach(() => {
     registro = new RegistroFalso();
     Logger.overrideLogger(registro);
     chamadas = [];
+    relogio = new RelogioFixo();
+    esperaDaLojaMs = 0;
+    reservas = [];
     chamadasEntregador = [];
     chamadasCancelamento = [];
     resultado = () =>
@@ -57,6 +65,15 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
           return resultado();
         },
       } as unknown as EnviarMensagemEntregadorCancelamento,
+      {
+        reservar: (tenantId) => {
+          reservas.push(tenantId);
+          return Promise.resolve(
+            new Date(relogio.agora().getTime() + esperaDaLojaMs),
+          );
+        },
+      },
+      relogio,
     );
   });
 
@@ -147,6 +164,91 @@ describe('ConsumidorEnvioWhatsapp (fila envio-whatsapp, seção 11.24)', () => {
     resultado = () => Promise.resolve({ decisao: 'repetir', numeroPedido: 12 });
 
     await expect(processar()).rejects.toBeInstanceOf(EnvioIndisponivel);
+  });
+
+  it('RNF04: envio sem confirmação não lança (não repete, para não duplicar) e deixa log de aviso', async () => {
+    resultado = () =>
+      Promise.resolve({ decisao: 'nao_repetir', numeroPedido: 12 });
+
+    await expect(processar()).resolves.toBeUndefined();
+
+    expect(registro.avisos).toEqual([
+      expect.stringContaining('Envio sem confirmação: não será repetido.'),
+    ]);
+    expect(registro.avisos[0]).toContain(
+      `"tenantId":"${ANA}","numeroPedido":12`,
+    );
+  });
+
+  describe('horário da loja (RNF04)', () => {
+    let passos: unknown[][];
+    const jobComHorario = (envioEm?: number) =>
+      ({
+        name: 'mensagem-status',
+        data: { ...DADOS, envioEm },
+        updateData: (dados: unknown) => {
+          passos.push(['updateData', dados]);
+          return Promise.resolve();
+        },
+        moveToDelayed: (...argumentos: unknown[]) => {
+          passos.push(['moveToDelayed', ...argumentos]);
+          return Promise.resolve();
+        },
+      }) as unknown as Job<DadosMensagemStatus>;
+    const agora = () => relogio.agora().getTime();
+
+    beforeEach(() => {
+      passos = [];
+    });
+
+    it('com horário livre, envia na hora', async () => {
+      await consumidor.process(jobComHorario(), 'tok');
+
+      expect(reservas).toEqual([ANA]);
+      expect(passos).toEqual([]);
+      expect(chamadas).toHaveLength(1);
+    });
+
+    it('antes do horário, guarda a reserva no job, volta à fila e não envia', async () => {
+      esperaDaLojaMs = 5000;
+
+      await expect(
+        consumidor.process(jobComHorario(), 'tok'),
+      ).rejects.toBeInstanceOf(DelayedError);
+
+      const envioEm = agora() + 5000;
+      expect(passos).toEqual([
+        ['updateData', { ...DADOS, envioEm }],
+        ['moveToDelayed', envioEm, 'tok'],
+      ]);
+      expect(chamadas).toEqual([]);
+    });
+
+    it.each([0, ATRASO_ACEITO_MS])(
+      'de volta no horário reservado (%i ms depois), envia sem reservar de novo',
+      async (atraso) => {
+        esperaDaLojaMs = 5000;
+
+        await consumidor.process(jobComHorario(agora() - atraso), 'tok');
+
+        expect(reservas).toEqual([]);
+        expect(chamadas).toHaveLength(1);
+      },
+    );
+
+    it('muito depois do horário (fila parada ou nova tentativa), reserva outro', async () => {
+      esperaDaLojaMs = 5000;
+
+      await expect(
+        consumidor.process(
+          jobComHorario(agora() - ATRASO_ACEITO_MS - 1),
+          'tok',
+        ),
+      ).rejects.toBeInstanceOf(DelayedError);
+
+      expect(reservas).toEqual([ANA]);
+      expect(chamadas).toEqual([]);
+    });
   });
 
   describe('evento de falha do BullMQ', () => {

@@ -4,6 +4,7 @@ import type { ConfiguracaoEvolution } from '../../../../compartilhado/configurac
 import { lerJson } from '../../../../compartilhado/http/ler-json';
 import { comTempoLimite } from '../../../../compartilhado/tempo/com-tempo-limite';
 import {
+  EnvioSemConfirmacao,
   Indisponivel,
   InstanciaDesconectada,
   InstanciaInexistente,
@@ -14,6 +15,7 @@ import {
   type ResultadoQrCode,
 } from '../../aplicacao/portas/provedor-whatsapp.porta';
 import {
+  envioNaoSaiu,
   estadoDaEvolution,
   interpretarNotificacao,
   numeroDaInstancia,
@@ -119,17 +121,26 @@ export class ProvedorWhatsappEvolution implements ProvedorWhatsapp {
     instancia: string,
     numero: string,
     texto: string,
+    digitandoMs: number,
   ): Promise<void> {
-    const resposta = await this.chamar({
-      metodo: 'POST',
-      caminho: caminhoDa('/message/sendText', instancia),
-      corpo: { number: numero, text: texto },
-    });
+    const resposta = await this.chamar(
+      {
+        metodo: 'POST',
+        caminho: caminhoDa('/message/sendText', instancia),
+        corpo: { number: numero, text: texto, delay: digitandoMs },
+      },
+      // A Evolution só responde depois do "digitando".
+      this.tempoLimiteMs + digitandoMs,
+      (erro) =>
+        envioNaoSaiu(erro) ? new Indisponivel() : new EnvioSemConfirmacao(),
+    );
     if (resposta.status < 300) return;
     if (resposta.status === 400 && /"exists":\s*false/.test(resposta.texto))
       throw new NumeroInvalido();
     if (/connection closed|not connected/i.test(resposta.texto))
       throw new InstanciaDesconectada();
+    // 504: o proxy desistiu de esperar a Evolution, que pode ter enviado.
+    if (resposta.status === 504) throw new EnvioSemConfirmacao();
     throw new Indisponivel();
   }
 
@@ -160,16 +171,17 @@ export class ProvedorWhatsappEvolution implements ProvedorWhatsapp {
     if (status >= 300) throw new Indisponivel();
   }
 
-  /** Tempo esgotado e erro de rede viram `Indisponivel`; cada operação decide o que fazer com o status. */
-  private async chamar(chamada: Chamada): Promise<Resposta> {
+  /** Tempo esgotado e erro de rede viram `Indisponivel` (menos no envio de texto); cada operação decide o que fazer com o status. */
+  private async chamar(
+    chamada: Chamada,
+    tempoLimiteMs: number = this.tempoLimiteMs,
+    traduzir: (erro: unknown) => Error = () => new Indisponivel(),
+  ): Promise<Resposta> {
     let resposta: Resposta;
     try {
-      resposta = await comTempoLimite(
-        this.requisitar(chamada),
-        this.tempoLimiteMs,
-      );
-    } catch {
-      throw new Indisponivel();
+      resposta = await comTempoLimite(this.requisitar(chamada), tempoLimiteMs);
+    } catch (erro) {
+      throw traduzir(erro);
     }
     if (resposta.status >= 400) {
       // Só o status e a operação: o corpo pode trazer número e texto (RNF13).

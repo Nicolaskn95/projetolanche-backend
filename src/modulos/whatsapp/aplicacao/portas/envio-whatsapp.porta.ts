@@ -2,7 +2,12 @@ import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 
 /** O que aconteceu com um envio (seção 11.24): erro esperado nunca lança. */
 export type ResultadoEnvioWhatsapp =
-  'enviada' | 'sem_conexao' | 'numero_invalido' | 'indisponivel';
+  | 'enviada'
+  | 'sem_conexao'
+  | 'numero_invalido'
+  | 'indisponivel'
+  /** O texto pode ter saído: repetir duplicaria a mensagem. */
+  | 'sem_confirmacao';
 
 /**
  * Porta exportada pelo módulo `whatsapp` aos demais (ARQUITETURA-BACKEND.md, seção 2.8): envia um

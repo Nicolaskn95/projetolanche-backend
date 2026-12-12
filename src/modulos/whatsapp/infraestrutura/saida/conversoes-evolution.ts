@@ -73,3 +73,19 @@ export function numeroDaInstancia(
 ): string | null {
   return numeroDoJid(instancia?.ownerJid) || numeroDoJid(instancia?.wuid);
 }
+
+/** Falhas antes de a conexão abrir: o pedido nem chegou à Evolution API. */
+const FALHAS_DE_CONEXAO: readonly unknown[] = [
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+];
+
+/** O erro do `fetch` garante que o texto não saiu? Na dúvida (tempo esgotado, conexão cortada), não. */
+export function envioNaoSaiu(erro: unknown): boolean {
+  const { cause } = Object(erro) as { cause?: { code?: unknown } | null };
+  return FALHAS_DE_CONEXAO.includes(cause?.code);
+}
