@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.6] - 2026-12-12
+
+Sexta candidata à 1.0.0: taxa de entrega por raio e envio do WhatsApp com menos risco de banimento.
+
 ### Adicionado
 
 - Taxa de entrega por raio: modo por bairro ou por raio, faixas de distância e Ponto da loja. A distância é a da rota pelas ruas; com o serviço de mapas fora do ar, linha reta vezes o fator de correção (RF05, RF11, RF16, RF20).
