@@ -76,6 +76,13 @@ export const CODIGOS_ERRO = [
   'SENHA_ATUAL_INCORRETA',
   // Pós-lançamento - CPF do pagador no PIX do PagBank (RF04, decisão R5-5 de 11/12/2026; fatias B80 e F81)
   'CPF_PAGADOR_OBRIGATORIO',
+  // Pós-lançamento - Taxa de entrega por raio (RF05, RF11, RF16, RF20, seções 5.6 e 5.8; decidido pelo dono em
+  // 12/12/2026; ARQUITETURA.md, seção 12.13; fatias B82 a B86 e F82 a F85)
+  'MODO_ENTREGA_DIFERENTE',
+  'ENDERECO_FORA_DO_RAIO',
+  'TAXA_ENTREGA_ALTERADA',
+  'MODO_RAIO_INCOMPLETO',
+  'PONTO_LOJA_OBRIGATORIO',
 ] as const;
 
 export const codigoErroSchema = z.enum(CODIGOS_ERRO);
@@ -97,6 +104,11 @@ export type CodigoErro = z.infer<typeof codigoErroSchema>;
  *        dados de um cliente com pedido fora de Concluído, Recusado ou Cancelado, E7-3 (a)).
  * - 422: entrada bem formada que viola uma regra de negócio. Pós-lançamento: `CPF_PAGADOR_OBRIGATORIO` (pedido PIX sem
  *        CPF quando o provedor exige o CPF do pagador, decisão R5-5).
+ * - Taxa por raio (12/12/2026): `MODO_ENTREGA_DIFERENTE` (409: a tela usa um modo de entrega e a loja está no outro;
+ *        o front relê a loja e refaz o endereço), `TAXA_ENTREGA_ALTERADA` (409: a taxa mudou desde a tela, seção 5.6),
+ *        `ENDERECO_FORA_DO_RAIO` (422: distância de rota acima do raio, RF20), `MODO_RAIO_INCOMPLETO` (422: ativar o
+ *        raio sem ponto da loja ou sem faixa, RF11) e `PONTO_LOJA_OBRIGATORIO` (422: no modo raio, endereço novo da
+ *        loja sem o pino novo, RF11).
  * - 503 (etapa 3): o provedor PIX não respondeu ou falhou; repetir a mesma requisição é seguro.
  *        Etapa 4: idem para a Evolution API (`WHATSAPP_INDISPONIVEL`). Etapa 6: idem para a cobrança da
  *        assinatura no Mercado Pago (`COBRANCA_ASSINATURA_INDISPONIVEL`).
@@ -154,6 +166,11 @@ export const STATUS_HTTP_POR_CODIGO_ERRO = {
   CLIENTE_COM_PEDIDO_EM_ANDAMENTO: 409,
   SENHA_ATUAL_INCORRETA: 422,
   CPF_PAGADOR_OBRIGATORIO: 422,
+  MODO_ENTREGA_DIFERENTE: 409,
+  ENDERECO_FORA_DO_RAIO: 422,
+  TAXA_ENTREGA_ALTERADA: 409,
+  MODO_RAIO_INCOMPLETO: 422,
+  PONTO_LOJA_OBRIGATORIO: 422,
 } as const satisfies Record<CodigoErro, number>;
 
 /**

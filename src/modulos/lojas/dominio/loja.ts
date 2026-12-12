@@ -8,7 +8,11 @@ import {
   type FaixasAceite,
   type PrazoAceiteMinutos,
   type PadraoFundo,
+  MODO_ENTREGA_PADRAO,
   type Centavos,
+  type Coordenadas,
+  type FaixaDistancia,
+  type ModoEntrega,
   type EnderecoLoja,
   type HorariosSemana,
   type Slug,
@@ -56,6 +60,12 @@ export interface Loja {
   readonly prazoAceiteMinutos: PrazoAceiteMinutos;
   /** Faixas da coluna Novo do Kanban (item 14 da rc.3). */
   readonly faixasAceite: FaixasAceite;
+  /** Modo de entrega ativo (RF11, p2); só a configuração dele vale para os pedidos (p14). */
+  readonly modoEntrega: ModoEntrega;
+  /** Ponto da loja (RF11, p11); `null` até o lojista confirmá-lo no mapa. */
+  readonly pontoLoja: Coordenadas | null;
+  /** Faixas de distância, em ordem crescente de teto; guardadas também no modo bairro (p14). */
+  readonly faixasDistancia: readonly FaixaDistancia[];
   /** Conexão com o provedor PIX (RF29); `null` = não conectado. */
   readonly provedorPix: ConexaoPix | null;
   /** Instante do cadastro: o teste grátis conta dele (RF32). */
@@ -79,6 +89,9 @@ export type AlteracoesLoja = Partial<
     | 'tempoEstimadoRetiradaMinutos'
     | 'prazoAceiteMinutos'
     | 'faixasAceite'
+    | 'modoEntrega'
+    | 'pontoLoja'
+    | 'faixasDistancia'
   >
 >;
 
@@ -122,6 +135,9 @@ export function novaLoja(dados: DadosLojaNova): LojaNova {
     tempoEstimadoRetiradaMinutos: null,
     prazoAceiteMinutos: PRAZO_ACEITE_PADRAO_MINUTOS,
     faixasAceite: FAIXAS_ACEITE_PADRAO,
+    modoEntrega: MODO_ENTREGA_PADRAO,
+    pontoLoja: null,
+    faixasDistancia: [],
     provedorPix: null,
   };
 }

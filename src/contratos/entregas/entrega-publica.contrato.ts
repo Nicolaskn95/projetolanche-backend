@@ -77,10 +77,12 @@ export const rotaListarBairrosAtendidos = {
   acesso: 'publico',
   descricao:
     'Lista os bairros atendidos pela loja do slug, com a taxa de cada um (RF11). Usada quando o CEP não ' +
-    'resolve o bairro (RF16). Slug fora do formato é VALIDACAO; slug sem loja é LOJA_NAO_ENCONTRADA.',
+    'resolve o bairro (RF16). Slug fora do formato é VALIDACAO; slug sem loja é LOJA_NAO_ENCONTRADA. Taxa por raio ' +
+    '(12/12/2026): só no modo bairro; com a loja no modo raio, MODO_ENTREGA_DIFERENTE (as zonas ficam guardadas e ' +
+    'inativas, p14).',
   entrada: { parametros: parametrosLojaPublicaSchema },
   saida: { status: 200, corpo: bairrosAtendidosSchema },
-  erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA'],
+  erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'MODO_ENTREGA_DIFERENTE'],
 } as const satisfies DefinicaoRota;
 
 export const rotaConsultarCep = {
@@ -90,8 +92,9 @@ export const rotaConsultarCep = {
   descricao:
     'Consulta o CEP (ViaCEP, depois BrasilAPI, depois OpenCEP, com cache, RNF16) e diz se a loja do slug entrega ' +
     'no bairro dele, com a taxa (RF16, RF11). Serviços fora do ar, lentos ou sem o CEP nunca são erro: responde ' +
-    '200 com `situacao: escolher_bairro`.',
+    '200 com `situacao: escolher_bairro`. Taxa por raio (12/12/2026): só no modo bairro; com a loja no modo raio, ' +
+    'MODO_ENTREGA_DIFERENTE (o modo raio usa `rotaConsultarCepRaio`).',
   entrada: { parametros: parametrosConsultaCepSchema },
   saida: { status: 200, corpo: consultaCepSchema },
-  erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA'],
+  erros: ['VALIDACAO', 'LOJA_NAO_ENCONTRADA', 'MODO_ENTREGA_DIFERENTE'],
 } as const satisfies DefinicaoRota;

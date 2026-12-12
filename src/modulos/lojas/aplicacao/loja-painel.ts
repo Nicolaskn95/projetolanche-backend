@@ -27,7 +27,11 @@ export function dadosVisiveisDe(
   urls: UrlsImagens,
 ): Omit<
   LojaPainel,
-  'id' | 'prazoAceiteMinutos' | 'faixasAceite' | keyof RegrasPedidoPainel
+  | 'id'
+  | 'prazoAceiteMinutos'
+  | 'faixasAceite'
+  | 'pontoLoja'
+  | keyof RegrasPedidoPainel
 > {
   const {
     nome,
@@ -39,6 +43,7 @@ export function dadosVisiveisDe(
     capaChave,
     telefone,
     endereco,
+    modoEntrega,
   } = loja;
   return {
     nome,
@@ -51,6 +56,7 @@ export function dadosVisiveisDe(
     telefone,
     endereco,
     horarios: loja.horarios,
+    modoEntrega,
   };
 }
 
@@ -82,5 +88,6 @@ export function lojaPainelDe(loja: Loja, urls: UrlsImagens): LojaPainel {
     ...regrasPedidoDe(loja),
     prazoAceiteMinutos: loja.prazoAceiteMinutos,
     faixasAceite: loja.faixasAceite,
+    pontoLoja: loja.pontoLoja,
   };
 }

@@ -6,8 +6,13 @@ import {
   RESOLUCAO_TENANT,
   type ResolucaoTenant,
 } from '../../compartilhado/tenant/resolucao-tenant.porta';
+import {
+  CONFIGURACAO_ENTREGA_LOJA,
+  type ConfiguracaoEntregaLoja,
+} from '../lojas/aplicacao/portas/configuracao-entrega-loja.porta';
 import { LojasModule } from '../lojas/lojas.module';
 import { ConsultaCepModule } from './consulta-cep.module';
+import { ConfigurarEntrega } from './aplicacao/casos-de-uso/configurar-entrega.caso-de-uso';
 import { EntregaPublica } from './aplicacao/casos-de-uso/entrega-publica.caso-de-uso';
 import { GerirZonasEntrega } from './aplicacao/casos-de-uso/gerir-zonas-entrega.caso-de-uso';
 import {
@@ -19,6 +24,7 @@ import {
   type RepositorioZonasEntrega,
 } from './aplicacao/portas/repositorio-zonas-entrega.porta';
 import { ZONAS_ENTREGA } from './aplicacao/portas/zonas-entrega.porta';
+import { ConfiguracaoEntregaControlador } from './infraestrutura/entrada/configuracao-entrega.controlador';
 import { EntregaPublicaControlador } from './infraestrutura/entrada/entrega-publica.controlador';
 import { ZonasEntregaControlador } from './infraestrutura/entrada/zonas-entrega.controlador';
 import { RepositorioZonasEntregaMongodb } from './infraestrutura/saida/repositorio-zonas-entrega.mongodb';
@@ -28,7 +34,7 @@ import {
 } from './infraestrutura/saida/zonas-entrega.esquema';
 
 /**
- * Entregas: zonas de entrega do painel (fatia B14, RF11), bairros atendidos e consulta de CEP do
+ * Entregas (B82: modo, faixas e raio em `/api/painel/entrega`): zonas de entrega do painel (fatia B14, RF11), bairros atendidos e consulta de CEP do
  * cliente (fatia B15, RF16, RNF16) e a porta ZONAS_ENTREGA, que acha a zona do endereço de um
  * pedido (ARQUITETURA-BACKEND.md, seção 2.6).
  */
@@ -40,7 +46,11 @@ import {
     LojasModule,
     ConsultaCepModule,
   ],
-  controllers: [ZonasEntregaControlador, EntregaPublicaControlador],
+  controllers: [
+    ZonasEntregaControlador,
+    EntregaPublicaControlador,
+    ConfiguracaoEntregaControlador,
+  ],
   providers: [
     provedorRepositorio(
       REPOSITORIO_ZONAS_ENTREGA,
@@ -56,12 +66,24 @@ import {
     { provide: ZONAS_ENTREGA, useExisting: GerirZonasEntrega },
     {
       provide: EntregaPublica,
-      inject: [RESOLUCAO_TENANT, REPOSITORIO_ZONAS_ENTREGA, CONSULTA_CEP],
+      inject: [
+        RESOLUCAO_TENANT,
+        REPOSITORIO_ZONAS_ENTREGA,
+        CONSULTA_CEP,
+        CONFIGURACAO_ENTREGA_LOJA,
+      ],
       useFactory: (
         resolucao: ResolucaoTenant,
         repositorio: RepositorioZonasEntrega,
         ceps: ConsultaCep,
-      ) => new EntregaPublica(resolucao, repositorio, ceps),
+        configuracao: ConfiguracaoEntregaLoja,
+      ) => new EntregaPublica(resolucao, repositorio, ceps, configuracao),
+    },
+    {
+      provide: ConfigurarEntrega,
+      inject: [CONFIGURACAO_ENTREGA_LOJA],
+      useFactory: (lojas: ConfiguracaoEntregaLoja) =>
+        new ConfigurarEntrega(lojas),
     },
   ],
   exports: [ZONAS_ENTREGA],

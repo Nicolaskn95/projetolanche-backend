@@ -5,6 +5,7 @@ import {
 import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-aplicacao';
 import { EntregaPublica } from '../../../../../../src/modulos/entregas/aplicacao/casos-de-uso/entrega-publica.caso-de-uso';
 import { dadosZonaEntrega } from '../../../../../../src/modulos/entregas/dominio/zona-entrega';
+import { ConfiguracaoEntregaLojaMemoria } from '../../../../../apoio/configuracao-entrega-loja.memoria';
 import { ConsultaCepMemoria } from '../../../../../apoio/consulta-cep.memoria';
 import { RepositorioZonasEntregaMemoria } from '../../../../../apoio/repositorio-zonas-entrega.memoria';
 import { ResolucaoTenantMemoria } from '../../../../../apoio/resolucao-tenant.memoria';
@@ -21,6 +22,7 @@ describe('EntregaPublica (bairros atendidos e consulta de CEP do cliente, RF11 e
   let lojas: ResolucaoTenantMemoria;
   let zonas: RepositorioZonasEntregaMemoria;
   let ceps: ConsultaCepMemoria;
+  let configuracao: ConfiguracaoEntregaLojaMemoria;
   let entrega: EntregaPublica;
 
   beforeEach(() => {
@@ -28,7 +30,8 @@ describe('EntregaPublica (bairros atendidos e consulta de CEP do cliente, RF11 e
     zonas = new RepositorioZonasEntregaMemoria();
     ceps = new ConsultaCepMemoria();
     ceps.cadastrar(CENTRO_SANTOS);
-    entrega = new EntregaPublica(lojas, zonas, ceps);
+    configuracao = new ConfiguracaoEntregaLojaMemoria();
+    entrega = new EntregaPublica(lojas, zonas, ceps, configuracao);
   });
 
   function zona(slug: string, cidade: string, bairro: string, taxa: number) {
@@ -130,6 +133,32 @@ describe('EntregaPublica (bairros atendidos e consulta de CEP do cliente, RF11 e
         await codigoDe(entrega.consultarCep('ninguem', CENTRO_SANTOS.cep)),
       ).toBe('LOJA_NAO_ENCONTRADA');
       expect(ceps.consultados).toEqual([]);
+    });
+  });
+
+  describe('com a loja no modo raio (p14)', () => {
+    beforeEach(async () => {
+      await zona('ana', 'Santos', 'Centro', 500);
+      configuracao.registrar(lojas.cadastrar('ana', 'a'.repeat(24)), {
+        modoEntrega: 'raio',
+      });
+    });
+
+    it('listarBairros responde MODO_ENTREGA_DIFERENTE, mesmo com zonas guardadas', async () => {
+      expect(await codigoDe(entrega.listarBairros('ana'))).toBe(
+        'MODO_ENTREGA_DIFERENTE',
+      );
+    });
+
+    it('consultarCep responde MODO_ENTREGA_DIFERENTE', async () => {
+      expect(await codigoDe(entrega.consultarCep('ana', '11010000'))).toBe(
+        'MODO_ENTREGA_DIFERENTE',
+      );
+    });
+
+    it('a loja de outro slug, no modo bairro, segue respondendo (RNF01)', async () => {
+      configuracao.registrar(lojas.cadastrar('beto', 'b'.repeat(24)));
+      expect(await entrega.listarBairros('beto')).toEqual({ bairros: [] });
     });
   });
 });

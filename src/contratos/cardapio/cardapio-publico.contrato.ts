@@ -4,6 +4,7 @@
  * Etapa 3 - RF06 e RF29 (PIX disponível), acrescentado à loja.
  * Etapa 6 - RF14 e RF33: motivo de indisponibilidade `bloqueada` (cardápio visível, checkout desabilitado).
  * Pós-lançamento (11/12/2026) - RF04 e decisão R5-5: `pixExigeCpf`, acrescentado à loja.
+ * Taxa por raio (12/12/2026) - RF05, RF11, RF16: `modoEntrega`, acrescentado à loja.
  *
  * O cliente final não tem login. A loja é identificada apenas pelo slug da URL (RNF03, RNF08).
  * Uma única chamada devolve tudo o que a página do cardápio precisa: dados e tema da loja,
@@ -19,6 +20,7 @@ import {
   dataHoraSchema,
   formatoSlugSchema,
   idSchema,
+  modoEntregaSchema,
   telefoneSchema,
 } from '../comum/primitivos';
 import type { DefinicaoRota } from '../comum/rotas';
@@ -109,6 +111,12 @@ export const lojaPublicaSchema = z.object({
    * (CPF_PAGADOR_OBRIGATORIO).
    */
   pixExigeCpf: z.boolean(),
+  /**
+   * Taxa por raio (RF05, RF11, RF16; 12/12/2026): modo de entrega ativo da loja. `bairro`: o checkout usa as rotas de
+   * `entrega-publica.contrato.ts` (CEP e lista de bairros). `raio`: usa as de `entrega-raio-publica.contrato.ts` (CEP,
+   * pino no mapa e cálculo da faixa). O servidor confere de novo ao criar o pedido (MODO_ENTREGA_DIFERENTE).
+   */
+  modoEntrega: modoEntregaSchema,
 });
 export type LojaPublica = z.infer<typeof lojaPublicaSchema>;
 

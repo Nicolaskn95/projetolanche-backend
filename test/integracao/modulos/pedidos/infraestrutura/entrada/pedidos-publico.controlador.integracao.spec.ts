@@ -178,7 +178,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
         precoUnitarioEsperado: 2400,
       },
     ],
-    entrega: { tipo: 'delivery', endereco: ENDERECO },
+    entrega: { tipo: 'delivery', endereco: ENDERECO, taxaEsperada: 500 },
     pagamento: { forma: 'cartao_entrega' },
     ...campos,
   });
@@ -317,6 +317,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
           entrada({
             entrega: {
               tipo: 'delivery',
+              taxaEsperada: 500,
               endereco: { ...ENDERECO, numero },
             },
           }),
@@ -383,6 +384,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
             cliente: { nome: 'Carla Souza', whatsapp: '13999990000' },
             entrega: {
               tipo: 'delivery',
+              taxaEsperada: 500,
               endereco: { ...ENDERECO, pontoReferencia: 'Portão azul' },
             },
           }),
@@ -638,6 +640,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
             entrada({
               entrega: {
                 tipo: 'delivery',
+                taxaEsperada: 500,
                 endereco: { ...ENDERECO, numero },
               },
             }),
@@ -659,6 +662,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
           entrada({
             entrega: {
               tipo: 'delivery',
+              taxaEsperada: 500,
               endereco: { ...ENDERECO, bairro: 'Gonzaga' },
             },
           }),

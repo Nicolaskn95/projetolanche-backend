@@ -21,3 +21,11 @@ export function horariosSobrepostos(
     })),
   );
 }
+
+/** Endereço novo, no modo raio, sem o ponto confirmado: nada é gravado (RF11, p12). */
+export const pontoLojaObrigatorio = fabricaErroDeCampo(
+  'PONTO_LOJA_OBRIGATORIO',
+  'Confirme no mapa o ponto da loja para salvar o novo endereço.',
+  'pontoLoja',
+  'Confirme o ponto da loja no mapa.',
+);

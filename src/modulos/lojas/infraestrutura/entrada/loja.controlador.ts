@@ -74,7 +74,7 @@ export class LojaControlador {
     @Entrada(rotaAtualizarDadosLoja, 'corpo')
     entrada: AtualizarDadosLojaEntrada,
   ): Promise<LojaPainel> {
-    return this.configurarLoja.atualizar(tenantId, entrada);
+    return this.configurarLoja.atualizarDados(tenantId, entrada);
   }
 
   @Rota(rotaAtualizarHorariosLoja)

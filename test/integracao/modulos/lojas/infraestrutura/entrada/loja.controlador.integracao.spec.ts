@@ -140,6 +140,8 @@ describe('rotas do painel da loja (aplicação inteira, contra o MongoDB de test
         pausada: false,
         prazoAceiteMinutos: 15,
         faixasAceite: { percentualAmarelo: 20, percentualVermelho: 40 },
+        modoEntrega: 'bairro',
+        pontoLoja: null,
         pedidoMinimo: 0,
         tempoEstimadoEntregaMinutos: null,
         tempoEstimadoRetiradaMinutos: null,

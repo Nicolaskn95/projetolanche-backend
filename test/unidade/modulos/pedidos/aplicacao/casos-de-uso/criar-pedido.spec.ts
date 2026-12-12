@@ -94,7 +94,7 @@ const entrada = (
       precoUnitarioEsperado: 1500,
     },
   ],
-  entrega: { tipo: 'delivery', endereco: ENDERECO },
+  entrega: { tipo: 'delivery', endereco: ENDERECO, taxaEsperada: 500 },
   pagamento: { forma: 'dinheiro', trocoPara: 5000 },
   ...campos,
 });
@@ -464,6 +464,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
       entrada({
         entrega: {
           tipo: 'delivery',
+          taxaEsperada: 500,
           endereco: { ...ENDERECO, cidade: 'santos', bairro: 'CENTRO' },
         },
       }),

@@ -121,7 +121,21 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       tempoEstimadoRetiradaMinutos: null,
       pixDisponivel: false,
       pixExigeCpf: false,
+      modoEntrega: 'bairro',
     });
+  });
+
+  it('devolve o modo de entrega da loja e nunca o ponto dela (p2, p11)', async () => {
+    const ana = await cadastrar('ana');
+    await repositorio.atualizar(ana.id, {
+      modoEntrega: 'raio',
+      pontoLoja: { latitude: -23.55, longitude: -46.63 },
+    });
+
+    const loja = await servico.obter(ana.id, LIGADO);
+
+    expect(loja.modoEntrega).toBe('raio');
+    expect(loja).not.toHaveProperty('pontoLoja');
   });
 
   it.each([

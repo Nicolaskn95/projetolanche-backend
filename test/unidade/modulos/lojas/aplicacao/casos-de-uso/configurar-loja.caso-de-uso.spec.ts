@@ -4,7 +4,10 @@ import {
   type HorariosSemana,
 } from '../../../../../../src/contratos';
 import { ErroAplicacao } from '../../../../../../src/compartilhado/erros/erro-aplicacao';
-import { tenantIdDe } from '../../../../../../src/compartilhado/tenant/tenant-id';
+import {
+  tenantIdDe,
+  type TenantId,
+} from '../../../../../../src/compartilhado/tenant/tenant-id';
 import { ConfigurarLoja } from '../../../../../../src/modulos/lojas/aplicacao/casos-de-uso/configurar-loja.caso-de-uso';
 import {
   novaLoja,
@@ -81,6 +84,8 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
         tempoEstimadoRetiradaMinutos: null,
         prazoAceiteMinutos: 15,
         faixasAceite: { percentualAmarelo: 20, percentualVermelho: 40 },
+        modoEntrega: 'bairro',
+        pontoLoja: null,
       });
     });
 
@@ -102,7 +107,7 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
 
   describe('atualizar com os dados da loja', () => {
     it('substitui nome, telefone e endereço e mantém o slug e o resto', async () => {
-      const loja = await configurar.atualizar(ana.id, DADOS);
+      const loja = await configurar.atualizarDados(ana.id, DADOS);
 
       expect(loja).toEqual({
         ...(await configurar.obter(ana.id)),
@@ -119,7 +124,7 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
     });
 
     it('não toca na loja de outro tenant', async () => {
-      await configurar.atualizar(ana.id, DADOS);
+      await configurar.atualizarDados(ana.id, DADOS);
 
       expect(await configurar.obter(outra.id)).toMatchObject({
         nome: 'Outra Loja',
@@ -130,8 +135,95 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
 
     it('responde NAO_AUTENTICADO quando a loja da sessão não existe mais', async () => {
       await expect(
-        configurar.atualizar(INEXISTENTE, DADOS),
+        configurar.atualizarDados(INEXISTENTE, DADOS),
       ).rejects.toMatchObject(NAO_AUTENTICADO);
+    });
+  });
+
+  describe('atualizarDados e o Ponto da loja (RF11, p11, p12, S6-3)', () => {
+    const PONTO = { latitude: -23.5614, longitude: -46.6559 };
+    const OUTRO_PONTO = { latitude: -23.57, longitude: -46.66 };
+    const OUTRO_ENDERECO = { ...DADOS.endereco, numero: '2000' };
+
+    async function pontoDe(tenantId: TenantId) {
+      return (await configurar.obter(tenantId)).pontoLoja;
+    }
+
+    it('com ponto, grava o endereço e o ponto juntos, em qualquer modo', async () => {
+      await configurar.atualizarDados(ana.id, { ...DADOS, pontoLoja: PONTO });
+      expect(await pontoDe(ana.id)).toEqual(PONTO);
+      repositorio.lojas[0] = { ...repositorio.lojas[0], modoEntrega: 'raio' };
+
+      const loja = await configurar.atualizarDados(ana.id, {
+        ...DADOS,
+        endereco: OUTRO_ENDERECO,
+        pontoLoja: OUTRO_PONTO,
+      });
+
+      expect(loja.endereco).toEqual(OUTRO_ENDERECO);
+      expect(loja.pontoLoja).toEqual(OUTRO_PONTO);
+    });
+
+    it('sem ponto e endereço igual, mantém o ponto (o complemento não conta)', async () => {
+      await configurar.atualizarDados(ana.id, { ...DADOS, pontoLoja: PONTO });
+
+      const loja = await configurar.atualizarDados(ana.id, {
+        ...DADOS,
+        nome: 'Outro nome',
+        endereco: { ...DADOS.endereco, complemento: 'Sala 3' },
+        pontoLoja: null,
+      });
+
+      expect(loja.nome).toBe('Outro nome');
+      expect(loja.endereco?.complemento).toBe('Sala 3');
+      expect(loja.pontoLoja).toEqual(PONTO);
+    });
+
+    it('sem ponto e endereço mudado no modo raio: PONTO_LOJA_OBRIGATORIO, nada gravado', async () => {
+      await configurar.atualizarDados(ana.id, { ...DADOS, pontoLoja: PONTO });
+      repositorio.lojas[0] = { ...repositorio.lojas[0], modoEntrega: 'raio' };
+      const antes = await configurar.obter(ana.id);
+
+      const erro: unknown = await configurar
+        .atualizarDados(ana.id, {
+          ...DADOS,
+          nome: 'Novo',
+          endereco: OUTRO_ENDERECO,
+        })
+        .catch((e: unknown) => e);
+
+      expect(erro).toMatchObject({
+        codigo: 'PONTO_LOJA_OBRIGATORIO',
+        detalhes: [{ campo: 'pontoLoja' }],
+      });
+      expect(await configurar.obter(ana.id)).toEqual(antes);
+    });
+
+    it('sem ponto e endereço mudado no modo bairro: grava o endereço e apaga o ponto', async () => {
+      await configurar.atualizarDados(ana.id, { ...DADOS, pontoLoja: PONTO });
+
+      const loja = await configurar.atualizarDados(ana.id, {
+        ...DADOS,
+        endereco: OUTRO_ENDERECO,
+      });
+
+      expect(loja.endereco).toEqual(OUTRO_ENDERECO);
+      expect(loja.pontoLoja).toBeNull();
+    });
+
+    it('primeiro endereço no modo bairro, sem ponto: grava com ponto nulo', async () => {
+      const loja = await configurar.atualizarDados(ana.id, DADOS);
+      expect(loja.endereco).toEqual(DADOS.endereco);
+      expect(loja.pontoLoja).toBeNull();
+    });
+
+    it('não toca o ponto da loja de outro tenant (RNF01)', async () => {
+      await configurar.atualizarDados(outra.id, { ...DADOS, pontoLoja: PONTO });
+      await configurar.atualizarDados(ana.id, {
+        ...DADOS,
+        endereco: OUTRO_ENDERECO,
+      });
+      expect(await pontoDe(outra.id)).toEqual(PONTO);
     });
   });
 
@@ -263,7 +355,7 @@ describe('ConfigurarLoja (painel da loja, RF23 e RF12)', () => {
     };
 
     it('substitui o pedido mínimo e os dois tempos e mantém o resto da loja', async () => {
-      await configurar.atualizar(ana.id, DADOS);
+      await configurar.atualizarDados(ana.id, DADOS);
       const antes = await configurar.obter(ana.id);
 
       const loja = await configurar.atualizar(ana.id, REGRAS);

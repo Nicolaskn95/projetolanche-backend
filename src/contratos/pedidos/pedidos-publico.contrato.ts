@@ -4,6 +4,8 @@
  * Etapa 5 - Cupom de desconto no checkout (RF18, seções 5.2, 5.5 e 5.6; ARQUITETURA.md, seção 11.29).
  * Pós-lançamento (11/12/2026) - CPF do pagador no PIX quando o provedor o exige (RF04, decisão R5-5; ARQUITETURA.md,
  * seção 12.13; fatias B80 e F81).
+ * Taxa por raio (12/12/2026) - Ponto de entrega e taxa esperada no Delivery (RF05, RF16, RF20, seções 5.6 e 5.8;
+ * ARQUITETURA.md, seção 12.13; fatias B84 e F82, F85).
  *
  * Rotas públicas, com a loja identificada pelo slug (RNF03, RNF08). Na página de acompanhamento, o
  * pedido é procurado pelo token **dentro** da loja do slug: token de outra loja é PEDIDO_NAO_ENCONTRADO.
@@ -12,7 +14,7 @@ import { z } from 'zod';
 
 import { MAXIMO_GRUPOS_POR_PRODUTO, MAXIMO_OPCOES_POR_GRUPO } from '../cardapio/cardapio.contrato';
 import { parametrosLojaPublicaSchema } from '../cardapio/cardapio-publico.contrato';
-import { centavosSchema, cpfSchema, idSchema, telefoneSchema } from '../comum/primitivos';
+import { centavosSchema, coordenadasSchema, cpfSchema, idSchema, telefoneSchema } from '../comum/primitivos';
 import type { DefinicaoRota } from '../comum/rotas';
 import { codigoCupomSchema } from '../cupons/cupons.contrato';
 import {
@@ -83,10 +85,24 @@ export const entregaPedidoEntradaSchema = z.discriminatedUnion('tipo', [
   z.object({
     tipo: z.literal('delivery'),
     /**
-     * A taxa é a da zona da cidade e do bairro deste endereço, calculada no servidor (RF11, RNF08).
+     * Modo bairro: a taxa é a da zona da cidade e do bairro deste endereço, calculada no servidor (RF11, RNF08).
+     * Modo raio: é o Endereço de entrega em texto, para o entregador (p19); a taxa vem do `pontoEntrega`.
      * rc.3: número só dígitos ou `SEM_NUMERO` (resposta R3-4 (b)).
      */
     endereco: enderecoEntregaEntradaSchema,
+    /**
+     * Taxa por raio (RF16, p19; 12/12/2026): Ponto de entrega confirmado no mapa. Obrigatório com a loja no modo raio;
+     * ausente ou `null` no modo bairro. Enviado no modo errado (a loja trocou de modo com o checkout aberto):
+     * MODO_ENTREGA_DIFERENTE.
+     */
+    pontoEntrega: coordenadasSchema.nullable().optional(),
+    /**
+     * Taxa por raio (seção 5.6, p23; 12/12/2026): taxa de entrega que o cliente viu, em centavos (a `zona.taxa` do CEP
+     * ou do bairro escolhido, no modo bairro; a `taxa` de `rotaCalcularEntregaRaio`, no modo raio). **Não entra no
+     * cálculo** (RNF08): o servidor recalcula e, se for diferente, recusa com TAXA_ENTREGA_ALTERADA para o cliente ver
+     * o valor novo e confirmar de novo.
+     */
+    taxaEsperada: centavosSchema,
   }),
 ]);
 export type EntregaPedidoEntrada = z.infer<typeof entregaPedidoEntradaSchema>;
@@ -171,7 +187,11 @@ export const rotaCriarPedido = {
     'PIX (etapa 3, ARQUITETURA.md, seção 11.16), gera a cobrança no provedor na hora (RNF02), grava o pedido em ' +
     '`aguardando_pagamento` com o QR Code em `pix` e **não** avisa o painel (RF10: só aparece depois de pago). ' +
     'Recalcula tudo no servidor (seção 5.2, RNF08) e confere, nesta ordem (ARQUITETURA.md, seção 11.10): loja ' +
-    'recebendo pedidos (LOJA_INDISPONIVEL, RF20), bairro atendido no Delivery (BAIRRO_NAO_ATENDIDO, RF20), itens, ' +
+    'recebendo pedidos (LOJA_INDISPONIVEL, RF20); no Delivery, o modo de entrega da tela igual ao da loja ' +
+    '(MODO_ENTREGA_DIFERENTE: `pontoEntrega` presente no modo bairro ou ausente no modo raio; 12/12/2026), a ' +
+    'disponibilidade (BAIRRO_NAO_ATENDIDO no modo bairro; ENDERECO_FORA_DO_RAIO no modo raio, RF20, p22) e a taxa igual à ' +
+    'que o cliente viu (TAXA_ENTREGA_ALTERADA, seção 5.6, p23, campo `entrega.taxaEsperada`); no modo raio a distância ' +
+    'é medida de novo do Ponto da loja ao `pontoEntrega`, com a contingência da seção 5.8 (p9), antes da transação; itens, ' +
     'opções e preços iguais aos que o cliente viu (CARRINHO_DESATUALIZADO, seção 5.6, com um detalhe por item no ' +
     'campo `itens.<i>`), cupom valendo e com o desconto que o cliente viu (CUPOM_INVALIDO, RF18, seção 5.6, etapa 5, ' +
     'ARQUITETURA.md, seção 11.29), pedido mínimo sobre o subtotal, só no Delivery (PEDIDO_MINIMO_NAO_ATINGIDO, ' +
@@ -189,7 +209,10 @@ export const rotaCriarPedido = {
     'VALIDACAO',
     'LOJA_NAO_ENCONTRADA',
     'LOJA_INDISPONIVEL',
+    'MODO_ENTREGA_DIFERENTE',
     'BAIRRO_NAO_ATENDIDO',
+    'ENDERECO_FORA_DO_RAIO',
+    'TAXA_ENTREGA_ALTERADA',
     'CARRINHO_DESATUALIZADO',
     'CUPOM_INVALIDO',
     'PEDIDO_MINIMO_NAO_ATINGIDO',

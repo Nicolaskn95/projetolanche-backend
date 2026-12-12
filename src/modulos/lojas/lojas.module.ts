@@ -18,6 +18,7 @@ import {
 } from './aplicacao/casos-de-uso/trocar-imagem-loja.caso-de-uso';
 import { RELOGIO, type Relogio } from '../../compartilhado/tempo/relogio.porta';
 import { RESOLUCAO_TENANT } from '../../compartilhado/tenant/resolucao-tenant.porta';
+import { CONFIGURACAO_ENTREGA_LOJA } from './aplicacao/portas/configuracao-entrega-loja.porta';
 import { CONEXAO_PIX_LOJA } from './aplicacao/portas/conexao-pix-loja.porta';
 import { CONEXAO_WHATSAPP_LOJA } from './aplicacao/portas/conexao-whatsapp-loja.porta';
 import { LOJAS_PARA_ADMINISTRACAO } from './aplicacao/portas/lojas-para-administracao.porta';
@@ -32,6 +33,7 @@ import {
 import { ServicoLojas } from './aplicacao/servico-lojas';
 import { ServicoLojasParaPedido } from './aplicacao/servico-lojas-para-pedido';
 import { ServicoLojasPublicas } from './aplicacao/servico-lojas-publicas';
+import { ConfiguracaoEntregaLojaMongodb } from './infraestrutura/saida/configuracao-entrega-loja.mongodb';
 import { ConexaoWhatsappLojaMongodb } from './infraestrutura/saida/conexao-whatsapp-loja.mongodb';
 import { LojasParaAdministracaoMongodb } from './infraestrutura/saida/lojas-para-administracao.mongodb';
 import { ReferenciasImagensLojasMongodb } from './infraestrutura/saida/referencias-imagens-lojas.mongodb';
@@ -50,6 +52,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
  * Para a criação do pedido (fatia B17), a disponibilidade e as regras de pedido (LOJAS_PARA_PEDIDO).
  * Para o módulo pagamentos, a conexão com o provedor PIX (CONEXAO_PIX_LOJA, fatia B22).
  * Para o módulo whatsapp, a conexão do WhatsApp da loja (CONEXAO_WHATSAPP_LOJA, fatia B31).
+ * Para o módulo entregas, a configuração de entrega gravada na loja (CONFIGURACAO_ENTREGA_LOJA, fatia B82).
  */
 @Module({
   imports: [
@@ -69,6 +72,11 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
       CONEXAO_WHATSAPP_LOJA,
       MODELO_LOJAS,
       ConexaoWhatsappLojaMongodb,
+    ),
+    provedorRepositorio(
+      CONFIGURACAO_ENTREGA_LOJA,
+      MODELO_LOJAS,
+      ConfiguracaoEntregaLojaMongodb,
     ),
     provedorRepositorio(
       REFERENCIAS_IMAGENS_LOJAS,
@@ -123,6 +131,7 @@ import { RepositorioLojasMongodb } from './infraestrutura/saida/repositorio-loja
     LOJAS_PARA_PEDIDO,
     CONEXAO_PIX_LOJA,
     CONEXAO_WHATSAPP_LOJA,
+    CONFIGURACAO_ENTREGA_LOJA,
     SITUACAO_LOJA,
     LOJAS_PARA_ADMINISTRACAO,
     REFERENCIAS_IMAGENS_LOJAS,

@@ -36,7 +36,11 @@ const LANCHE: ProdutoParaPedido = {
   grupos: [],
 };
 
-const DELIVERY = { tipo: 'delivery', endereco: ENDERECO } as const;
+const DELIVERY = {
+  tipo: 'delivery',
+  endereco: ENDERECO,
+  taxaEsperada: 500,
+} as const;
 const RETIRADA = { tipo: 'retirada' } as const;
 
 type EntradaConferida = Pick<

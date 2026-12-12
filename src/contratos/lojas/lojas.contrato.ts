@@ -3,6 +3,7 @@
  * Etapa 2 - RF24 (pausa de pedidos) e RF25 (pedido mínimo e tempos estimados).
  * rc.3 - RF37 (prazo de aceite), item 14 (faixas da coluna Novo), item 12 (CEP do painel), item 10 (número do
  * endereço). Plano em `etapas/pos-lancamento/`.
+ * Taxa por raio (12/12/2026) - RF11: modo de entrega e Ponto da loja na loja do painel; ponto gravado com o endereço.
  *
  * Todas as rotas daqui são do painel: a loja é sempre a da sessão (`tenantId` do token de acesso).
  * Nenhuma rota recebe identificador de loja.
@@ -13,6 +14,8 @@ import { CAMPO_ARQUIVO_IMAGEM } from '../comum/imagens';
 import {
   centavosSchema,
   cepSchema,
+  coordenadasSchema,
+  modoEntregaSchema,
   corHexSchema,
   estiloCabecalhoSchema,
   padraoFundoSchema,
@@ -213,6 +216,16 @@ export const lojaPainelSchema = z.object({
   prazoAceiteMinutos: prazoAceiteMinutosSchema,
   /** rc.3 (item 14): faixas da coluna Novo do Kanban. */
   faixasAceite: faixasAceiteSchema,
+  /**
+   * Taxa por raio (RF11, p2; 12/12/2026): modo de entrega ativo. Lojas antigas são `bairro`. A configuração completa
+   * do raio (faixas e raio) está em `rotaObterConfiguracaoEntrega` (`entregas/entrega-raio.contrato.ts`).
+   */
+  modoEntrega: modoEntregaSchema,
+  /**
+   * Taxa por raio (RF11, p11): Ponto da loja confirmado pelo lojista, origem de todas as rotas; `null` enquanto não
+   * confirmado. Mostrado no formulário de endereço da loja para conferir ou arrastar.
+   */
+  pontoLoja: coordenadasSchema.nullable(),
 });
 export type LojaPainel = z.infer<typeof lojaPainelSchema>;
 
@@ -229,6 +242,12 @@ export const atualizarDadosLojaEntradaSchema = z.object({
   telefone: telefoneSchema,
   /** rc.3: número só dígitos ou `SEM_NUMERO` (resposta R3-4 (b)). */
   endereco: enderecoLojaEntradaSchema,
+  /**
+   * Taxa por raio (RF11, p11 e p12; 12/12/2026): Ponto da loja que o lojista conferiu ou arrastou no mapa, gravado
+   * junto com o endereço. Ausente ou `null`: mantém o ponto gravado, salvo quando o endereço muda (regras em
+   * `rotaAtualizarDadosLoja`).
+   */
+  pontoLoja: coordenadasSchema.nullable().optional(),
 });
 export type AtualizarDadosLojaEntrada = z.infer<typeof atualizarDadosLojaEntradaSchema>;
 
@@ -322,10 +341,15 @@ export const rotaAtualizarDadosLoja = {
   caminho: '/api/painel/loja/dados',
   acesso: 'lojista',
   descricao:
-    'Substitui nome, telefone e endereço da loja (RF23). O slug não é alterável.',
+    'Substitui nome, telefone e endereço da loja (RF23). O slug não é alterável. Taxa por raio (RF11, p11 e p12; ' +
+    '12/12/2026): com `pontoLoja`, grava o endereço e o ponto juntos, numa só atualização. Sem `pontoLoja` (ausente ou ' +
+    '`null`): endereço igual ao gravado (mesmos cep, logradouro, numero, bairro, cidade e uf; o complemento não conta) ' +
+    'mantém o ponto; endereço diferente no modo `raio` é PONTO_LOJA_OBRIGATORIO (campo `pontoLoja`) e **nada** é ' +
+    'gravado, ficando ativos o endereço e o ponto anteriores; endereço diferente no modo `bairro` grava o endereço e ' +
+    'apaga o ponto (`null`), porque ele era do endereço antigo (S6-3).',
   entrada: { corpo: atualizarDadosLojaEntradaSchema },
   saida: { status: 200, corpo: lojaPainelSchema },
-  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO'],
+  erros: [...ERROS_ROTA_ALTERACAO_PAINEL, 'VALIDACAO', 'PONTO_LOJA_OBRIGATORIO'],
 } as const satisfies DefinicaoRota;
 
 export const rotaAtualizarHorariosLoja = {

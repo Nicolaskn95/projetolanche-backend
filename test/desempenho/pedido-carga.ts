@@ -50,6 +50,7 @@ export function montarPedido(entrada: {
         ? { tipo: 'retirada' }
         : {
             tipo: 'delivery',
+            taxaEsperada: 500,
             endereco: {
               cep: '01001000',
               logradouro: 'Rua da Carga',

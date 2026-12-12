@@ -12,6 +12,8 @@ import type {
 } from '../../../../contratos';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import { garantirHorariosSemSobreposicao } from '../../dominio/horario-funcionamento';
+import { enderecoMudou } from '../../dominio/endereco-loja';
+import { pontoLojaObrigatorio } from '../../dominio/erros-loja';
 import type { AlteracoesLoja } from '../../dominio/loja';
 import type { UrlsImagens } from '../../../../compartilhado/imagens/gravacao-imagens';
 import { daSessao, lojaPainelDe } from '../loja-painel';
@@ -43,7 +45,6 @@ export class ConfigurarLoja {
   atualizar(
     tenantId: TenantId,
     entrada:
-      | AtualizarDadosLojaEntrada
       | AtualizarCorPrincipalEntrada
       | AtualizarPadraoFundoEntrada
       | AtualizarEstiloCabecalhoEntrada
@@ -53,6 +54,24 @@ export class ConfigurarLoja {
       | AtualizarFaixasAceiteEntrada,
   ): Promise<LojaPainel> {
     return this.gravar(tenantId, entrada);
+  }
+
+  /**
+   * Nome, telefone e endereço (RF23) com o Ponto da loja (RF11, p11, p12, S6-3): com ponto, grava
+   * endereço e ponto juntos; sem ponto e endereço igual, mantém o ponto; sem ponto e endereço
+   * mudado, no modo `raio` PONTO_LOJA_OBRIGATORIO sem gravar nada, no `bairro` apaga o ponto.
+   */
+  async atualizarDados(
+    tenantId: TenantId,
+    { pontoLoja, ...dados }: AtualizarDadosLojaEntrada,
+  ): Promise<LojaPainel> {
+    if (pontoLoja) return this.gravar(tenantId, { ...dados, pontoLoja });
+    const loja = daSessao(await this.repositorio.buscarPorId(tenantId));
+    if (!enderecoMudou(loja.endereco, dados.endereco)) {
+      return this.gravar(tenantId, dados);
+    }
+    if (loja.modoEntrega === 'raio') throw pontoLojaObrigatorio();
+    return this.gravar(tenantId, { ...dados, pontoLoja: null });
   }
 
   /** Faixas sobrepostas: HORARIOS_SOBREPOSTOS, sem gravar nada. */

@@ -11,6 +11,11 @@ import {
   PADROES_FUNDO,
   type PadraoFundo,
   DIAS_SEMANA,
+  MODO_ENTREGA_PADRAO,
+  MODOS_ENTREGA,
+  type Coordenadas,
+  type FaixaDistancia,
+  type ModoEntrega,
   PROVEDORES_PIX,
   type EnderecoLoja,
   type HorariosSemana,
@@ -39,6 +44,9 @@ export interface DocumentoLoja {
   tempoEstimadoRetiradaMinutos: number | null;
   prazoAceiteMinutos: number;
   faixasAceite: { percentualAmarelo: number; percentualVermelho: number };
+  modoEntrega: ModoEntrega;
+  pontoLoja: Coordenadas | null;
+  faixasDistancia: FaixaDistancia[];
   provedorPix: ConexaoPix | null;
   whatsapp: {
     instancia: string | null;
@@ -86,6 +94,20 @@ const enderecoEsquema = new Schema<EnderecoLoja>(
     bairro: textoObrigatorio,
     cidade: textoObrigatorio,
     uf: textoObrigatorio,
+  },
+  { _id: false },
+);
+const pontoLojaEsquema = new Schema<Coordenadas>(
+  {
+    latitude: { type: Number, required: true },
+    longitude: { type: Number, required: true },
+  },
+  { _id: false },
+);
+const faixaDistanciaEsquema = new Schema<FaixaDistancia>(
+  {
+    tetoMetros: { type: Number, required: true },
+    taxa: { type: Number, required: true },
   },
   { _id: false },
 );
@@ -152,6 +174,15 @@ export const lojasEsquema = new Schema<DocumentoLoja>(
       required: true,
       default: () => ({ ...FAIXAS_ACEITE_PADRAO }),
     },
+    // RF11 (taxa por raio): documento antigo, sem os campos, é lido com o padrão (sem migração).
+    modoEntrega: {
+      type: String,
+      enum: MODOS_ENTREGA,
+      required: true,
+      default: MODO_ENTREGA_PADRAO,
+    },
+    pontoLoja: { type: pontoLojaEsquema, default: null },
+    faixasDistancia: { type: [faixaDistanciaEsquema], default: [] },
     provedorPix: { type: provedorPixEsquema, default: null },
     // Etapa 4 (RF30): os campos que lojas antigas não têm são lidos como `null`, sem migração.
     whatsapp: {

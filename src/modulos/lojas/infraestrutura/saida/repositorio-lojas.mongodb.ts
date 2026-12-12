@@ -36,6 +36,9 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     tempoEstimadoRetiradaMinutos,
     prazoAceiteMinutos,
     faixasAceite,
+    modoEntrega,
+    pontoLoja,
+    faixasDistancia,
     provedorPix,
     criadoEm,
   } = documento.toObject({ flattenObjectIds: true });
@@ -58,6 +61,9 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     tempoEstimadoRetiradaMinutos,
     prazoAceiteMinutos,
     faixasAceite,
+    modoEntrega,
+    pontoLoja,
+    faixasDistancia,
     provedorPix,
     criadoEm,
   };
@@ -69,7 +75,9 @@ export class RepositorioLojasMongodb
 {
   async inserir(loja: LojaNova): Promise<Loja> {
     try {
-      const [criada] = await this.modelo.create([loja]);
+      const [criada] = await this.modelo.create([
+        { ...loja, faixasDistancia: [...loja.faixasDistancia] },
+      ]);
       return paraLoja(criada);
     } catch (erro) {
       throw traduzirChaveDuplicada(erro, { slug: slugIndisponivel });

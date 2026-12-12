@@ -263,3 +263,31 @@ export const prazoAceiteMinutosSchema = z
   .min(PRAZO_ACEITE_MINIMO_MINUTOS, 'O prazo de aceite deve ser de pelo menos 5 minutos.')
   .max(PRAZO_ACEITE_MAXIMO_MINUTOS, 'O prazo de aceite deve ser de no máximo 60 minutos.');
 export type PrazoAceiteMinutos = z.infer<typeof prazoAceiteMinutosSchema>;
+
+// ---------------------------------------------------------------------------
+// Entrega por raio (RF11, RF16, seção 5.8; decidido pelo dono em 12/12/2026), usada pela loja, pela entrega e
+// pelo pedido. Fica aqui para os contratos de lojas, entregas e pedidos não se importarem em ciclo.
+// ---------------------------------------------------------------------------
+
+/** RF11 (p2, p21): como a loja calcula a entrega; só um ativo por vez. Lojas antigas, sem o campo, são `bairro`. */
+export const MODOS_ENTREGA = ['bairro', 'raio'] as const;
+export const modoEntregaSchema = z.enum(MODOS_ENTREGA, 'Modo de entrega inválido.');
+export type ModoEntrega = z.infer<typeof modoEntregaSchema>;
+export const MODO_ENTREGA_PADRAO: ModoEntrega = 'bairro';
+
+/**
+ * Ponto no mapa em graus decimais (WGS 84), como o pino o devolve. Ponto da loja e Ponto de entrega (p19).
+ * Coordenadas de pessoa são dado pessoal (RNF09): trafegam só no corpo da requisição, nunca em caminho, query
+ * string nem log (S6-6).
+ */
+export const coordenadasSchema = z.object({
+  latitude: z
+    .number('Latitude inválida.')
+    .min(-90, 'Latitude inválida.')
+    .max(90, 'Latitude inválida.'),
+  longitude: z
+    .number('Longitude inválida.')
+    .min(-180, 'Longitude inválida.')
+    .max(180, 'Longitude inválida.'),
+});
+export type Coordenadas = z.infer<typeof coordenadasSchema>;

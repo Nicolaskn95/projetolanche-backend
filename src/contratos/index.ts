@@ -23,6 +23,8 @@
  * - Pós-lançamento (rc.2): RF35 e RF36 na loja. rc.3 (`etapas/pos-lancamento/`): prazo de aceite e faixas da
  *   coluna Novo na loja (RF37, item 14), origem do cancelamento e prazo no pedido, cancelados automaticamente
  *   (RF38), troca de senha e `sid` no token (RF39), regra de força da senha, CEP do painel, número do endereço
+ * - Taxa de entrega por raio (12/12/2026; RF05, RF11, RF16, RF20, RF28, seções 5.6 e 5.8): entrega-raio (painel),
+ *   entrega-raio-publica (cliente), modo de entrega e Ponto da loja na loja, Ponto de entrega e taxa esperada no pedido
  */
 
 // Base comum
@@ -69,3 +71,7 @@ export * from './assinaturas/assinatura.contrato';
 export * from './administracao/lojas-admin.contrato';
 export * from './administracao/metricas.contrato';
 export * from './pagamentos/configuracao-pix.contrato';
+
+// Pós-lançamento - taxa de entrega por raio (12/12/2026)
+export * from './entregas/entrega-raio.contrato';
+export * from './entregas/entrega-raio-publica.contrato';
