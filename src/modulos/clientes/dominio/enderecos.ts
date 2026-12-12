@@ -10,7 +10,7 @@ export type EnderecoSalvo = EnderecoEntrega & {
 
 /** Troca o ponto do endereço já salvo com o mesmo CEP, número e complemento (S6-10). */
 export type PontoDoEndereco = ChaveEndereco & {
-  readonly pontoEntrega: Coordenadas | null;
+  readonly pontoEntrega: Coordenadas;
 };
 
 function mesmoLugar(a: ChaveEndereco, b: ChaveEndereco): boolean {

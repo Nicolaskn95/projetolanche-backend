@@ -10,13 +10,17 @@ import { converterSeExiste } from '../../../compartilhado/banco/converter-se-exi
 import type { ClienteDoPedido, Clientes } from './portas/clientes.porta';
 import type { RepositorioClientes } from './portas/repositorio-clientes.porta';
 
-/** O endereço do Delivery que já estava salvo: o pedido não o acrescenta, só troca o ponto (S6-10). */
+/**
+ * O endereço do Delivery que já estava salvo: o pedido não o acrescenta, só troca o ponto (S6-10). Sem
+ * ponto no pedido (modo bairro), nada muda: o ponto já confirmado fica (decisão do dono de 12/12/2026).
+ */
 function repetido(
   endereco: EnderecoEntrega | null,
   novos: readonly EnderecoEntrega[],
   pontoEntrega: Coordenadas | null,
 ): PontoDoEndereco | null {
-  if (endereco === null || novos.length > 0) return null;
+  if (endereco === null || pontoEntrega === null || novos.length > 0)
+    return null;
   const { cep, numero, complemento } = endereco;
   return { cep, numero, complemento, pontoEntrega };
 }

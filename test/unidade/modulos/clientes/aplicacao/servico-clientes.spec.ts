@@ -141,7 +141,7 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
     ]);
   });
 
-  it('p13: o pedido repetido do modo bairro leva o ponto do endereço a null', async () => {
+  it('S6-10: o pedido repetido do modo bairro mantém o ponto já confirmado', async () => {
     await clientes.registrarPedido(
       ANA,
       {
@@ -164,7 +164,10 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
       SEGUNDO,
     );
 
-    expect(repositorio.clientes[0].enderecos).toEqual([SEM_PONTO(CASA)]);
+    expect(repositorio.clientes[0].enderecos).toEqual([
+      { ...CASA, pontoEntrega: PONTO },
+    ]);
+    expect(repositorio.clientes[0].totalPedidos).toBe(2);
   });
 
   it('endereço novo não é tratado como repetido: o repositório não recebe troca de ponto', async () => {

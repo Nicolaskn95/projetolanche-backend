@@ -10,7 +10,7 @@ export interface PedidoDoCliente {
   readonly ultimoPedidoEm: Date;
   /** Endereços que ainda não estão salvos, acrescentados no fim da lista. */
   readonly enderecosNovos: readonly EnderecoSalvo[];
-  /** O endereço já salvo que o pedido repetiu, com o ponto do pedido (S6-10); `null` se não repetiu. */
+  /** O endereço já salvo que o pedido repetiu, com o ponto do pedido (S6-10); `null` se não repetiu ou sem ponto. */
   readonly pontoDoRepetido: PontoDoEndereco | null;
 }
 
