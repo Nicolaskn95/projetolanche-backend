@@ -344,6 +344,7 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
       chaveIdempotencia: 'chave-do-pedido-3500',
       expiraEm: new Date('2026-12-10T12:30:00.000Z'),
       cpfPagador: CPF,
+      nomePagador: 'Maria da Silva',
     };
     const criar = (resposta: {
       status: number;
@@ -351,7 +352,7 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
       esperaMs?: number;
     }) => simulado.responder('POST', '/orders', resposta);
 
-    it('envia customer com tax_id e e-mail fixo, sem nome, telefone nem endereço, e devolve id e Copia e Cola', async () => {
+    it('envia customer com nome do checkout, tax_id e e-mail fixo, sem telefone nem endereço, e devolve id e Copia e Cola', async () => {
       criar({ status: 201, corpo: gravada('pedido-criado.json') });
 
       expect(await provedor.criarCobranca('token-loja', cobranca)).toEqual({
@@ -361,7 +362,11 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
       expect(ultima().cabecalhos['authorization']).toBe('Bearer token-loja');
       expect(ultima().corpo).toEqual({
         reference_id: 'chave-do-pedido',
-        customer: { tax_id: CPF, email: 'pagador@projetolanche.local' },
+        customer: {
+          name: 'Maria da Silva',
+          tax_id: CPF,
+          email: 'pagador@projetolanche.local',
+        },
         items: [
           { name: 'Pedido na Lanche Ana', quantity: 1, unit_amount: 3500 },
         ],
@@ -382,6 +387,31 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
       expect(simulado.recebidas).toEqual([]);
     });
 
+    it('4xx registra só code e parameter_name, sem description nem nome (R5-8)', async () => {
+      const aviso = jest.spyOn(Logger.prototype, 'warn');
+      criar({
+        status: 400,
+        corpo: {
+          error_messages: [
+            {
+              code: '40001',
+              parameter_name: 'customer.name',
+              description: 'Maria da Silva',
+            },
+            { code: 40002, description: 'x' },
+            'lixo',
+          ],
+        },
+      });
+      await expect(provedor.criarCobranca('t', cobranca)).rejects.toThrow(
+        ProvedorIndisponivel,
+      );
+      expect(aviso).toHaveBeenCalledWith(
+        'PagBank respondeu 400 em POST /orders [{"code":"40001","parameter_name":"customer.name"},{"code":40002}]',
+      );
+      expect(JSON.stringify(aviso.mock.calls)).not.toContain('Maria');
+    });
+
     it('401 recusa as credenciais', async () => {
       criar({ status: 401 });
       await expect(provedor.criarCobranca('t', cobranca)).rejects.toThrow(
@@ -398,6 +428,7 @@ describe('ProvedorPixPagBank contra o servidor HTTP simulado (RF29)', () => {
       expect(aviso).toHaveBeenCalledWith(
         'PagBank respondeu 400 em POST /orders',
       );
+      expect(JSON.stringify(aviso.mock.calls)).not.toContain('Maria');
       criar({ status: 503 });
       await expect(provedor.criarCobranca('t', cobranca)).rejects.toThrow(
         ProvedorIndisponivel,

@@ -178,6 +178,7 @@ export class CriarPedido {
       descricao: descricaoDaCobranca(nomeLoja),
       chaveIdempotencia: entrada.chaveIdempotencia,
       cpfPagador: cpfDaEntrada(entrada),
+      nomePagador: entrada.cliente.nome,
     });
     const pedido = await this.gravacao.gravar(
       tenantId,

@@ -24,6 +24,7 @@ const COBRANCA = {
   descricao: 'Pedido na Lanche Ana',
   chaveIdempotencia: 'chave-1',
   cpfPagador: null,
+  nomePagador: 'Maria da Silva',
 };
 
 async function erroDe(promessa: Promise<unknown>): Promise<ErroAplicacao> {
@@ -101,6 +102,7 @@ describe('ServicoPagamentosPix (porta PagamentosPix; seções 11.15 e 11.16)', (
             chaveIdempotencia: 'chave-1-3500',
             expiraEm: new Date('2026-11-21T22:30:00.000Z'),
             cpfPagador: null,
+            nomePagador: 'Maria da Silva',
           },
         },
       ]);

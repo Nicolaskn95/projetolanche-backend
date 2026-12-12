@@ -98,7 +98,7 @@ const pedidoCriadoSchema = z.object({
  * PagBank como provedor PIX (RF29, RNF05, RNF08). Único lugar que conhece URL, cabeçalho, campo e
  * status do PagBank. Usa o `fetch` do Node, sem SDK.
  *
- * Pendente da dúvida R5-8: `customer.name` não vai (a documentação só exige `customer.tax_id`). A
+ * `customer.name` leva o nome digitado no checkout (R5-8), só no corpo: nunca em log nem erro. A
  * notificação não tem assinatura (R5-6): o id só aponta a reconsulta feita pelo job.
  */
 export class ProvedorPixPagBank
@@ -211,12 +211,16 @@ export class ProvedorPixPagBank
   }
 
   private pedido(
-    { referencia, descricao, valor, expiraEm }: NovaCobranca,
+    { referencia, descricao, valor, expiraEm, nomePagador }: NovaCobranca,
     cpf: string,
   ) {
     return {
       reference_id: referencia,
-      customer: { tax_id: cpf, email: this.configuracao.emailPagador },
+      customer: {
+        name: nomePagador,
+        tax_id: cpf,
+        email: this.configuracao.emailPagador,
+      },
       items: [{ name: descricao, quantity: 1, unit_amount: valor }],
       qr_codes: [
         {
@@ -251,7 +255,7 @@ export class ProvedorPixPagBank
   }
 
   protected avisoDeErro(resposta: Resposta, chamada: Chamada): string {
-    return `PagBank respondeu ${resposta.status} em ${chamada.metodo} ${caminhoSemId(chamada.caminho)}`;
+    return `PagBank respondeu ${resposta.status} em ${chamada.metodo} ${caminhoSemId(chamada.caminho)}${motivosDoErro(resposta.corpo)}`;
   }
 
   protected async requisitar({
@@ -276,6 +280,28 @@ export class ProvedorPixPagBank
     });
     return { status: resposta.status, corpo: lerJson(await resposta.text()) };
   }
+}
+
+const motivoSchema = z.object({
+  code: z.union([z.string(), z.number()]),
+  parameter_name: z.string().optional(),
+});
+const errosSchema = z.object({ error_messages: z.array(z.unknown()) });
+
+/**
+ * Só `code` e `parameter_name` de `error_messages`, para o log do 4xx: `description` pode ecoar dado
+ * do cliente e fica de fora (RNF09).
+ */
+function motivosDoErro(corpo: unknown): string {
+  const erros = errosSchema.safeParse(corpo);
+  if (!erros.success) return '';
+  const motivos = erros.data.error_messages.flatMap((m) => {
+    const motivo = motivoSchema.safeParse(m);
+    return motivo.success
+      ? [{ code: motivo.data.code, parameter_name: motivo.data.parameter_name }]
+      : [];
+  });
+  return motivos.length === 0 ? '' : ` ${JSON.stringify(motivos)}`;
 }
 
 /** O caminho sem identificadores, para o log. */

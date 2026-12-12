@@ -367,7 +367,7 @@ describe('pedido com PIX do PagBank (aplicação inteira, MongoDB, Redis e PagBa
       );
       expect(enviada?.cabecalhos['authorization']).toBe('Bearer token-da-loja');
       expect(enviada?.corpo).toMatchObject({
-        customer: { tax_id: CPF },
+        customer: { name: 'Carla', tax_id: CPF },
         qr_codes: [{ amount: { value: 4000 } }],
       });
       expect(JSON.stringify(resposta.body)).not.toContain(CPF);

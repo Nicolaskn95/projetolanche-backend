@@ -849,6 +849,7 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
           chaveIdempotencia: '7c9e6679-7425-40de-944b-e07fc1f90ae7-3500',
           expiraEm: new Date('2026-11-20T22:30:00.000Z'),
           cpfPagador: null,
+          nomePagador: 'Carla',
         },
       ]);
     });

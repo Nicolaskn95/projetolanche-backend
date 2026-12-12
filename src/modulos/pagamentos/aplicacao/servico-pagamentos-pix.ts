@@ -199,7 +199,13 @@ export class ServicoPagamentosPix implements PagamentosPix {
   private async cobrar(
     provedor: NomeProvedorPix,
     { idConta, tokenAcesso }: CredenciaisProvedor,
-    { valor, descricao, chaveIdempotencia, cpfPagador }: PedidoDeCobranca,
+    {
+      valor,
+      descricao,
+      chaveIdempotencia,
+      cpfPagador,
+      nomePagador,
+    }: PedidoDeCobranca,
   ): Promise<CobrancaGerada> {
     const adaptador = this.catalogo.obter(provedor);
     const cpf = cpfParaCobranca(adaptador.exigeCpfPagador, cpfPagador);
@@ -211,6 +217,7 @@ export class ServicoPagamentosPix implements PagamentosPix {
       chaveIdempotencia: chaveIdempotenciaCobranca(chaveIdempotencia, valor),
       expiraEm,
       cpfPagador: cpf,
+      nomePagador,
     });
     return { provedor, idConta, ...cobranca, expiraEm };
   }

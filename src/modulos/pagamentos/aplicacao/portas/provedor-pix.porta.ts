@@ -28,6 +28,8 @@ export interface NovaCobranca {
    * (R5-5, S5-11): nunca vai a log, fila, banco, evento, resposta nem chave de idempotência.
    */
   readonly cpfPagador: string | null;
+  /** Nome do cliente (RF04); só o PagBank o envia (R5-8). Nunca em log nem erro. */
+  readonly nomePagador: string;
 }
 
 export interface Cobranca {

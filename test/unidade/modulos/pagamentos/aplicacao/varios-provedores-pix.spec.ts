@@ -24,6 +24,7 @@ const COBRANCA = {
   descricao: 'Pedido',
   chaveIdempotencia: 'c-1',
   cpfPagador: null,
+  nomePagador: 'Maria da Silva',
 };
 
 describe('vários provedores PIX na mesma porta (RF29, E6-11; seção 12.13, S5-1 e S5-2)', () => {
