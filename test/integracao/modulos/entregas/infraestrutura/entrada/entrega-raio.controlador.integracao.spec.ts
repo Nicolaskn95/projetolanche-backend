@@ -166,6 +166,7 @@ describe('entrega por raio: mapa e cálculo (aplicação inteira, portas de mapa
         coordenadas: PAULISTA,
       });
 
+      geo.consultas.length = 0;
       geo.respostasLocalizar = [
         { situacao: 'nao_encontrado' },
         { situacao: 'achado', coordenadas: PAULISTA, preciso: true },
