@@ -1,10 +1,25 @@
 import type { TenantId } from '../../../compartilhado/tenant/tenant-id';
-import type { ClientePainel } from '../../../contratos';
-import { enderecosNovos } from '../dominio/enderecos';
+import type {
+  ClientePainel,
+  Coordenadas,
+  EnderecoEntrega,
+} from '../../../contratos';
+import { enderecosNovos, type PontoDoEndereco } from '../dominio/enderecos';
 import { clientePainelDe } from './cliente-painel';
 import { converterSeExiste } from '../../../compartilhado/banco/converter-se-existe';
 import type { ClienteDoPedido, Clientes } from './portas/clientes.porta';
 import type { RepositorioClientes } from './portas/repositorio-clientes.porta';
+
+/** O endereço do Delivery que já estava salvo: o pedido não o acrescenta, só troca o ponto (S6-10). */
+function repetido(
+  endereco: EnderecoEntrega | null,
+  novos: readonly EnderecoEntrega[],
+  pontoEntrega: Coordenadas | null,
+): PontoDoEndereco | null {
+  if (endereco === null || novos.length > 0) return null;
+  const { cep, numero, complemento } = endereco;
+  return { cep, numero, complemento, pontoEntrega };
+}
 
 /** Implementa a porta Clientes sobre o repositório do próprio módulo (RF04, RF16). */
 export class ServicoClientes implements Clientes {
@@ -12,14 +27,16 @@ export class ServicoClientes implements Clientes {
 
   async registrarPedido(
     tenantId: TenantId,
-    { nome, whatsapp, endereco }: ClienteDoPedido,
+    { nome, whatsapp, endereco, pontoEntrega }: ClienteDoPedido,
     instante: Date,
   ): Promise<string> {
     const salvos = await this.repositorio.enderecosDe(tenantId, whatsapp);
+    const novos = enderecosNovos(salvos, endereco);
     return this.repositorio.registrarPedido(tenantId, whatsapp, {
       nome,
       ultimoPedidoEm: instante,
-      enderecosNovos: enderecosNovos(salvos, endereco),
+      enderecosNovos: novos.map((novo) => ({ ...novo, pontoEntrega })),
+      pontoDoRepetido: repetido(endereco, novos, pontoEntrega),
     });
   }
 

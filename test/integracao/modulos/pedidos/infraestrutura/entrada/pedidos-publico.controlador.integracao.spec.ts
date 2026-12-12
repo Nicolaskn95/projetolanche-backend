@@ -303,6 +303,16 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
         historicoStatus: [{ status: 'novo', em: SABADO_19H30 }],
         previsaoEm: null,
         endereco: ENDERECO,
+        // p20: a cópia da zona aplicada, como o lojista digitou.
+        calculoEntrega: {
+          modo: 'bairro',
+          bairro: 'Centro',
+          cidade: 'Santos',
+          distanciaMetros: null,
+          faixaTetoMetros: null,
+          origemMedicao: null,
+          pontoEntrega: null,
+        },
         formaPagamento: 'cartao_entrega',
         trocoPara: null,
         tokenAcompanhamento: pedido.tokenAcompanhamento,
@@ -506,6 +516,7 @@ describe('POST /api/publico/lojas/:slug/pedidos (aplicação inteira, MongoDB e 
               precoUnitarioEsperado: 4000,
             },
           ],
+          entrega: { tipo: 'delivery', endereco: ENDERECO, taxaEsperada: 900 },
         }),
       );
 

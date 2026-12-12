@@ -40,7 +40,12 @@ describe('ListarPedidosCliente (histórico do cliente, RF13)', () => {
     listar = new ListarPedidosCliente(clientes, pedidos);
     carla = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: null },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: null,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
   });
@@ -136,7 +141,12 @@ describe('ListarPedidosCliente (histórico do cliente, RF13)', () => {
       (await listar.executar(ANA, carla, {})).proximoCursor ?? '';
     const carlaNoBeto = await clientes.registrarPedido(
       BETO,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: null },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: null,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
     gravar(BETO, 100, carlaNoBeto, {

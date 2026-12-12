@@ -11,6 +11,7 @@ import {
 import {
   conferirCarrinho,
   conferirPedido,
+  garantirLojaDisponivel,
   novoPedido,
   statusInicial,
   type ContextoDoPedido,
@@ -70,7 +71,9 @@ const contexto = (
   pixDisponivel: false,
   pedidoMinimo: 0,
   prazoAceiteMinutos: 15,
-  zona: { taxa: 500 },
+  modoEntrega: 'bairro',
+  zona: { taxa: 500, bairro: 'Centro', cidade: 'Santos' },
+  raio: null,
   produtos: [LANCHE],
   ...campos,
 });
@@ -80,7 +83,10 @@ const conferir = (
   e: EntradaConferida,
   c: ContextoDoPedido,
   desconto: DescontoDoPedido = SEM_CUPOM,
-) => conferirPedido(conferirCarrinho(e, c), desconto, e.pagamento, c);
+) => {
+  garantirLojaDisponivel(c);
+  return conferirPedido(conferirCarrinho(e, c), desconto, e.pagamento, c);
+};
 
 function erroDe(conferir: () => unknown): ErroAplicacao {
   try {
@@ -143,6 +149,7 @@ describe('conferirPedido (ARQUITETURA.md, seção 11.10, passos 4 a 8)', () => {
       subtotal: 3000,
       desconto: 0,
       taxaEntrega: 500,
+      calculoEntrega: expect.objectContaining({ modo: 'bairro' }) as object,
       total: 3500,
       formaPagamento: 'cartao_entrega',
       trocoPara: null,
@@ -385,5 +392,138 @@ describe('statusInicial (seções 11.10 e 11.16)', () => {
     expect(statusInicial('pix')).toBe('aguardando_pagamento');
     expect(statusInicial('dinheiro')).toBe('novo');
     expect(statusInicial('cartao_entrega')).toBe('novo');
+  });
+});
+
+describe('entrega do pedido: modo, disponibilidade e taxa (seção 5.6, RF16, RF20; p20, p22, p23; S6-13, S6-14)', () => {
+  const PONTO = { latitude: -23.9608, longitude: -46.3336 };
+  const MEDICAO = {
+    taxa: 800,
+    distanciaMetros: 2300,
+    faixaTetoMetros: 3000,
+    origemMedicao: 'rota',
+  } as const;
+  const noRaio = (campos: Partial<ContextoDoPedido> = {}) =>
+    contexto({ modoEntrega: 'raio', zona: null, raio: MEDICAO, ...campos });
+  const entradaNoRaio = (taxaEsperada = 800) =>
+    entrada({
+      entrega: { ...DELIVERY, pontoEntrega: PONTO, taxaEsperada },
+    });
+  const codigoDe = (e: EntradaConferida, c: ContextoDoPedido) =>
+    erroDe(() => conferir(e, c)).codigo;
+
+  it('modo bairro: guarda a cópia da zona aplicada e os campos do raio nulos', () => {
+    expect(conferir(entrada(), contexto()).calculoEntrega).toEqual({
+      modo: 'bairro',
+      bairro: 'Centro',
+      cidade: 'Santos',
+      distanciaMetros: null,
+      faixaTetoMetros: null,
+      origemMedicao: null,
+      pontoEntrega: null,
+    });
+  });
+
+  it('modo raio: a taxa é a da faixa, e o pedido guarda distância, teto, origem e ponto', () => {
+    const conferido = conferir(entradaNoRaio(), noRaio());
+
+    expect(conferido).toMatchObject({ taxaEntrega: 800, total: 3800 });
+    expect(conferido.calculoEntrega).toEqual({
+      modo: 'raio',
+      bairro: null,
+      cidade: null,
+      distanciaMetros: 2300,
+      faixaTetoMetros: 3000,
+      origemMedicao: 'rota',
+      pontoEntrega: PONTO,
+    });
+  });
+
+  it('a medição por contingência fica gravada como contingencia', () => {
+    const conferido = conferir(
+      entradaNoRaio(),
+      noRaio({ raio: { ...MEDICAO, origemMedicao: 'contingencia' } }),
+    );
+
+    expect(conferido.calculoEntrega?.origemMedicao).toBe('contingencia');
+  });
+
+  it('Retirada não grava cálculo de entrega', () => {
+    expect(
+      conferir(entrada({ entrega: RETIRADA }), contexto()).calculoEntrega,
+    ).toBeNull();
+  });
+
+  it('S6-14: ponto no modo bairro e ponto ausente (ou nulo) no modo raio são MODO_ENTREGA_DIFERENTE', () => {
+    expect(codigoDe(entradaNoRaio(500), contexto())).toBe(
+      'MODO_ENTREGA_DIFERENTE',
+    );
+    expect(codigoDe(entrada(), noRaio())).toBe('MODO_ENTREGA_DIFERENTE');
+    expect(
+      codigoDe(
+        entrada({ entrega: { ...DELIVERY, pontoEntrega: null } }),
+        noRaio(),
+      ),
+    ).toBe('MODO_ENTREGA_DIFERENTE');
+  });
+
+  it('o modo vem antes da disponibilidade e da taxa', () => {
+    expect(
+      codigoDe(
+        entrada({ entrega: { ...DELIVERY, taxaEsperada: 1 } }),
+        noRaio({ raio: null }),
+      ),
+    ).toBe('MODO_ENTREGA_DIFERENTE');
+  });
+
+  it('p22: fora do raio é ENDERECO_FORA_DO_RAIO, antes de conferir a taxa', () => {
+    const erro = erroDe(() =>
+      conferir(entradaNoRaio(1), noRaio({ raio: null })),
+    );
+
+    expect(erro.codigo).toBe('ENDERECO_FORA_DO_RAIO');
+  });
+
+  it('a disponibilidade vem antes da taxa também no modo bairro', () => {
+    expect(
+      codigoDe(
+        entrada({ entrega: { ...DELIVERY, taxaEsperada: 1 } }),
+        contexto({ zona: null }),
+      ),
+    ).toBe('BAIRRO_NAO_ATENDIDO');
+  });
+
+  it('p23: taxa diferente da esperada, nos dois modos, diz os dois valores', () => {
+    const noBairro = erroDe(() =>
+      conferir(
+        entrada({ entrega: { ...DELIVERY, taxaEsperada: 450 } }),
+        contexto(),
+      ),
+    );
+    const noRaioErro = erroDe(() => conferir(entradaNoRaio(700), noRaio()));
+
+    expect(noBairro.codigo).toBe('TAXA_ENTREGA_ALTERADA');
+    expect(noBairro.message).toBe(
+      'A taxa de entrega mudou de R$ 4,50 para R$ 5,00. Confira e finalize de novo.',
+    );
+    expect(noRaioErro.codigo).toBe('TAXA_ENTREGA_ALTERADA');
+    expect(noRaioErro.message).toBe(
+      'A taxa de entrega mudou de R$ 7,00 para R$ 8,00. Confira e finalize de novo.',
+    );
+  });
+
+  it('a taxa vem antes do resto: carrinho desatualizado só aparece com a taxa igual', () => {
+    const e = entrada({
+      entrega: { ...DELIVERY, taxaEsperada: 1 },
+      itens: [{ ...entrada().itens[0], precoUnitarioEsperado: 1 }],
+    });
+
+    expect(codigoDe(e, contexto())).toBe('TAXA_ENTREGA_ALTERADA');
+  });
+
+  it('a loja indisponível vem antes de tudo da entrega', () => {
+    expect(() =>
+      garantirLojaDisponivel(contexto({ indisponibilidade: 'Fechada.' })),
+    ).toThrow('Fechada.');
   });
 });

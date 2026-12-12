@@ -10,6 +10,7 @@ import type {
   PedidoDoCliente,
   RepositorioClientes,
 } from '../../aplicacao/portas/repositorio-clientes.porta';
+import { atualizacaoDoPedido, opcoesDoPedido } from './atualizacao-do-pedido';
 import type { Cliente } from '../../dominio/cliente';
 import { paraCliente } from './para-cliente';
 import type { DocumentoCliente } from './clientes.esquema';
@@ -53,16 +54,12 @@ export class RepositorioClientesMongodb
   async registrarPedido(
     tenantId: TenantId,
     whatsapp: string,
-    { nome, ultimoPedidoEm, enderecosNovos }: PedidoDoCliente,
+    pedido: PedidoDoCliente,
   ): Promise<string> {
     const cliente = await this.modelo.findOneAndUpdate(
       { tenantId, whatsapp },
-      {
-        $set: { nome, ultimoPedidoEm },
-        $inc: { totalPedidos: 1 },
-        $push: { enderecos: { $each: [...enderecosNovos] } },
-      },
-      { upsert: true, returnDocument: 'after' },
+      atualizacaoDoPedido(pedido),
+      { upsert: true, returnDocument: 'after', ...opcoesDoPedido(pedido) },
     );
     return cliente._id.toHexString();
   }

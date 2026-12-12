@@ -79,6 +79,15 @@ const pedido = (campos: Partial<PedidoNovo> = {}): PedidoNovo => ({
   desconto: 0,
   cupom: null,
   taxaEntrega: 500,
+  calculoEntrega: {
+    modo: 'bairro',
+    bairro: 'Centro',
+    cidade: 'Santos',
+    distanciaMetros: null,
+    faixaTetoMetros: null,
+    origemMedicao: null,
+    pontoEntrega: null,
+  },
   total: 4300,
   formaPagamento: 'dinheiro',
   trocoPara: 5000,
@@ -216,6 +225,67 @@ describe('repositórios de pedidos e contadores (MongoDB de teste)', () => {
       ).toBeNull();
       await pedidos.inserir(BETO, pedido());
       expect(await modelo.countDocuments()).toBe(2);
+    });
+  });
+
+  describe('RepositorioPedidosMongodb: exclusão dos dados do cliente (RNF09, S6-6)', () => {
+    const ponto = { latitude: -23.9608, longitude: -46.3336 };
+    const noRaio = {
+      modo: 'raio',
+      bairro: null,
+      cidade: null,
+      distanciaMetros: 1500,
+      faixaTetoMetros: 3000,
+      origemMedicao: 'rota',
+      pontoEntrega: ponto,
+    } as const;
+
+    it('zera o ponto dos pedidos do cliente, mantém o resto do cálculo e não toca os de outro cliente nem de outra loja', async () => {
+      const dele = await pedidos.inserir(
+        ANA,
+        pedido({ calculoEntrega: noRaio }),
+      );
+      const retirada = await pedidos.inserir(
+        ANA,
+        pedido({
+          numero: 2,
+          tipo: 'retirada',
+          endereco: null,
+          calculoEntrega: null,
+          chaveIdempotencia: 'chave-2',
+          tokenAcompanhamento: 'B'.repeat(43),
+        }),
+      );
+      const deOutro = await pedidos.inserir(
+        ANA,
+        pedido({
+          numero: 3,
+          clienteId: 'dddddddddddddddddddddddd',
+          calculoEntrega: noRaio,
+          chaveIdempotencia: 'chave-3',
+          tokenAcompanhamento: 'C'.repeat(43),
+        }),
+      );
+      const deOutraLoja = await pedidos.inserir(
+        BETO,
+        pedido({ calculoEntrega: noRaio }),
+      );
+
+      await pedidos.anonimizarDoCliente(ANA, pedido().clienteId);
+
+      expect((await pedidos.buscar(ANA, dele.id))?.calculoEntrega).toEqual({
+        ...noRaio,
+        pontoEntrega: null,
+      });
+      expect(
+        (await pedidos.buscar(ANA, retirada.id))?.calculoEntrega,
+      ).toBeNull();
+      expect((await pedidos.buscar(ANA, deOutro.id))?.calculoEntrega).toEqual(
+        noRaio,
+      );
+      expect(
+        (await pedidos.buscar(BETO, deOutraLoja.id))?.calculoEntrega,
+      ).toEqual(noRaio);
     });
   });
 

@@ -47,12 +47,17 @@ import {
   type EntregadoresParaPedido,
 } from '../entregadores/aplicacao/portas/entregadores-para-pedido.porta';
 import { EntregadoresModule } from '../entregadores/entregadores.module';
+import { CalcularEntregaRaio } from '../entregas/aplicacao/casos-de-uso/calcular-entrega-raio.caso-de-uso';
 import { EntregasModule } from '../entregas/entregas.module';
 import {
   ZONAS_ENTREGA,
   type ZonasEntrega,
 } from '../entregas/aplicacao/portas/zonas-entrega.porta';
 import { LojasModule } from '../lojas/lojas.module';
+import {
+  CONFIGURACAO_ENTREGA_LOJA,
+  type ConfiguracaoEntregaLoja,
+} from '../lojas/aplicacao/portas/configuracao-entrega-loja.porta';
 import {
   LOJAS_PARA_PEDIDO,
   type LojasParaPedido,
@@ -268,6 +273,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         RELOGIO,
         CONFIGURACAO_PIX_PARA_CHECKOUT,
         AGENDADOR_CANCELAMENTO,
+        CONFIGURACAO_ENTREGA_LOJA,
+        CalcularEntregaRaio,
       ],
       useFactory: (
         resolucao: ResolucaoTenant,
@@ -284,6 +291,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
         relogio: Relogio,
         configuracaoPix: ConfiguracaoPixParaCheckout,
         cancelamentos: AgendadorCancelamento,
+        configuracaoEntrega: ConfiguracaoEntregaLoja,
+        entregaRaio: CalcularEntregaRaio,
       ) =>
         new CriarPedido(
           resolucao,
@@ -300,6 +309,8 @@ import { RepositorioPedidosMongodb } from './infraestrutura/saida/repositorio-pe
           relogio,
           configuracaoPix,
           cancelamentos,
+          configuracaoEntrega,
+          entregaRaio,
         ),
     },
     {

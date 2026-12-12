@@ -4,6 +4,7 @@ import type {
   EntregaPedidoEntrada,
   FormaPagamento,
   ItemPedido,
+  ModoEntrega,
   OrigemCancelamento,
   PrazoAceiteMinutos,
   PagamentoPedidoEntrada,
@@ -15,7 +16,20 @@ import { itensDoPedido } from './carrinho';
 import { pixIndisponivel } from '../../pagamentos/dominio/erros-pagamentos';
 import type { CupomDoPedido, DescontoDoPedido } from './cupom-do-pedido';
 import { prazoDeAceiteDe } from './prazo-aceite';
-import { bairroNaoAtendido, lojaIndisponivel } from './erros-pedido';
+import { modoEntregaDiferente } from '../../entregas/dominio/entrega-raio';
+import {
+  calculoPorBairro,
+  calculoPorRaio,
+  garantirTaxaEsperada,
+  type CalculoEntrega,
+  type MedicaoRaio,
+  type ZonaAplicada,
+} from './calculo-entrega';
+import {
+  bairroNaoAtendido,
+  enderecoForaDoRaio,
+  lojaIndisponivel,
+} from './erros-pedido';
 import {
   calcularTotais,
   garantirPedidoMinimo,
@@ -34,16 +48,28 @@ export interface ContextoDoPedido {
   readonly prazoAceiteMinutos: PrazoAceiteMinutos;
   /** A loja está com o provedor PIX conectado (RF29). */
   readonly pixDisponivel: boolean;
+  /** Como a loja calcula a taxa neste instante (RF11, p14). */
+  readonly modoEntrega: ModoEntrega;
   /** A zona da cidade e do bairro do Delivery; `null` fora da área ou na Retirada. */
-  readonly zona: { readonly taxa: number } | null;
+  readonly zona: ZonaAplicada | null;
+  /** A taxa e a faixa do Delivery no modo raio; `null` fora do raio, na Retirada e no modo bairro. */
+  readonly raio: MedicaoRaio | null;
   /** Os produtos da loja entre os do carrinho (CardapioParaPedido). */
   readonly produtos: readonly ProdutoParaPedido[];
 }
 
 /** O tipo e o endereço juntos: o endereço existe só no Delivery. */
 type Entrega =
-  | { readonly tipo: 'retirada'; readonly endereco: null }
-  | { readonly tipo: 'delivery'; readonly endereco: EnderecoEntrega };
+  | {
+      readonly tipo: 'retirada';
+      readonly endereco: null;
+      readonly calculoEntrega: null;
+    }
+  | {
+      readonly tipo: 'delivery';
+      readonly endereco: EnderecoEntrega;
+      readonly calculoEntrega: CalculoEntrega;
+    };
 
 /** O pedido conferido e calculado, ainda sem número, cliente e token. */
 export type PedidoConferido = Entrega &
@@ -65,33 +91,75 @@ export interface CarrinhoConferido {
   readonly subtotal: number;
 }
 
+/** A taxa e a fotografia do cálculo do Delivery no modo bairro: bairro fora da área é BAIRRO_NAO_ATENDIDO. */
+function aplicadaPorBairro(zona: ZonaAplicada | null) {
+  if (zona === null) throw bairroNaoAtendido();
+  return { taxa: zona.taxa, calculo: calculoPorBairro(zona) };
+}
+
+/** A taxa e a fotografia do cálculo do Delivery no modo raio: fora do raio é ENDERECO_FORA_DO_RAIO (p22). */
+function aplicadaPorRaio(
+  medicao: MedicaoRaio | null,
+  pontoEntrega: NonNullable<DeliveryEntrada['pontoEntrega']>,
+) {
+  if (medicao === null) throw enderecoForaDoRaio();
+  return { taxa: medicao.taxa, calculo: calculoPorRaio(medicao, pontoEntrega) };
+}
+
+type DeliveryEntrada = Extract<EntregaPedidoEntrada, { tipo: 'delivery' }>;
+
+/**
+ * Entrega do pedido, na ordem da seção 11.10: o modo (o `pontoEntrega` presente no bairro ou ausente
+ * no raio é MODO_ENTREGA_DIFERENTE, S6-14), a disponibilidade e a taxa igual à que o cliente viu (p23).
+ */
 function entregaConferida(
   entrega: EntregaPedidoEntrada,
-  zona: ContextoDoPedido['zona'],
+  contexto: Pick<ContextoDoPedido, 'modoEntrega' | 'zona' | 'raio'>,
 ): Pick<CarrinhoConferido, 'entrega' | 'calculo'> {
   if (entrega.tipo === 'retirada') {
-    return { entrega: { tipo: 'retirada', endereco: null }, calculo: entrega };
+    return {
+      entrega: { tipo: 'retirada', endereco: null, calculoEntrega: null },
+      calculo: entrega,
+    };
   }
-  if (zona === null) throw bairroNaoAtendido();
+  const { pontoEntrega = null } = entrega;
+  if ((contexto.modoEntrega === 'raio') !== (pontoEntrega !== null)) {
+    throw modoEntregaDiferente();
+  }
+  const { taxa, calculo } =
+    pontoEntrega === null
+      ? aplicadaPorBairro(contexto.zona)
+      : aplicadaPorRaio(contexto.raio, pontoEntrega);
+  garantirTaxaEsperada(taxa, entrega.taxaEsperada);
   return {
-    entrega: { tipo: 'delivery', endereco: entrega.endereco },
-    calculo: { tipo: 'delivery', taxaEntrega: zona.taxa },
+    entrega: {
+      tipo: 'delivery',
+      endereco: entrega.endereco,
+      calculoEntrega: calculo,
+    },
+    calculo: { tipo: 'delivery', taxaEntrega: taxa },
   };
 }
 
-/**
- * Passos 4 a 6 da seção 11.10 do ARQUITETURA.md, parando no primeiro que falha: loja recebendo
- * pedidos (4), bairro atendido no Delivery (5) e carrinho igual ao cardápio (6). Tudo calculado
- * com o que o servidor leu (RNF08).
- */
-export function conferirCarrinho(
-  entrada: Pick<CriarPedidoEntrada, 'itens' | 'entrega'>,
-  contexto: ContextoDoPedido,
-): CarrinhoConferido {
+/** Passo 4 da seção 11.10: a loja recebe pedidos (RF20); antes de qualquer cálculo de entrega. */
+export function garantirLojaDisponivel(
+  contexto: Pick<ContextoDoPedido, 'indisponibilidade'>,
+): void {
   if (contexto.indisponibilidade !== null) {
     throw lojaIndisponivel(contexto.indisponibilidade);
   }
-  const entrega = entregaConferida(entrada.entrega, contexto.zona);
+}
+
+/**
+ * Passos 5 e 6 da seção 11.10 do ARQUITETURA.md, depois de `garantirLojaDisponivel` (4), parando no
+ * primeiro que falha: entrega atendida e com a taxa esperada no Delivery (5) e carrinho igual ao
+ * cardápio (6). Tudo calculado com o que o servidor leu (RNF08).
+ */
+export function conferirCarrinho(
+  entrada: Pick<CriarPedidoEntrada, 'itens' | 'entrega'>,
+  contexto: Omit<ContextoDoPedido, 'indisponibilidade'>,
+): CarrinhoConferido {
+  const entrega = entregaConferida(entrada.entrega, contexto);
   const itens = itensDoPedido(entrada.itens, contexto.produtos);
   return { ...entrega, itens, subtotal: somarSubtotal(itens) };
 }
@@ -158,6 +226,8 @@ export interface PedidoNovo {
   /** Cópia do cupom aplicado (etapa 5); `null` sem cupom. */
   readonly cupom: CupomDoPedido | null;
   readonly taxaEntrega: number;
+  /** Seção 4.10, p20: fotografia do cálculo da entrega; `null` na Retirada. Nunca atualizada depois. */
+  readonly calculoEntrega: CalculoEntrega | null;
   readonly total: number;
   readonly formaPagamento: FormaPagamento;
   readonly trocoPara: number | null;

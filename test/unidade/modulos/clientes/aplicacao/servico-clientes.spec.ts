@@ -15,6 +15,12 @@ const CASA: EnderecoEntrega = {
   cidade: 'Santos',
   uf: 'SP',
 };
+const SEM_PONTO = (endereco: EnderecoEntrega) => ({
+  ...endereco,
+  pontoEntrega: null,
+});
+const PONTO = { latitude: -23.9608, longitude: -46.3336 };
+const OUTRO_PONTO = { latitude: -23.9612, longitude: -46.3341 };
 const PRIMEIRO = new Date('2026-11-20T22:00:00.000Z');
 const SEGUNDO = new Date('2026-11-21T22:00:00.000Z');
 
@@ -30,7 +36,12 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
   it('primeiro pedido: cria o cliente da loja com o nome, um pedido e o endereço do Delivery', async () => {
     const id = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: CASA },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
 
@@ -40,7 +51,7 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
         tenantId: ANA,
         whatsapp: '13999990000',
         nome: 'Carla',
-        enderecos: [CASA],
+        enderecos: [SEM_PONTO(CASA)],
         totalPedidos: 1,
         ultimoPedidoEm: PRIMEIRO,
       },
@@ -50,7 +61,12 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
   it('segundo pedido com o mesmo WhatsApp: o mesmo cliente, com o último nome, sem repetir o endereço', async () => {
     const id = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: CASA },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
     const outra = { ...CASA, numero: '20' };
@@ -62,13 +78,19 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
           nome: 'Carla Souza',
           whatsapp: '13999990000',
           endereco: { ...CASA, pontoReferencia: 'Portão azul' },
+          pontoEntrega: null,
         },
         SEGUNDO,
       ),
     ).toBe(id);
     await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla Souza', whatsapp: '13999990000', endereco: outra },
+      {
+        nome: 'Carla Souza',
+        whatsapp: '13999990000',
+        endereco: outra,
+        pontoEntrega: null,
+      },
       SEGUNDO,
     );
 
@@ -76,17 +98,105 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
       expect.objectContaining({
         id,
         nome: 'Carla Souza',
-        enderecos: [CASA, outra],
+        enderecos: [SEM_PONTO(CASA), SEM_PONTO(outra)],
         totalPedidos: 3,
         ultimoPedidoEm: SEGUNDO,
       }),
     ]);
   });
 
+  it('p13: o endereço novo guarda o ponto do pedido do modo raio', async () => {
+    await clientes.registrarPedido(
+      ANA,
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: PONTO,
+      },
+      PRIMEIRO,
+    );
+
+    expect(repositorio.clientes[0].enderecos).toEqual([
+      { ...CASA, pontoEntrega: PONTO },
+    ]);
+  });
+
+  it('S6-10: o endereço repetido troca o ponto pelo do pedido mais recente, sem mexer nos outros endereços', async () => {
+    const outra = { ...CASA, numero: '20' };
+    const pedido = (endereco: EnderecoEntrega, pontoEntrega: typeof PONTO) =>
+      clientes.registrarPedido(
+        ANA,
+        { nome: 'Carla', whatsapp: '13999990000', endereco, pontoEntrega },
+        PRIMEIRO,
+      );
+    await pedido(CASA, PONTO);
+    await pedido(outra, PONTO);
+
+    await pedido(CASA, OUTRO_PONTO);
+
+    expect(repositorio.clientes[0].enderecos).toEqual([
+      { ...CASA, pontoEntrega: OUTRO_PONTO },
+      { ...outra, pontoEntrega: PONTO },
+    ]);
+  });
+
+  it('p13: o pedido repetido do modo bairro leva o ponto do endereço a null', async () => {
+    await clientes.registrarPedido(
+      ANA,
+      {
+        nome: 'C',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: PONTO,
+      },
+      PRIMEIRO,
+    );
+
+    await clientes.registrarPedido(
+      ANA,
+      {
+        nome: 'C',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: null,
+      },
+      SEGUNDO,
+    );
+
+    expect(repositorio.clientes[0].enderecos).toEqual([SEM_PONTO(CASA)]);
+  });
+
+  it('endereço novo não é tratado como repetido: o repositório não recebe troca de ponto', async () => {
+    const registrar = jest.spyOn(repositorio, 'registrarPedido');
+
+    await clientes.registrarPedido(
+      ANA,
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: PONTO,
+      },
+      PRIMEIRO,
+    );
+
+    expect(registrar).toHaveBeenCalledWith(
+      ANA,
+      '13999990000',
+      expect.objectContaining({ pontoDoRepetido: null }),
+    );
+  });
+
   it('Retirada: conta o pedido sem guardar endereço', async () => {
     await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: null },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: null,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
 
@@ -99,12 +209,22 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
   it('RNF14: o mesmo WhatsApp em outra loja é outro cliente', async () => {
     const deAna = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: CASA },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
     const deBeto = await clientes.registrarPedido(
       BETO,
-      { nome: 'Carla B', whatsapp: '13999990000', endereco: null },
+      {
+        nome: 'Carla B',
+        whatsapp: '13999990000',
+        endereco: null,
+        pontoEntrega: null,
+      },
       SEGUNDO,
     );
 
@@ -116,7 +236,7 @@ describe('ServicoClientes (porta Clientes; RF04, RF16)', () => {
         c.enderecos,
       ]),
     ).toEqual([
-      [ANA, 1, [CASA]],
+      [ANA, 1, [SEM_PONTO(CASA)]],
       [BETO, 1, []],
     ]);
   });
@@ -128,7 +248,12 @@ describe('ServicoClientes.obter (histórico do lojista, RF13)', () => {
     const clientes = new ServicoClientes(repositorio);
     const id = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: CASA },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: CASA,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
 
@@ -146,7 +271,12 @@ describe('ServicoClientes.obter (histórico do lojista, RF13)', () => {
     const clientes = new ServicoClientes(repositorio);
     const id = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: null },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: null,
+        pontoEntrega: null,
+      },
       PRIMEIRO,
     );
 

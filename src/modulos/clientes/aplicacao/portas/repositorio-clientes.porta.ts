@@ -1,4 +1,5 @@
 import type { EnderecoEntrega } from '../../../../contratos';
+import type { EnderecoSalvo, PontoDoEndereco } from '../../dominio/enderecos';
 import type { PosicaoCursor } from '../../../../compartilhado/paginacao/cursor';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { Cliente } from '../../dominio/cliente';
@@ -8,7 +9,9 @@ export interface PedidoDoCliente {
   readonly nome: string;
   readonly ultimoPedidoEm: Date;
   /** Endereços que ainda não estão salvos, acrescentados no fim da lista. */
-  readonly enderecosNovos: readonly EnderecoEntrega[];
+  readonly enderecosNovos: readonly EnderecoSalvo[];
+  /** O endereço já salvo que o pedido repetiu, com o ponto do pedido (S6-10); `null` se não repetiu. */
+  readonly pontoDoRepetido: PontoDoEndereco | null;
 }
 
 export interface RepositorioClientes {

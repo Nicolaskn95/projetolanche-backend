@@ -1,7 +1,17 @@
-import type { EnderecoEntrega } from '../../../contratos';
+import type { Coordenadas, EnderecoEntrega } from '../../../contratos';
 
 /** O que identifica um endereço salvo do cliente (ARQUITETURA.md, seção 11.10, "Cliente"). */
 type ChaveEndereco = Pick<EnderecoEntrega, 'cep' | 'numero' | 'complemento'>;
+
+/** Endereço salvo do cliente: o ponto confirmado no pedido do modo raio, nunca taxa nem faixa (p13). */
+export type EnderecoSalvo = EnderecoEntrega & {
+  readonly pontoEntrega: Coordenadas | null;
+};
+
+/** Troca o ponto do endereço já salvo com o mesmo CEP, número e complemento (S6-10). */
+export type PontoDoEndereco = ChaveEndereco & {
+  readonly pontoEntrega: Coordenadas | null;
+};
 
 function mesmoLugar(a: ChaveEndereco, b: ChaveEndereco): boolean {
   return (

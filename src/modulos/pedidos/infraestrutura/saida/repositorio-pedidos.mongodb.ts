@@ -33,7 +33,8 @@ function paraPedido(documento: HydratedDocument<DocumentoPedido>): Pedido {
   const { entregadorId: _legado, ...semLegado } = pedido as typeof pedido & {
     entregadorId?: unknown;
   };
-  return semLegado;
+  // O esquema grava só as formas de `CalculoEntrega` (seção 4.10): bairro sem faixa, raio sem zona.
+  return semLegado as Pedido;
 }
 
 /** Toda consulta filtra por tenantId: pedido de outra loja é como se não existisse (RNF14). */
@@ -128,6 +129,11 @@ export class RepositorioPedidosMongodb
         'itens.$[].observacao': null,
       },
     });
+    // O ponto de entrega sai do pedido (RNF09, S6-6); `$ne: null` poupa a Retirada e os pedidos anteriores.
+    await this.modelo.updateMany(
+      { ...filtro, calculoEntrega: { $ne: null } },
+      { $set: { 'calculoEntrega.pontoEntrega': null } },
+    );
     return documentos.map(({ _id }) => _id.toHexString());
   }
 

@@ -3,10 +3,13 @@ import { Schema, type Types } from 'mongoose';
 import {
   FORMAS_PAGAMENTO,
   ORIGENS_CANCELAMENTO,
+  ORIGENS_MEDICAO_DISTANCIA,
   STATUS_PEDIDO,
   TIPOS_ENTREGA,
+  type Coordenadas,
   type EnderecoEntrega,
   type FormaPagamento,
+  type OrigemMedicaoDistancia,
   type OrigemCancelamento,
   type StatusPedido,
   type TipoEntrega,
@@ -41,6 +44,17 @@ export interface DocumentoEntregador {
   whatsapp: string;
 }
 
+/** Fotografia do cálculo da entrega (seção 4.10, p20). */
+export interface DocumentoCalculoEntrega {
+  modo: 'bairro' | 'raio';
+  bairro: string | null;
+  cidade: string | null;
+  distanciaMetros: number | null;
+  faixaTetoMetros: number | null;
+  origemMedicao: OrigemMedicaoDistancia | null;
+  pontoEntrega: Coordenadas | null;
+}
+
 export interface DocumentoPedido {
   tenantId: Types.ObjectId;
   numero: number;
@@ -53,6 +67,7 @@ export interface DocumentoPedido {
   desconto: number;
   cupom: { cupomId: Types.ObjectId; codigo: string } | null;
   taxaEntrega: number;
+  calculoEntrega: DocumentoCalculoEntrega | null;
   total: number;
   formaPagamento: FormaPagamento;
   trocoPara: number | null;
@@ -125,6 +140,33 @@ const enderecoEsquema = new Schema<EnderecoEntrega>(
   SEM_ID,
 );
 
+const pontoEsquema = new Schema<Coordenadas>(
+  {
+    latitude: { type: Number, required: true },
+    longitude: { type: Number, required: true },
+  },
+  SEM_ID,
+);
+
+const nuloOpcional = { type: Number, default: null };
+
+const calculoEntregaEsquema = new Schema<DocumentoCalculoEntrega>(
+  {
+    modo: { type: String, enum: ['bairro', 'raio'], required: true },
+    bairro: textoOpcional,
+    cidade: textoOpcional,
+    distanciaMetros: nuloOpcional,
+    faixaTetoMetros: nuloOpcional,
+    origemMedicao: {
+      type: String,
+      enum: [...ORIGENS_MEDICAO_DISTANCIA, null],
+      default: null,
+    },
+    pontoEntrega: { type: pontoEsquema, default: null },
+  },
+  SEM_ID,
+);
+
 const historicoEsquema = new Schema(
   { status, em: { type: Date, required: true } },
   SEM_ID,
@@ -147,6 +189,8 @@ export const pedidosEsquema = new Schema<DocumentoPedido>(
     // Etapa 5.
     cupom: { type: cupomEsquema, default: null },
     taxaEntrega: inteiro,
+    // Taxa por raio (B84): pedido anterior, sem o campo, é lido como `null` (sem migração).
+    calculoEntrega: { type: calculoEntregaEsquema, default: null },
     total: inteiro,
     formaPagamento: { type: String, enum: FORMAS_PAGAMENTO, required: true },
     trocoPara: { type: Number, default: null },

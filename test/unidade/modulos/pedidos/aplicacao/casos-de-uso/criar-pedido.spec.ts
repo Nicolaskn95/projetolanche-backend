@@ -11,6 +11,7 @@ import type { CardapioParaPedido } from '../../../../../../src/modulos/cardapio/
 import type { ProdutoParaPedido } from '../../../../../../src/modulos/cardapio/dominio/produto-para-pedido';
 import { ServicoClientes } from '../../../../../../src/modulos/clientes/aplicacao/servico-clientes';
 import { GerirZonasEntrega } from '../../../../../../src/modulos/entregas/aplicacao/casos-de-uso/gerir-zonas-entrega.caso-de-uso';
+import { CalcularEntregaRaio } from '../../../../../../src/modulos/entregas/aplicacao/casos-de-uso/calcular-entrega-raio.caso-de-uso';
 import { dadosZonaEntrega } from '../../../../../../src/modulos/entregas/dominio/zona-entrega';
 import type {
   LojaParaPedido,
@@ -32,6 +33,8 @@ import {
   TokensAleatoriosFalso,
 } from '../../../../../apoio/pedidos-em-memoria';
 import { RepositorioClientesMemoria } from '../../../../../apoio/repositorio-clientes.memoria';
+import { ConfiguracaoEntregaLojaMemoria } from '../../../../../apoio/configuracao-entrega-loja.memoria';
+import { MedicaoRotaFalsa } from '../../../../../apoio/medicao-rota.falsa';
 import { RepositorioZonasEntregaMemoria } from '../../../../../apoio/repositorio-zonas-entrega.memoria';
 import {
   CUPOM_DE_TESTE,
@@ -117,6 +120,8 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
   let produtosDaLoja: Map<TenantId, ProdutoParaPedido[]>;
   let produtosPedidos: (readonly string[])[];
   let zonas: RepositorioZonasEntregaMemoria;
+  let configuracaoEntrega: ConfiguracaoEntregaLojaMemoria;
+  let rota: MedicaoRotaFalsa;
   let pedidos: RepositorioPedidosMemoria;
   let contadores: RepositorioContadoresMemoria;
   let clientes: RepositorioClientesMemoria;
@@ -176,6 +181,10 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
       ana,
       dadosZonaEntrega({ cidade: 'SANTOS', bairro: ' centro ', taxa: 500 }),
     );
+    configuracaoEntrega = new ConfiguracaoEntregaLojaMemoria();
+    configuracaoEntrega.registrar(ana);
+    configuracaoEntrega.registrar(beto);
+    rota = new MedicaoRotaFalsa();
     pedidos = new RepositorioPedidosMemoria();
     contadores = new RepositorioContadoresMemoria();
     clientes = new RepositorioClientesMemoria();
@@ -229,6 +238,8 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
         relogio,
         configuracaoPix,
         cancelamentos,
+        configuracaoEntrega,
+        new CalcularEntregaRaio(resolucao, configuracaoEntrega, rota, 1.3),
       );
     criar = criarCom(notificador);
   });
@@ -471,6 +482,193 @@ describe('CriarPedido (ARQUITETURA.md, seção 11.10)', () => {
     );
 
     expect(resposta.total).toBe(3500);
+  });
+
+  describe('entrega por raio (RF05, RF16, RF20, seção 5.8; p9, p13, p20, p22, p23)', () => {
+    const PONTO_LOJA = { latitude: -23.9535, longitude: -46.3322 };
+    const PONTO = { latitude: -23.9608, longitude: -46.3336 };
+    const FAIXAS = [
+      { tetoMetros: 1000, taxa: 300 },
+      { tetoMetros: 3000, taxa: 800 },
+    ];
+    const entradaNoRaio = (
+      taxaEsperada: number,
+      pontoEntrega = PONTO,
+    ): CriarPedidoEntrada =>
+      entrada({
+        entrega: {
+          tipo: 'delivery',
+          endereco: ENDERECO,
+          pontoEntrega,
+          taxaEsperada,
+        },
+      });
+
+    beforeEach(() => {
+      configuracaoEntrega.registrar(ana, {
+        modoEntrega: 'raio',
+        pontoLoja: PONTO_LOJA,
+        faixas: FAIXAS,
+      });
+      rota.metros = 1500;
+    });
+
+    it('grava a taxa da faixa, a fotografia do cálculo e o ponto no endereço do cliente', async () => {
+      const resposta = await criar.executar('ana', entradaNoRaio(800));
+
+      expect(resposta.total).toBe(3800);
+      expect(pedidos.pedidos[0]).toMatchObject({
+        taxaEntrega: 800,
+        calculoEntrega: {
+          modo: 'raio',
+          bairro: null,
+          cidade: null,
+          distanciaMetros: 1500,
+          faixaTetoMetros: 3000,
+          origemMedicao: 'rota',
+          pontoEntrega: PONTO,
+        },
+      });
+      expect(clientes.clientes[0].enderecos).toEqual([
+        { ...ENDERECO, pontoEntrega: PONTO },
+      ]);
+    });
+
+    it('p9: com o serviço de rotas fora do ar, mede por contingência e grava a origem', async () => {
+      rota.metros = null;
+
+      await criar.executar('ana', entradaNoRaio(800));
+
+      expect(pedidos.pedidos[0].calculoEntrega).toMatchObject({
+        origemMedicao: 'contingencia',
+        distanciaMetros: 1071,
+        faixaTetoMetros: 3000,
+      });
+    });
+
+    it('p23: taxa diferente da que o cliente viu recusa com os dois valores e não grava nada', async () => {
+      const erro = await erroDe(criar.executar('ana', entradaNoRaio(300)));
+
+      expect(erro.codigo).toBe('TAXA_ENTREGA_ALTERADA');
+      expect(erro.message).toBe(
+        'A taxa de entrega mudou de R$ 3,00 para R$ 8,00. Confira e finalize de novo.',
+      );
+      expect(contadores.valores.size).toBe(0);
+      expect(pedidos.pedidos).toEqual([]);
+      expect(clientes.clientes).toEqual([]);
+    });
+
+    it('p23 vale no modo bairro: o lojista mudou a taxa do bairro com o checkout aberto', async () => {
+      configuracaoEntrega.registrar(ana);
+      zonas.registros = [];
+      await zonas.inserir(
+        ana,
+        dadosZonaEntrega({ cidade: 'Santos', bairro: 'Centro', taxa: 700 }),
+      );
+
+      expect((await erroDe(criar.executar('ana', entrada()))).message).toBe(
+        'A taxa de entrega mudou de R$ 5,00 para R$ 7,00. Confira e finalize de novo.',
+      );
+    });
+
+    it('p22: fora do raio, ENDERECO_FORA_DO_RAIO, sem gravar', async () => {
+      const longe = { latitude: -23.5, longitude: -46.3 };
+
+      const erro = await erroDe(
+        criar.executar('ana', entradaNoRaio(800, longe)),
+      );
+
+      expect(erro.codigo).toBe('ENDERECO_FORA_DO_RAIO');
+      expect(rota.chamadas).toBe(0);
+      expect(pedidos.pedidos).toEqual([]);
+    });
+
+    it('S6-14: a loja no raio sem o ponto no pedido, e a loja no bairro com ponto, são MODO_ENTREGA_DIFERENTE', async () => {
+      expect((await erroDe(criar.executar('ana', entrada()))).codigo).toBe(
+        'MODO_ENTREGA_DIFERENTE',
+      );
+      expect(
+        (await erroDe(criar.executar('beto', entradaNoRaio(800)))).codigo,
+      ).toBe('MODO_ENTREGA_DIFERENTE');
+      expect(rota.chamadas).toBe(0);
+    });
+
+    it('a loja indisponível vem antes de medir a rota', async () => {
+      loja = { ...RECEBENDO, indisponibilidade: 'Fechada.' };
+
+      expect(
+        (await erroDe(criar.executar('ana', entradaNoRaio(800)))).codigo,
+      ).toBe('LOJA_INDISPONIVEL');
+      expect(rota.chamadas).toBe(0);
+    });
+
+    it('RNF10: a mesma chave de novo devolve o pedido sem medir nem conferir a taxa', async () => {
+      const primeiro = await criar.executar('ana', entradaNoRaio(800));
+
+      expect(await criar.executar('ana', entradaNoRaio(1))).toEqual(primeiro);
+      expect(rota.chamadas).toBe(1);
+      expect(pedidos.pedidos).toHaveLength(1);
+    });
+
+    it('S6-10: o endereço repetido troca o ponto salvo pelo do pedido mais recente', async () => {
+      const outroPonto = { latitude: -23.9612, longitude: -46.3341 };
+      await criar.executar('ana', entradaNoRaio(800));
+
+      await criar.executar('ana', {
+        ...entradaNoRaio(800, outroPonto),
+        chaveIdempotencia: '8d0f7780-8536-41ef-a55c-f18d2a01bf08',
+      });
+
+      expect(clientes.clientes[0].enderecos).toEqual([
+        { ...ENDERECO, pontoEntrega: outroPonto },
+      ]);
+    });
+
+    it('Retirada com a loja no modo raio: sem medir rota e sem cálculo de entrega', async () => {
+      await criar.executar('ana', entrada({ entrega: { tipo: 'retirada' } }));
+
+      expect(rota.chamadas).toBe(0);
+      expect(pedidos.pedidos[0]).toMatchObject({
+        taxaEntrega: 0,
+        calculoEntrega: null,
+      });
+    });
+
+    it('loja removida da configuração de entrega ou no raio sem Ponto da loja: vale o modo bairro', async () => {
+      configuracaoEntrega.registrar(ana, {
+        modoEntrega: 'raio',
+        pontoLoja: null,
+        faixas: FAIXAS,
+      });
+      expect(
+        (await erroDe(criar.executar('ana', entradaNoRaio(800)))).codigo,
+      ).toBe('MODO_ENTREGA_DIFERENTE');
+      expect(rota.chamadas).toBe(0);
+
+      configuracaoEntrega.lojas.delete(ana);
+
+      expect((await criar.executar('ana', entrada())).total).toBe(3500);
+    });
+
+    it('modo bairro: grava a cópia da zona, os campos do raio nulos e o endereço sem ponto', async () => {
+      configuracaoEntrega.registrar(ana);
+
+      await criar.executar('ana', entrada());
+
+      expect(pedidos.pedidos[0].calculoEntrega).toEqual({
+        modo: 'bairro',
+        // Cópia da zona, como o lojista a digitou.
+        bairro: ' centro ',
+        cidade: 'SANTOS',
+        distanciaMetros: null,
+        faixaTetoMetros: null,
+        origemMedicao: null,
+        pontoEntrega: null,
+      });
+      expect(clientes.clientes[0].enderecos).toEqual([
+        { ...ENDERECO, pontoEntrega: null },
+      ]);
+    });
   });
 
   it.each([

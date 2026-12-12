@@ -1,4 +1,5 @@
 import type { EnderecoEntrega } from '../../src/contratos';
+import type { EnderecoSalvo } from '../../src/modulos/clientes/dominio/enderecos';
 import type { TenantId } from '../../src/compartilhado/tenant/tenant-id';
 import type {
   PedidoDoCliente,
@@ -14,7 +15,7 @@ export interface ClienteMemoria {
   readonly tenantId: TenantId;
   whatsapp: string | null;
   nome: string | null;
-  enderecos: EnderecoEntrega[];
+  enderecos: EnderecoSalvo[];
   totalPedidos: number;
   ultimoPedidoEm: Date;
   anonimizadoEm?: Date;
@@ -39,7 +40,7 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
   registrarPedido(
     tenantId: TenantId,
     whatsapp: string,
-    { nome, ultimoPedidoEm, enderecosNovos }: PedidoDoCliente,
+    { nome, ultimoPedidoEm, enderecosNovos, pontoDoRepetido }: PedidoDoCliente,
   ): Promise<string> {
     this.aoGravar();
     let cliente = this.buscarPorWhatsapp(tenantId, whatsapp);
@@ -59,6 +60,11 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
     cliente.ultimoPedidoEm = ultimoPedidoEm;
     cliente.totalPedidos += 1;
     cliente.enderecos.push(...enderecosNovos);
+    cliente.enderecos = cliente.enderecos.map((endereco) =>
+      pontoDoRepetido !== null && mesmoLugar(endereco, pontoDoRepetido)
+        ? { ...endereco, pontoEntrega: pontoDoRepetido.pontoEntrega }
+        : endereco,
+    );
     return Promise.resolve(cliente.id);
   }
 
@@ -108,6 +114,15 @@ export class RepositorioClientesMemoria implements RepositorioClientes {
       (c) => c.tenantId === tenantId && c.whatsapp === whatsapp,
     );
   }
+}
+
+function mesmoLugar(
+  a: Pick<EnderecoEntrega, 'cep' | 'numero' | 'complemento'>,
+  b: Pick<EnderecoEntrega, 'cep' | 'numero' | 'complemento'>,
+): boolean {
+  return (
+    a.cep === b.cep && a.numero === b.numero && a.complemento === b.complemento
+  );
 }
 
 function anonimizado({ anonimizadoEm }: ClienteMemoria): boolean {

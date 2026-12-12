@@ -26,6 +26,11 @@ export class CupomRecusadoNaGravacao extends Error {
   }
 }
 
+/** O ponto confirmado no mapa no modo raio (p13); `null` na Retirada e no modo bairro. */
+function pontoDoPedido({ calculoEntrega }: PedidoConferido) {
+  return calculoEntrega === null ? null : calculoEntrega.pontoEntrega;
+}
+
 /**
  * Passo 9 das seções 11.10, 11.16 e 11.29 do ARQUITETURA.md: número, cliente, pedido, a reserva do
  * uso do cupom e, no PIX, o pagamento, numa única transação. O trabalho pode ser repetido em conflito de escrita (dois pedidos
@@ -57,7 +62,11 @@ export class GravacaoPedido {
       const numero = await this.contadores.proximoNumeroPedido(tenantId);
       const clienteId = await this.clientes.registrarPedido(
         tenantId,
-        { ...cliente, endereco: conferido.endereco },
+        {
+          ...cliente,
+          endereco: conferido.endereco,
+          pontoEntrega: pontoDoPedido(conferido),
+        },
         instante,
       );
       const pedido = await this.pedidos.inserir(

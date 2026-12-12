@@ -63,6 +63,19 @@ export const bairroNaoAtendido = fabricaErroDeCampo(
   'Bairro fora da área de entrega.',
 );
 
+/** Endereço do modo raio acima do último teto das faixas (RF20, p22): a Retirada é oferecida. */
+export const enderecoForaDoRaio = fabricaErro(
+  'ENDERECO_FORA_DO_RAIO',
+  'A loja não entrega neste endereço. Você pode escolher a Retirada no Local.',
+);
+
+/** Seção 5.6, p23: a taxa mudou desde a tela; o cliente confere o valor novo e finaliza de novo. */
+export const taxaEntregaAlterada = (esperada: number, atual: number) =>
+  fabricaErro(
+    'TAXA_ENTREGA_ALTERADA',
+    `A taxa de entrega mudou de ${formatarReais(esperada)} para ${formatarReais(atual)}. Confira e finalize de novo.`,
+  )();
+
 /** Token inexistente ou de outra loja (seção 5.3 do ARQUITETURA.md, RNF14). */
 export const pedidoNaoEncontrado = fabricaErro(
   'PEDIDO_NAO_ENCONTRADO',

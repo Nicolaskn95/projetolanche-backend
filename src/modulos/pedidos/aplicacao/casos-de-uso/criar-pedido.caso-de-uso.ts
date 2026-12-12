@@ -1,11 +1,18 @@
-import type { CriarPedidoEntrada, PedidoPublico } from '../../../../contratos';
+import type {
+  CriarPedidoEntrada,
+  EntregaPedidoEntrada,
+  PedidoPublico,
+} from '../../../../contratos';
 import type { Relogio } from '../../../../compartilhado/tempo/relogio.porta';
 import type { ResolucaoTenant } from '../../../../compartilhado/tenant/resolucao-tenant.porta';
 import type { TenantId } from '../../../../compartilhado/tenant/tenant-id';
 import type { CardapioParaPedido } from '../../../cardapio/aplicacao/portas/cardapio-para-pedido.porta';
 import type { CuponsParaPedido } from '../../../cupons/aplicacao/portas/cupons-para-pedido.porta';
+import type { CalcularEntregaRaio } from '../../../entregas/aplicacao/casos-de-uso/calcular-entrega-raio.caso-de-uso';
+import type { LojaNoRaio } from '../../../entregas/aplicacao/loja-no-raio';
 import type { ZonasEntrega } from '../../../entregas/aplicacao/portas/zonas-entrega.porta';
 import type { ConfiguracaoPixParaCheckout } from '../../../pagamentos/aplicacao/portas/configuracao-pix-para-checkout.porta';
+import type { ConfiguracaoEntregaLoja } from '../../../lojas/aplicacao/portas/configuracao-entrega-loja.porta';
 import type { LojasParaPedido } from '../../../lojas/aplicacao/portas/lojas-para-pedido.porta';
 import type { PagamentosPix } from '../../../pagamentos/aplicacao/portas/pagamentos-pix.porta';
 import {
@@ -14,6 +21,7 @@ import {
   SEM_CUPOM,
   type DescontoDoPedido,
 } from '../../dominio/cupom-do-pedido';
+import type { MedicaoRaio } from '../../dominio/calculo-entrega';
 import {
   cpfDaEntrada,
   descricaoDaCobranca,
@@ -21,6 +29,7 @@ import {
 import {
   conferirCarrinho,
   conferirPedido,
+  garantirLojaDisponivel,
   type ContextoDoPedido,
   type Pedido,
   type PedidoConferido,
@@ -42,8 +51,15 @@ import {
   type RepositorioPedidos,
 } from '../portas/repositorio-pedidos.porta';
 
-/** O contexto da conferência mais o nome da loja, para a descrição da cobrança PIX. */
-type ContextoDaCriacao = ContextoDoPedido & { readonly nome: string };
+/**
+ * O contexto da conferência mais o nome da loja, para a descrição da cobrança PIX. O `raio` ainda
+ * não está nele: só se mede a rota depois de a loja estar recebendo pedidos.
+ */
+type ContextoDaCriacao = Omit<ContextoDoPedido, 'raio'> & {
+  readonly nome: string;
+  /** A loja no modo raio, com o que o cálculo precisa; `null` no modo bairro. */
+  readonly lojaNoRaio: LojaNoRaio | null;
+};
 
 /**
  * Cria o pedido (RF03 a RF06, RF16, RF18, RF20, RF25), na ordem das seções 11.10, 11.16 e 11.29 do
@@ -71,6 +87,8 @@ export class CriarPedido {
     private readonly relogio: Relogio,
     private readonly configuracaoPix: ConfiguracaoPixParaCheckout,
     private readonly cancelamentos: AgendadorCancelamento,
+    private readonly configuracaoEntrega: ConfiguracaoEntregaLoja,
+    private readonly entregaRaio: Pick<CalcularEntregaRaio, 'calcularPara'>,
   ) {}
 
   async executar(
@@ -123,7 +141,12 @@ export class CriarPedido {
     tenantId: TenantId,
     entrada: CriarPedidoEntrada,
   ): Promise<PedidoComPagamento> {
-    const contexto = await this.lerContexto(tenantId, entrada);
+    const lido = await this.lerContexto(tenantId, entrada);
+    garantirLojaDisponivel(lido);
+    const contexto = {
+      ...lido,
+      raio: await this.medirRaio(lido.lojaNoRaio, entrada.entrega),
+    };
     const carrinho = conferirCarrinho(entrada, contexto);
     const desconto = await this.descontoDoCupom(
       tenantId,
@@ -149,6 +172,22 @@ export class CriarPedido {
       return { pedido, pagamento: null };
     }
     return this.criarComPix(tenantId, entrada, conferido, contexto.nome);
+  }
+
+  /**
+   * Passo 5 no modo raio (RF05, RF20, p9): a distância e a faixa do `pontoEntrega`, medidas antes da
+   * transação, como a cobrança PIX (RNF02); `null` fora do raio e fora do Delivery no modo raio.
+   * Serviço de rotas fora do ar vira a Estimativa por contingência dentro do cálculo.
+   */
+  private async medirRaio(
+    loja: LojaNoRaio | null,
+    entrega: EntregaPedidoEntrada,
+  ): Promise<MedicaoRaio | null> {
+    const pontoEntrega =
+      entrega.tipo === 'delivery' ? entrega.pontoEntrega : null;
+    if (loja === null || pontoEntrega == null) return null;
+    const resultado = await this.entregaRaio.calcularPara(loja, pontoEntrega);
+    return resultado.situacao === 'atendido' ? resultado : null;
   }
 
   /** Passo 6a (seção 11.29): o cupom sobre o subtotal do cardápio, com o WhatsApp do pedido. */
@@ -215,22 +254,39 @@ export class CriarPedido {
     tenantId: TenantId,
     { entrega, itens }: CriarPedidoEntrada,
   ): Promise<ContextoDaCriacao> {
-    const [loja, pixDisponivel, zona, produtos] = await Promise.all([
-      this.lojas.obter(tenantId),
-      this.pixDisponivelDaLoja(tenantId),
-      entrega.tipo === 'delivery'
-        ? this.zonas.buscarPorLugar(
-            tenantId,
-            entrega.endereco.cidade,
-            entrega.endereco.bairro,
-          )
-        : null,
-      this.cardapio.obterProdutos(
-        tenantId,
-        itens.map(({ produtoId }) => produtoId),
-      ),
-    ]);
-    return { ...loja, pixDisponivel, zona, produtos };
+    const [loja, entregaDaLoja, pixDisponivel, zona, produtos] =
+      await Promise.all([
+        this.lojas.obter(tenantId),
+        this.configuracaoEntrega.obter(tenantId),
+        this.pixDisponivelDaLoja(tenantId),
+        this.zonaDoDelivery(tenantId, entrega),
+        this.cardapio.obterProdutos(
+          tenantId,
+          itens.map(({ produtoId }) => produtoId),
+        ),
+      ]);
+    const lojaNoRaio =
+      entregaDaLoja?.modoEntrega === 'raio' && entregaDaLoja.pontoLoja !== null
+        ? { pontoLoja: entregaDaLoja.pontoLoja, faixas: entregaDaLoja.faixas }
+        : null;
+    return {
+      ...loja,
+      modoEntrega: lojaNoRaio === null ? 'bairro' : 'raio',
+      lojaNoRaio,
+      pixDisponivel,
+      zona,
+      produtos,
+    };
+  }
+
+  /** A zona do endereço do Delivery (RF11); a Retirada não procura zona. */
+  private async zonaDoDelivery(
+    tenantId: TenantId,
+    entrega: EntregaPedidoEntrada,
+  ) {
+    if (entrega.tipo !== 'delivery') return null;
+    const { cidade, bairro } = entrega.endereco;
+    return this.zonas.buscarPorLugar(tenantId, cidade, bairro);
   }
 
   /** Definição de PIX da plataforma lida a cada pedido, sem cache: desligar vale na hora (seção 11.40). */

@@ -64,7 +64,12 @@ describe('ExcluirDadosCliente (RNF09, E7-1 a E7-3 a)', () => {
     );
     carla = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: ENDERECO },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: ENDERECO,
+        pontoEntrega: null,
+      },
       new Date('2026-11-20T22:00:00.000Z'),
     );
   });
@@ -98,6 +103,35 @@ describe('ExcluirDadosCliente (RNF09, E7-1 a E7-3 a)', () => {
     expect(cupons.usos.usos).toHaveLength(1);
     expect(cupons.usos.usos[0]).not.toHaveProperty('clienteWhatsapp');
     expect(unidade.desfeitas).toBe(0);
+  });
+
+  it('RNF09, S6-6: o ponto de entrega do pedido sai, e o resto do cálculo fica; o pedido de outro cliente não muda', async () => {
+    const calculo = (pontoEntrega: { latitude: number; longitude: number }) =>
+      ({
+        modo: 'raio',
+        bairro: null,
+        cidade: null,
+        distanciaMetros: 1500,
+        faixaTetoMetros: 3000,
+        origemMedicao: 'rota',
+        pontoEntrega,
+      }) as const;
+    const ponto = { latitude: -23.9608, longitude: -46.3336 };
+    gravar({ id: 'p-1', calculoEntrega: calculo(ponto) });
+    gravar({ id: 'p-2', calculoEntrega: null, tipo: 'retirada' });
+    gravar({
+      id: 'p-3',
+      clienteId: 'outro',
+      calculoEntrega: calculo(ponto),
+    });
+
+    await excluir.executar(ANA, carla);
+
+    expect(pedidos.pedidos.map((p) => p.calculoEntrega)).toEqual([
+      { ...calculo(ponto), pontoEntrega: null },
+      null,
+      calculo(ponto),
+    ]);
   });
 
   it('RNF09 (G2): apaga também o motivo do cancelamento, mantendo o status', async () => {
@@ -213,7 +247,12 @@ describe('ExcluirDadosCliente (RNF09, E7-1 a E7-3 a)', () => {
     expect(await clientes.obter(ANA, carla)).toBeNull();
     const outro = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: null },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: null,
+        pontoEntrega: null,
+      },
       new Date('2026-11-25T22:00:00.000Z'),
     );
     expect(outro).not.toBe(carla);
@@ -222,7 +261,12 @@ describe('ExcluirDadosCliente (RNF09, E7-1 a E7-3 a)', () => {
   it('o mesmo número volta a usar o cupom de um uso por cliente, e dois usos anonimizados não colidem', async () => {
     const dani = await clientes.registrarPedido(
       ANA,
-      { nome: 'Dani', whatsapp: '13999990001', endereco: null },
+      {
+        nome: 'Dani',
+        whatsapp: '13999990001',
+        endereco: null,
+        pontoEntrega: null,
+      },
       new Date('2026-11-20T22:00:00.000Z'),
     );
     const daCarla = gravar({ id: 'p-1' });

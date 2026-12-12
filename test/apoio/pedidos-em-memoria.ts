@@ -101,6 +101,10 @@ export class RepositorioPedidosMemoria implements RepositorioPedidos {
         ...p,
         cliente: { nome: null, whatsapp: null },
         endereco: null,
+        calculoEntrega:
+          p.calculoEntrega?.modo === 'raio'
+            ? { ...p.calculoEntrega, pontoEntrega: null }
+            : p.calculoEntrega,
         motivoCancelamento: null,
         itens: p.itens.map((item) => ({ ...item, observacao: null })),
       };

@@ -64,13 +64,15 @@ describe('RepositorioClientesMongodb (MongoDB de teste)', () => {
     const id = await repositorio.registrarPedido(ANA, WHATSAPP, {
       nome: 'Carla',
       ultimoPedidoEm: PRIMEIRO,
-      enderecosNovos: [CASA],
+      enderecosNovos: [{ ...CASA, pontoEntrega: null }],
+      pontoDoRepetido: null,
     });
     expect(
       await repositorio.registrarPedido(ANA, WHATSAPP, {
         nome: 'Carla Souza',
         ultimoPedidoEm: SEGUNDO,
-        enderecosNovos: [OUTRA],
+        enderecosNovos: [{ ...OUTRA, pontoEntrega: null }],
+        pontoDoRepetido: null,
       }),
     ).toBe(id);
 
@@ -91,6 +93,40 @@ describe('RepositorioClientesMongodb (MongoDB de teste)', () => {
     expect(await repositorio.enderecosDe(ANA, WHATSAPP)).toEqual([CASA, OUTRA]);
   });
 
+  it('p13, S6-10: grava o ponto no endereço novo e, no repetido, troca só o ponto do mesmo CEP, número e complemento', async () => {
+    const ponto = { latitude: -23.9608, longitude: -46.3336 };
+    const maisRecente = { latitude: -23.9612, longitude: -46.3341 };
+    await repositorio.registrarPedido(ANA, WHATSAPP, {
+      nome: 'Carla',
+      ultimoPedidoEm: PRIMEIRO,
+      enderecosNovos: [
+        { ...CASA, pontoEntrega: ponto },
+        { ...OUTRA, pontoEntrega: ponto },
+      ],
+      pontoDoRepetido: null,
+    });
+
+    await repositorio.registrarPedido(ANA, WHATSAPP, {
+      nome: 'Carla',
+      ultimoPedidoEm: SEGUNDO,
+      enderecosNovos: [],
+      pontoDoRepetido: {
+        cep: CASA.cep,
+        numero: CASA.numero,
+        complemento: CASA.complemento,
+        pontoEntrega: maisRecente,
+      },
+    });
+
+    const [documento] = await modelo.find({}).lean();
+    expect(documento.totalPedidos).toBe(2);
+    expect(documento.enderecos.map((e) => e.pontoEntrega)).toEqual([
+      maisRecente,
+      ponto,
+    ]);
+    expect(documento.enderecos).toHaveLength(2);
+  });
+
   it('sem cliente com o WhatsApp: nenhum endereço', async () => {
     expect(await repositorio.enderecosDe(ANA, WHATSAPP)).toEqual([]);
   });
@@ -99,7 +135,8 @@ describe('RepositorioClientesMongodb (MongoDB de teste)', () => {
     const deAna = await repositorio.registrarPedido(ANA, WHATSAPP, {
       nome: 'Carla',
       ultimoPedidoEm: PRIMEIRO,
-      enderecosNovos: [CASA],
+      enderecosNovos: [{ ...CASA, pontoEntrega: null }],
+      pontoDoRepetido: null,
     });
 
     expect(await repositorio.enderecosDe(BETO, WHATSAPP)).toEqual([]);
@@ -107,6 +144,7 @@ describe('RepositorioClientesMongodb (MongoDB de teste)', () => {
       nome: 'Outra Carla',
       ultimoPedidoEm: SEGUNDO,
       enderecosNovos: [],
+      pontoDoRepetido: null,
     });
 
     expect(deBeto).not.toBe(deAna);
@@ -129,6 +167,7 @@ describe('RepositorioClientesMongodb (MongoDB de teste)', () => {
         nome: `Nome ${whatsapp}`,
         ultimoPedidoEm,
         enderecosNovos: [],
+        pontoDoRepetido: null,
       });
 
     it('lista do último pedido mais recente para o mais antigo, com o _id desempatando, e só os depois da posição', async () => {

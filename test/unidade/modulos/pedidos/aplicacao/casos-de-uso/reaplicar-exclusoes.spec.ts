@@ -38,7 +38,12 @@ describe('ReaplicarExclusoes (RNF09, G5)', () => {
     );
     carla = await clientes.registrarPedido(
       ANA,
-      { nome: 'Carla', whatsapp: '13999990000', endereco: null },
+      {
+        nome: 'Carla',
+        whatsapp: '13999990000',
+        endereco: null,
+        pontoEntrega: null,
+      },
       new Date('2026-11-20T22:00:00.000Z'),
     );
   });

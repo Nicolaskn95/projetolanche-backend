@@ -1,6 +1,6 @@
 import { Schema, type Types } from 'mongoose';
 
-import type { EnderecoEntrega } from '../../../../contratos';
+import type { Coordenadas, EnderecoEntrega } from '../../../../contratos';
 
 /** Coleção `clientes` (ARQUITETURA-BANCO.md, seção 4.7). */
 export const MODELO_CLIENTES = 'Cliente';
@@ -10,7 +10,10 @@ export interface DocumentoCliente {
   tenantId: Types.ObjectId;
   nome: string | null;
   whatsapp: string | null;
-  enderecos: (EnderecoEntrega & { _id: Types.ObjectId })[];
+  enderecos: (EnderecoEntrega & {
+    _id: Types.ObjectId;
+    pontoEntrega: Coordenadas | null;
+  })[];
   totalPedidos: number;
   ultimoPedidoEm: Date | null;
   anonimizadoEm: Date | null;
@@ -21,8 +24,19 @@ export interface DocumentoCliente {
 const textoOpcional = { type: String, default: null };
 const textoObrigatorio = { type: String, required: true };
 
+/** Ponto de entrega confirmado no pedido do modo raio (p13); dado pessoal, sai na exclusão (RNF09). */
+const pontoEsquema = new Schema<Coordenadas>(
+  {
+    latitude: { type: Number, required: true },
+    longitude: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
 /** Subdocumento com `_id` próprio, para poder ser referenciado (seção 4.1). */
-const enderecoEsquema = new Schema<EnderecoEntrega>({
+const enderecoEsquema = new Schema<
+  EnderecoEntrega & { pontoEntrega: Coordenadas | null }
+>({
   cep: textoObrigatorio,
   logradouro: textoObrigatorio,
   numero: textoObrigatorio,
@@ -31,6 +45,7 @@ const enderecoEsquema = new Schema<EnderecoEntrega>({
   bairro: textoObrigatorio,
   cidade: textoObrigatorio,
   uf: textoOpcional,
+  pontoEntrega: { type: pontoEsquema, default: null },
 });
 
 export const clientesEsquema = new Schema<DocumentoCliente>(
