@@ -1,11 +1,11 @@
-# Implanta uma versão no Droplet de produção (CD), à mão: Actions > Implantar > Run workflow.
+# Implanta uma versão no Droplet de produção (CD), à mão: Actions > CD > Run workflow.
 # Pede aprovação no environment "producao" (configurado no GitHub) e só segue se as imagens da API e do front
 # daquela versão já existirem no GHCR (publicadas pelo release.yml de cada repositório na tag v*).
 # No Droplet, a chave de deploy só pode rodar implantacao/servidor-apoio/implantar.sh, que troca a VERSAO,
 # sobe, confere a saúde e volta para a versão anterior se falhar.
 # Variáveis novas de uma versão continuam manuais (seção 17 do guia, passo 2) e entram ANTES de rodar isto.
 # Nada aqui imprime segredo: o repositório e os logs do Actions são públicos.
-name: Implantar
+name: CD
 
 on:
   workflow_dispatch:

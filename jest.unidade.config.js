@@ -5,7 +5,10 @@ module.exports = {
   rootDir: '.',
   testEnvironment: 'node',
   moduleFileExtensions: ['ts', 'js', 'json'],
-  roots: ['<rootDir>/test/unidade'],
+  // src entra em roots so para o jest enxergar o grafo de imports: o mutator roda
+  // `jest --findRelatedTests <arquivo>`, que acha os specs que importam o arquivo mutado.
+  // Os specs continuam so em test/unidade (src nao tem *.spec.ts).
+  roots: ['<rootDir>/src', '<rootDir>/test/unidade'],
   testRegex: '\\.spec\\.ts$',
   transform: { '^.+\\.ts$': 'ts-jest' },
   // Todo arquivo de src/ entra no relatorio, mesmo sem teste, para aparecer com 0% em vez de sumir.
