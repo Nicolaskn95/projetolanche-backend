@@ -6,6 +6,23 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.5] - 2026-12-12
+
+Quinta candidata à 1.0.0: PagBank como segundo provedor de PIX (RF29), escolhido pelo Super Admin.
+
+### Adicionado
+
+- Adaptador do PagBank (Connect/OAuth, criação do pedido PIX com QR Code, consulta, expiração e estorno), ao lado do Mercado Pago; um provedor ativo por vez na plataforma.
+- CPF do pagador no pedido PIX quando o provedor ativo é o PagBank (`pixExigeCpf` na loja pública, `pagamento.cpf`, erro `CPF_PAGADOR_OBRIGATORIO`); o CPF só é repassado ao PagBank e não fica gravado nem em log.
+- Nome do cliente do checkout enviado ao PagBank em `customer.name`.
+- Webhook do PagBank em `POST /api/webhooks/pix/pagbank`, validado por reconsulta do pedido na API do PagBank com o token da loja.
+- Variáveis obrigatórias `PAGBANK_ID_CLIENTE`, `PAGBANK_SEGREDO_CLIENTE`, `PAGBANK_URL_API`, `PAGBANK_URL_AUTORIZACAO` e `PAGBANK_TOKEN_PLATAFORMA`.
+
+### Alterado
+
+- Cobrança e renovação usam o provedor da conexão da loja; consulta, expiração e estorno usam o provedor do pagamento. O Mercado Pago funciona como antes.
+- Notificação de PIX recebe o corpo bruto da requisição.
+
 ## [1.0.0-rc.4] - 2026-12-10
 
 Quarta candidata à 1.0.0, junto com o front (pedidos do dono de 07/12 a 10/12, só no painel). Sem mudança de API.
