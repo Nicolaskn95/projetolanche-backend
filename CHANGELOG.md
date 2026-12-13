@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+
+- "Usar minha localização" passa a trazer o CEP: o Geoapify o devolve com hífen e ele era descartado (RF16).
+
 ## [1.0.0-rc.6] - 2026-12-12
 
 Sexta candidata à 1.0.0: taxa de entrega por raio e envio do WhatsApp com menos risco de banimento.

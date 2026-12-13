@@ -103,6 +103,12 @@ function somenteSe(formato: RegExp, valor: string | null): string | null {
   return valor !== null && formato.test(valor) ? valor : null;
 }
 
+/** CEP só com dígitos: o provedor o devolve com hífen (`01310-200`); CEP incompleto vira `null`. */
+function cepDe(codigoPostal: string | null): string | null {
+  const cep = somenteSe(/^\d{5}-?\d{3}$/, codigoPostal);
+  return cep === null ? null : cep.replace('-', '');
+}
+
 /** O primeiro valor presente, ou `null`. */
 function primeiroPresente(...valores: (string | null)[]): string | null {
   const [primeiro = null] = valores.filter(
@@ -125,7 +131,7 @@ export function converterReversa(corpo: string): ResultadoEnderecoDe {
   const r = lido.data.results[0];
   if (r === undefined) return NAO_ENCONTRADO;
   const endereco: EnderecoParcial = {
-    cep: somenteSe(/^\d{8}$/, r.postcode),
+    cep: cepDe(r.postcode),
     logradouro: r.street,
     numero: somenteSe(/^\d+$/, r.housenumber),
     bairro: primeiroPresente(r.suburb, r.district, r.quarter),

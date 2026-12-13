@@ -30,7 +30,7 @@ export const reversaCompleta = JSON.stringify({
       city: 'São Paulo',
       state: 'São Paulo',
       state_code: 'SP',
-      postcode: '01001000',
+      postcode: '01001-000',
       country_code: 'br',
       lat: PRACA_SE.latitude,
       lon: PRACA_SE.longitude,

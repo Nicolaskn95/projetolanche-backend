@@ -80,11 +80,9 @@ describe('conversão das respostas do Geoapify (S6-15)', () => {
       });
     });
 
-    it('CEP com hífen ou número com letra viram null; UF vem pelo nome do estado', () => {
+    it('número com letra vira null; UF vem pelo nome do estado', () => {
       const corpo = JSON.stringify({
-        results: [
-          { postcode: '01001-000', housenumber: '10A', state: 'Bahia' },
-        ],
+        results: [{ housenumber: '10A', state: 'Bahia' }],
       });
       expect(converterReversa(corpo)).toEqual({
         situacao: 'achado',
@@ -97,6 +95,18 @@ describe('conversão das respostas do Geoapify (S6-15)', () => {
           uf: 'BA',
         },
       });
+    });
+
+    it.each([
+      ['01001-000', '01001000'],
+      ['01001000', '01001000'],
+      ['01001', null],
+      ['x01001-000', null],
+      ['01001-0001', null],
+    ])('CEP %s do provedor vira %s', (postcode, cep) => {
+      expect(
+        converterReversa(JSON.stringify({ results: [{ postcode }] })),
+      ).toMatchObject({ endereco: { cep } });
     });
 
     it('bairro cai para distrito e depois para quarteirão', () => {
