@@ -121,6 +121,7 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
       tempoEstimadoRetiradaMinutos: null,
       pixDisponivel: false,
       pixExigeCpf: false,
+      whatsappConectado: false,
       modoEntrega: 'bairro',
     });
   });
@@ -155,6 +156,18 @@ describe('ServicoLojasPublicas (loja vista pelo cliente final, pelo slug)', () =
 
     expect((await servico.obter(id, LIGADO)).pixDisponivel).toBe(esperado);
   });
+
+  it.each([true, false])(
+    'R6-10: whatsappConectado %s conforme a conexão da loja',
+    async (conectado) => {
+      const id = (await cadastrar('ana')).id;
+      repositorio.conectarWhatsapp(id, conectado);
+
+      expect((await servico.obter(id, LIGADO)).whatsappConectado).toBe(
+        conectado,
+      );
+    },
+  );
 
   it('R5-5: pixExigeCpf true só com o PIX disponível e o provedor da plataforma exigindo o CPF', async () => {
     const id = (await cadastrar('ana')).id;

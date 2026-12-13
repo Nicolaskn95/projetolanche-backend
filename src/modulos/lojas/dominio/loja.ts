@@ -68,6 +68,8 @@ export interface Loja {
   readonly faixasDistancia: readonly FaixaDistancia[];
   /** Conexão com o provedor PIX (RF29); `null` = não conectado. */
   readonly provedorPix: ConexaoPix | null;
+  /** A loja tem o WhatsApp conectado (RF30): só então o cliente recebe mensagens do pedido (RNF09). */
+  readonly whatsappConectado: boolean;
   /** Instante do cadastro: o teste grátis conta dele (RF32). */
   readonly criadoEm: Date;
 }
@@ -95,7 +97,7 @@ export type AlteracoesLoja = Partial<
   >
 >;
 
-export type LojaNova = Omit<Loja, 'id' | 'criadoEm'>;
+export type LojaNova = Omit<Loja, 'id' | 'criadoEm' | 'whatsappConectado'>;
 
 export interface DadosLojaNova {
   readonly nome: string;

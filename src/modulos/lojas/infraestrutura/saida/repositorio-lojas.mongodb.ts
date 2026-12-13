@@ -40,6 +40,7 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     pontoLoja,
     faixasDistancia,
     provedorPix,
+    whatsapp,
     criadoEm,
   } = documento.toObject({ flattenObjectIds: true });
   return {
@@ -65,6 +66,7 @@ function paraLoja(documento: HydratedDocument<DocumentoLoja>): Loja {
     pontoLoja,
     faixasDistancia,
     provedorPix,
+    whatsappConectado: whatsapp.situacao === 'conectado',
     criadoEm,
   };
 }

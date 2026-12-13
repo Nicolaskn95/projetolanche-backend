@@ -60,6 +60,7 @@ export class ServicoLojasPublicas implements ResolucaoTenant, LojasPublicas {
       ...regrasPedidoDe(loja),
       pixDisponivel: pixDisponivel(loja.provedorPix, configuracaoPix),
       pixExigeCpf: pixExigeCpf(loja.provedorPix, configuracaoPix),
+      whatsappConectado: loja.whatsappConectado,
     };
   }
 }

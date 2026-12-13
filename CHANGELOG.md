@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- `whatsappConectado` na loja pública: o checkout só avisa das mensagens quando a loja está com o WhatsApp conectado (RNF09).
+
 ### Corrigido
 
 - "Usar minha localização" passa a trazer o CEP: o Geoapify o devolve com hífen e ele era descartado (RF16).

@@ -101,8 +101,10 @@ describe('ConexaoWhatsappLojaMongodb (MongoDB de teste; RF30, RNF14)', () => {
       caiuEm: null,
       atualizadoEm: null,
     });
+    expect((await lojas.buscarPorId(ana))?.whatsappConectado).toBe(false);
     expect(await conexao.gravarSituacao(ana, null, NOVA, T0)).toBe(true);
     expect((await conexao.obter(ana))?.situacao).toBe('conectado');
+    expect((await lojas.buscarPorId(ana))?.whatsappConectado).toBe(true);
   });
 
   it('loja inexistente: null', async () => {

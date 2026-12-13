@@ -42,6 +42,13 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
     );
   }
 
+  /** Marca o WhatsApp da loja, que só muda pela conexão do módulo whatsapp. */
+  conectarWhatsapp(tenantId: string, conectado: boolean): void {
+    this.lojas = this.lojas.map((loja) =>
+      loja.id === tenantId ? { ...loja, whatsappConectado: conectado } : loja,
+    );
+  }
+
   inserir(loja: LojaNova): Promise<Loja> {
     this.aoGravar();
     if (this.lojas.some((existente) => existente.slug === loja.slug)) {
@@ -51,6 +58,7 @@ export class RepositorioLojasMemoria implements RepositorioLojas {
       ...loja,
       id: tenantIdDe(proximoId()),
       criadoEm: this.criadaEm,
+      whatsappConectado: false,
     };
     this.lojas.push(criada);
     return Promise.resolve(criada);
