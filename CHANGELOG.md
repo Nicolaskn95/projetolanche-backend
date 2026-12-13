@@ -9,6 +9,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 
 - "Usar minha localização" passa a trazer o CEP: o Geoapify o devolve com hífen e ele era descartado (RF16).
+- "Usar minha localização" não põe mais o nome da cidade no lugar do bairro (RF16).
+- A distância da entrega por raio passa a ser a da rota mais curta, não a da mais rápida, que podia dar voltas e cobrar uma faixa acima (RF11).
 
 ## [1.0.0-rc.6] - 2026-12-12
 

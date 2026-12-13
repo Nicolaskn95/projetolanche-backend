@@ -109,6 +109,19 @@ describe('conversão das respostas do Geoapify (S6-15)', () => {
       ).toMatchObject({ endereco: { cep } });
     });
 
+    it('a cidade repetida no lugar do bairro não vale como bairro', () => {
+      const de = (campos: object) =>
+        converterReversa(
+          JSON.stringify({ results: [{ city: 'Sorocaba', ...campos }] }),
+        );
+      expect(de({ district: 'Sorocaba' })).toMatchObject({
+        endereco: { bairro: null, cidade: 'Sorocaba' },
+      });
+      expect(de({ district: 'Sorocaba', quarter: 'Q' })).toMatchObject({
+        endereco: { bairro: 'Q' },
+      });
+    });
+
     it('bairro cai para distrito e depois para quarteirão', () => {
       const de = (campos: object) =>
         converterReversa(JSON.stringify({ results: [campos] }));

@@ -117,6 +117,16 @@ function primeiroPresente(...valores: (string | null)[]): string | null {
   return primeiro;
 }
 
+/** O primeiro candidato que não repete a cidade: sem o bairro, o provedor põe o nome dela em `district`. */
+function bairroDe(
+  cidade: string | null,
+  ...candidatos: (string | null)[]
+): string | null {
+  return primeiroPresente(
+    ...candidatos.filter((candidato) => candidato !== cidade),
+  );
+}
+
 function ufDe(codigo: string | null, nome: string | null): string | null {
   const [uf = null] = UFS.filter(
     (candidata) => candidata === codigo || NOME_DO_ESTADO[candidata] === nome,
@@ -134,7 +144,7 @@ export function converterReversa(corpo: string): ResultadoEnderecoDe {
     cep: cepDe(r.postcode),
     logradouro: r.street,
     numero: somenteSe(/^\d+$/, r.housenumber),
-    bairro: primeiroPresente(r.suburb, r.district, r.quarter),
+    bairro: bairroDe(r.city, r.suburb, r.district, r.quarter),
     cidade: r.city,
     uf: ufDe(r.state_code, r.state),
   };

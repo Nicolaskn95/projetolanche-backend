@@ -179,6 +179,7 @@ describe('MedicaoRotaGeoapify', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       waypoints: '-23.55052,-46.63331|-23.55845,-46.63502',
       mode: 'drive',
+      type: 'short',
       units: 'metric',
       format: 'json',
       apiKey: 'CHAVE-FALSA-123',
