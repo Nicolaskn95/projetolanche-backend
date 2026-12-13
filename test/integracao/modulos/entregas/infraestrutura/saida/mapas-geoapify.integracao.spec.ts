@@ -73,13 +73,13 @@ describe('mapas pelo Geoapify simulado (S6-15, S6-16; aplicação inteira, Redis
   afterEach(() => jest.restoreAllMocks());
 
   it('achado preciso, aproximado e vazio', async () => {
-    mapas.responder(BUSCA, { corpo: buscaPrecisa('full_match') });
+    mapas.responder(BUSCA, { corpo: buscaPrecisa() });
     expect(await geocodificacao.localizar(ENDERECO)).toMatchObject({
       situacao: 'achado',
       preciso: true,
     });
 
-    mapas.responder(BUSCA, { corpo: buscaPrecisa('match_by_street') });
+    mapas.responder(BUSCA, { corpo: buscaPrecisa(1, 0) });
     expect(
       await geocodificacao.localizar({ cidade: 'Outra', uf: 'SP' }),
     ).toMatchObject({

@@ -14,30 +14,37 @@ import {
 
 describe('conversão das respostas do Geoapify (S6-15)', () => {
   describe('busca de endereço', () => {
-    it.each(['full_match', 'match_by_building'])(
-      '%s é ponto preciso',
-      (tipo) => {
-        expect(converterLocalizacao(buscaPrecisa(tipo))).toEqual({
-          situacao: 'achado',
-          coordenadas: { latitude: -23.55052, longitude: -46.63331 },
-          preciso: true,
-        });
-      },
-    );
+    it.each([
+      [1, 1],
+      [0.9, 0.9],
+    ])('rua %s e número %s conferidos: ponto preciso', (rua, numero) => {
+      expect(converterLocalizacao(buscaPrecisa(rua, numero))).toEqual({
+        situacao: 'achado',
+        coordenadas: { latitude: -23.55052, longitude: -46.63331 },
+        preciso: true,
+      });
+    });
 
     it.each([
-      'match_by_street',
-      'match_by_postcode',
-      'match_by_city_or_disrict',
-      'inner_part',
-    ])('%s é aproximado', (tipo) => {
-      expect(converterLocalizacao(buscaPrecisa(tipo))).toMatchObject({
+      ['número inexistente na rua', 1, 0],
+      ['rua trocada por outra', 0.33, 1],
+      ['rua quase igual', 0.89, 1],
+      ['número vizinho', 1, 0.89],
+    ])('%s é aproximado, mesmo com full_match', (_caso, rua, numero) => {
+      expect(converterLocalizacao(buscaPrecisa(rua, numero))).toMatchObject({
         situacao: 'achado',
         preciso: false,
       });
     });
 
-    it('sem o tipo de correspondência é aproximado', () => {
+    it('endereço sem número (sem a confiança do prédio) é aproximado', () => {
+      const corpo = JSON.stringify({
+        results: [{ lat: 1, lon: 2, rank: { confidence_street_level: 1 } }],
+      });
+      expect(converterLocalizacao(corpo)).toMatchObject({ preciso: false });
+    });
+
+    it('sem as confianças é aproximado', () => {
       const corpo = JSON.stringify({ results: [{ lat: 1, lon: 2 }] });
       expect(converterLocalizacao(corpo)).toEqual({
         situacao: 'achado',

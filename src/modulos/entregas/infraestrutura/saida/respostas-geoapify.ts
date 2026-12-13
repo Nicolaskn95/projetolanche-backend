@@ -39,17 +39,24 @@ export const NOME_DO_ESTADO: Readonly<Record<(typeof UFS)[number], string>> = {
   TO: 'Tocantins',
 };
 
-const TIPOS_PRECISOS = new Set<string | undefined>([
-  'full_match',
-  'match_by_building',
-]);
+/** Confiança (0 a 1) a partir da qual a rua e o número achados são os que o cliente digitou. */
+const CONFIANCA_EXATA = 0.9;
+
+const confianca = z.number().catch(0);
+
+const confiancasSchema = z
+  .object({
+    confidence_street_level: confianca,
+    confidence_building_level: confianca,
+  })
+  .catch({ confidence_street_level: 0, confidence_building_level: 0 });
 
 const buscaSchema = z.object({
   results: z.array(
     z.object({
       lat: z.number().min(-90).max(90),
       lon: z.number().min(-180).max(180),
-      rank: z.object({ match_type: z.string().optional() }).optional(),
+      rank: confiancasSchema,
     }),
   ),
 });
@@ -81,7 +88,10 @@ const rotaSchema = z.object({
 const INDISPONIVEL = { situacao: 'indisponivel' } as const;
 const NAO_ENCONTRADO = { situacao: 'nao_encontrado' } as const;
 
-/** Busca estruturada: lista vazia = não encontrado; só o endereço inteiro ou o prédio valem `preciso`. */
+/**
+ * Busca estruturada: lista vazia = não encontrado. Só vale `preciso` com a rua e o número conferidos: o `match_type`
+ * do provedor diz `full_match` até quando ele troca a rua inexistente por outra ou a busca não tem número.
+ */
 export function converterLocalizacao(corpo: string): ResultadoLocalizacao {
   const lido = buscaSchema.safeParse(lerJson(corpo));
   if (!lido.success) return INDISPONIVEL;
@@ -94,7 +104,9 @@ export function converterLocalizacao(corpo: string): ResultadoLocalizacao {
   return {
     situacao: 'achado',
     coordenadas,
-    preciso: TIPOS_PRECISOS.has(primeiro.rank?.match_type),
+    preciso:
+      primeiro.rank.confidence_street_level >= CONFIANCA_EXATA &&
+      primeiro.rank.confidence_building_level >= CONFIANCA_EXATA,
   };
 }
 

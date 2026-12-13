@@ -5,7 +5,8 @@
 export const PRACA_SE = { latitude: -23.55052, longitude: -46.63331 };
 export const PRACA_DA_LIBERDADE = { latitude: -23.55845, longitude: -46.63502 };
 
-export const buscaPrecisa = (tipo: string = 'full_match'): string =>
+/** O `match_type` fica `full_match` de propósito: o provedor o devolve até para rua trocada. */
+export const buscaPrecisa = (rua: number = 1, numero: number = 1): string =>
   JSON.stringify({
     results: [
       {
@@ -13,7 +14,12 @@ export const buscaPrecisa = (tipo: string = 'full_match'): string =>
         lon: PRACA_SE.longitude,
         formatted: 'Praça da Sé, São Paulo - SP, Brasil',
         result_type: 'street',
-        rank: { confidence: 1, match_type: tipo },
+        rank: {
+          confidence: 1,
+          confidence_street_level: rua,
+          confidence_building_level: numero,
+          match_type: 'full_match',
+        },
       },
     ],
     query: { text: 'fictício' },
