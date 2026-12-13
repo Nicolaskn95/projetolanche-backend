@@ -7,8 +7,9 @@
  * "Política de privacidade" ao lado do aviso de mensagens (E4-6 (b)), sem caixa de aceite; o corpo de
  * `rotaCriarPedido` não muda.
  *
- * `TEXTO_POLITICA_PRIVACIDADE`: texto aprovado pelo dono em 30/11 (rascunho em `docs/politica-privacidade-rascunho.md`,
- * com as notas para revisão jurídica). Sem telefone da loja (E7-10 (a)), a linha com `MARCADOR_TELEFONE_LOJA` não aparece.
+ * `TEXTO_POLITICA_PRIVACIDADE`: texto aprovado pelo dono em 30/11 e, com a entrega por raio e o PagBank (R6-7, R5-7),
+ * em 12/12. Notas para revisão jurídica em `docs/politica-privacidade-rascunho.md` e
+ * `docs/politica-privacidade-raio-e-pagbank.md`. Sem telefone da loja (E7-10 (a)), a linha com `MARCADOR_TELEFONE_LOJA` não aparece.
  *
  * Regras completas: ARQUITETURA.md, seção 11.46 (arquitetura/contratos-etapa-7.md).
  */
@@ -47,7 +48,10 @@ Telefone da loja: {{telefoneLoja}}
 - nome;
 - WhatsApp;
 - endereço de entrega, quando o pedido é para entrega;
-- observações dos itens, como "sem cebola".
+- observações dos itens, como "sem cebola";
+- ponto de entrega no mapa, nas lojas que calculam a entrega pela distância: é o local do endereço que você digitou ou, se ele não for achado com precisão, o que você marcar no mapa. Fica guardado junto com o endereço;
+- localização do seu aparelho, só se você tocar em "Usar minha localização" e autorizar no navegador: serve só para preencher o seu endereço. Não acompanhamos nem guardamos a localização do aparelho;
+- CPF, só quando você paga com PIX e o serviço de pagamento da loja exige (hoje, o PagBank): ele vai para esse serviço gerar o PIX e não fica guardado neste sistema.
 
 **Dados gerados pelo uso:**
 - histórico dos seus pedidos nesta loja: itens, valores, forma de pagamento, status e datas;
@@ -57,18 +61,21 @@ Telefone da loja: {{telefoneLoja}}
 
 **Dados que não tratamos:**
 - dados de cartão: o pagamento em cartão é feito na entrega, na maquininha da loja;
-- no PIX, os seus dados pessoais não são enviados ao serviço de pagamento;
-- dados de localização, voz ou documentos.
+- no PIX pelo Mercado Pago, os seus dados pessoais não são enviados ao serviço de pagamento;
+- voz ou documentos, exceto o CPF no caso acima.
 
 ### 3. Para que os dados são usados
 
 | Finalidade | Dados usados |
 | --- | --- |
-| Preparar e entregar o pedido | nome, WhatsApp, endereço, observações, itens |
+| Preparar e entregar o pedido | nome, WhatsApp, endereço, ponto de entrega, observações, itens |
 | Enviar mensagens sobre o pedido pelo WhatsApp (recebido, confirmado, em preparo, saiu para entrega, concluído, recusado ou cancelado) | nome, WhatsApp, código do pedido |
 | Mostrar à loja o seu histórico de pedidos | histórico de pedidos |
 | Aplicar as regras dos cupons, como "um uso por cliente" | WhatsApp |
 | Preencher o endereço a partir do CEP | CEP |
+| Localizar o endereço no mapa, medir a distância até a loja e calcular a taxa de entrega | endereço, ponto de entrega e, se você autorizar, localização do aparelho |
+| Mostrar o mapa na tela | endereço IP e região do mapa que você está vendo |
+| Gerar o PIX quando o serviço de pagamento exige | nome e CPF |
 | Proteger o sistema contra excesso de acessos | endereço IP |
 
 Não vendemos os seus dados, não os usamos para propaganda e não fazemos perfil de consumo.
@@ -81,16 +88,19 @@ Não vendemos os seus dados, não os usamos para propaganda e não fazemos perfi
 
 ### 5. Armazenamento no seu aparelho
 
-Este site **não usa cookies de propaganda nem de análise**. Para você não precisar digitar tudo de novo, o seu nome, o WhatsApp, os endereços e o carrinho ficam guardados **no navegador do seu aparelho**, separados por loja. Você pode apagá-los limpando os dados do site nas configurações do navegador.
+Este site **não usa cookies de propaganda nem de análise**. Para você não precisar digitar tudo de novo, o seu nome, o WhatsApp, os endereços com o ponto de entrega e o carrinho ficam guardados **no navegador do seu aparelho**, separados por loja. Você pode apagá-los limpando os dados do site nas configurações do navegador.
 
 ### 6. Com quem os dados são compartilhados
 
 - **Hospedagem e banco de dados:** os serviços contratados pela plataforma guardam os dados.
 - **WhatsApp:** as mensagens de status do pedido saem por ele.
 - **Serviço público de CEP:** recebe só o CEP digitado.
+- **Serviço de mapas (Geoapify):** nas lojas que calculam a entrega pela distância, recebe o endereço, o ponto de entrega e, se você autorizar, a localização do aparelho. Ao mostrar o mapa, recebe também o endereço IP do seu aparelho. Não enviamos a ele o seu nome nem o seu WhatsApp.
+- **Entregador da loja:** recebe pelo WhatsApp o seu nome, o telefone, o endereço, o valor a cobrar e, quando houver, o link do ponto de entrega no mapa.
+- **Serviço de pagamento da loja (PagBank), no PIX:** recebe o seu nome e o CPF para gerar a cobrança na conta da loja.
 - **Autoridades e Poder Judiciário:** quando a lei ou uma ordem judicial exigir.
 
-Os serviços de hospedagem ficam nos **Estados Unidos**, então os dados são transferidos para fora do Brasil.
+Os serviços de hospedagem ficam nos **Estados Unidos**, então os dados são transferidos para fora do Brasil. O serviço de mapas é de uma empresa da **União Europeia**, que informa manter os servidores lá.
 
 ### 7. Seus direitos
 
@@ -107,7 +117,7 @@ Pela LGPD (art. 18), você pode pedir:
 **Como pedir:** fale com a loja **{{nomeLoja}}**, pelo telefone acima ou por qualquer canal dela. A loja faz a exclusão pelo painel.
 
 **O que a exclusão faz:**
-- **apaga:** nome, WhatsApp, endereços, observações e o motivo de cancelamento dos seus pedidos;
+- **apaga:** nome, WhatsApp, endereços, pontos de entrega, observações e o motivo de cancelamento dos seus pedidos;
 - **mantém:** os pedidos, **sem dado que identifique você**, para a loja fechar as contas (itens, valores e datas);
 - **pedido em andamento:** a exclusão é feita depois que ele terminar.
 
@@ -116,6 +126,7 @@ Pela LGPD (art. 18), você pode pedir:
 - **Dados que identificam você:** até a exclusão.
 - **Endereço IP:** só pelo tempo do controle de acessos, alguns minutos.
 - **Consulta de CEP:** até 30 dias, sem ligação com você.
+- **Consultas ao serviço de mapas:** neste sistema, até 24 horas, sem o seu nome nem o seu WhatsApp. O serviço de mapas informa que guarda as consultas bem-sucedidas por até 24 horas.
 - **Cópias de segurança:** guardam os dados por até **7 dias** e depois são apagadas sozinhas. Se uma cópia precisar ser usada nesse período, a exclusão é refeita.
 - **Pedidos anonimizados:** ficam guardados sem dado pessoal.
 
