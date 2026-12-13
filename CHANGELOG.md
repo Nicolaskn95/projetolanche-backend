@@ -6,6 +6,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.0.0-rc.7] - 2026-12-13
+
+Sétima candidata à 1.0.0, só para teste: distância pela rota mais curta, endereço conferido com mais rigor e checkout sem a localização do aparelho.
+
 ### Adicionado
 
 - `whatsappConectado` na loja pública: o checkout só avisa das mensagens quando a loja está com o WhatsApp conectado (RNF09).
