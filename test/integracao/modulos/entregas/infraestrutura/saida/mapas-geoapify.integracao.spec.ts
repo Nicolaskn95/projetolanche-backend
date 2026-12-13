@@ -19,13 +19,11 @@ import {
   buscaVazia,
   PRACA_DA_LIBERDADE,
   PRACA_SE,
-  reversaCompleta,
   rotaDe,
 } from '../../../../../apoio/respostas-geoapify';
 
 const CHAVE = 'CHAVE-FALSA-DE-TESTE';
 const BUSCA = '/v1/geocode/search';
-const REVERSA = '/v1/geocode/reverse';
 const ROTA = '/v1/routing';
 const ENDERECO = { cidade: 'Cidade Fictícia Integração', uf: 'SP' };
 
@@ -101,16 +99,6 @@ describe('mapas pelo Geoapify simulado (S6-15, S6-16; aplicação inteira, Redis
     const url = new URL(`http://x${mapas.recebidas[0]}`);
     expect(url.searchParams.get('apiKey')).toBe(CHAVE);
     expect(url.searchParams.get('filter')).toBe('countrycode:br');
-  });
-
-  it('geocodificação reversa converte e nunca é guardada', async () => {
-    mapas.responder(REVERSA, { corpo: reversaCompleta });
-    for (let i = 0; i < 2; i += 1)
-      expect(await geocodificacao.enderecoDe(PRACA_SE)).toMatchObject({
-        situacao: 'achado',
-        endereco: { uf: 'SP', cep: '01001000' },
-      });
-    expect(mapas.recebidas).toHaveLength(2);
   });
 
   it('rota em metros, com a segunda chamada vinda do cache', async () => {

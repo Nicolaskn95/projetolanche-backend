@@ -8,7 +8,7 @@
  * `rotaCriarPedido` não muda.
  *
  * `TEXTO_POLITICA_PRIVACIDADE`: texto aprovado pelo dono em 30/11 e, com a entrega por raio e o PagBank (R6-7, R5-7),
- * em 12/12. Notas para revisão jurídica em `docs/politica-privacidade-rascunho.md` e
+ * em 12/12; em 13/12 saiu a localização do aparelho (R6-12). Notas para revisão jurídica em `docs/politica-privacidade-rascunho.md` e
  * `docs/politica-privacidade-raio-e-pagbank.md`. Sem telefone da loja (E7-10 (a)), a linha com `MARCADOR_TELEFONE_LOJA` não aparece.
  *
  * Regras completas: ARQUITETURA.md, seção 11.46 (arquitetura/contratos-etapa-7.md).
@@ -50,7 +50,6 @@ Telefone da loja: {{telefoneLoja}}
 - endereço de entrega, quando o pedido é para entrega;
 - observações dos itens, como "sem cebola";
 - ponto de entrega no mapa, nas lojas que calculam a entrega pela distância: é o local do endereço que você digitou ou, se ele não for achado com precisão, o que você marcar no mapa. Fica guardado junto com o endereço;
-- localização do seu aparelho, só se você tocar em "Usar minha localização" e autorizar no navegador: serve só para preencher o seu endereço. Não acompanhamos nem guardamos a localização do aparelho;
 - CPF, só quando você paga com PIX e o serviço de pagamento da loja exige (hoje, o PagBank): ele vai para esse serviço gerar o PIX e não fica guardado neste sistema.
 
 **Dados gerados pelo uso:**
@@ -62,7 +61,7 @@ Telefone da loja: {{telefoneLoja}}
 **Dados que não tratamos:**
 - dados de cartão: o pagamento em cartão é feito na entrega, na maquininha da loja;
 - no PIX pelo Mercado Pago, os seus dados pessoais não são enviados ao serviço de pagamento;
-- voz ou documentos, exceto o CPF no caso acima.
+- localização do seu aparelho, voz ou documentos, exceto o CPF no caso acima.
 
 ### 3. Para que os dados são usados
 
@@ -73,7 +72,7 @@ Telefone da loja: {{telefoneLoja}}
 | Mostrar à loja o seu histórico de pedidos | histórico de pedidos |
 | Aplicar as regras dos cupons, como "um uso por cliente" | WhatsApp |
 | Preencher o endereço a partir do CEP | CEP |
-| Localizar o endereço no mapa, medir a distância até a loja e calcular a taxa de entrega | endereço, ponto de entrega e, se você autorizar, localização do aparelho |
+| Localizar o endereço no mapa, medir a distância até a loja e calcular a taxa de entrega | endereço e ponto de entrega |
 | Mostrar o mapa na tela | endereço IP e região do mapa que você está vendo |
 | Gerar o PIX quando o serviço de pagamento exige | nome e CPF |
 | Proteger o sistema contra excesso de acessos | endereço IP |
@@ -95,7 +94,7 @@ Este site **não usa cookies de propaganda nem de análise**. Para você não pr
 - **Hospedagem e banco de dados:** os serviços contratados pela plataforma guardam os dados.
 - **WhatsApp:** as mensagens de status do pedido saem por ele.
 - **Serviço público de CEP:** recebe só o CEP digitado.
-- **Serviço de mapas (Geoapify):** nas lojas que calculam a entrega pela distância, recebe o endereço, o ponto de entrega e, se você autorizar, a localização do aparelho. Ao mostrar o mapa, recebe também o endereço IP do seu aparelho. Não enviamos a ele o seu nome nem o seu WhatsApp.
+- **Serviço de mapas (Geoapify):** nas lojas que calculam a entrega pela distância, recebe o endereço e o ponto de entrega. Ao mostrar o mapa, recebe também o endereço IP do seu aparelho. Não enviamos a ele o seu nome nem o seu WhatsApp.
 - **Entregador da loja:** recebe pelo WhatsApp o seu nome, o telefone, o endereço, o valor a cobrar e, quando houver, o link do ponto de entrega no mapa.
 - **Serviço de pagamento da loja (PagBank), no PIX:** recebe o seu nome e o CPF para gerar a cobrança na conta da loja.
 - **Autoridades e Poder Judiciário:** quando a lei ou uma ordem judicial exigir.

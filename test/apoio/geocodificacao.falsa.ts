@@ -1,8 +1,6 @@
-import type { Coordenadas } from '../../src/contratos';
 import type { EnderecoParaLocalizar } from '../../src/modulos/entregas/dominio/calculo-raio';
 import type {
   GeocodificacaoEndereco,
-  ResultadoEnderecoDe,
   ResultadoLocalizacao,
 } from '../../src/modulos/entregas/aplicacao/portas/geocodificacao-endereco.porta';
 
@@ -12,9 +10,7 @@ import type {
  */
 export class GeocodificacaoFalsa implements GeocodificacaoEndereco {
   readonly consultas: EnderecoParaLocalizar[] = [];
-  readonly pontosConsultados: Coordenadas[] = [];
   respostasLocalizar: ResultadoLocalizacao[] = [{ situacao: 'indisponivel' }];
-  respostaEnderecoDe: ResultadoEnderecoDe = { situacao: 'indisponivel' };
 
   localizar(endereco: EnderecoParaLocalizar): Promise<ResultadoLocalizacao> {
     const posicao = Math.min(
@@ -25,10 +21,5 @@ export class GeocodificacaoFalsa implements GeocodificacaoEndereco {
     return Promise.resolve(
       this.respostasLocalizar[posicao] ?? { situacao: 'indisponivel' },
     );
-  }
-
-  enderecoDe(coordenadas: Coordenadas): Promise<ResultadoEnderecoDe> {
-    this.pontosConsultados.push(coordenadas);
-    return Promise.resolve(this.respostaEnderecoDe);
   }
 }

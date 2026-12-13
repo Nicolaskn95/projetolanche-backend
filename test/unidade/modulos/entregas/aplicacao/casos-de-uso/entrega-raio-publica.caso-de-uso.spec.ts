@@ -1,6 +1,5 @@
 import {
   consultaCepRaioSchema,
-  enderecoPorLocalizacaoSchema,
   localizacaoEntregaSchema,
 } from '../../../../../../src/contratos';
 import { EntregaRaioPublica } from '../../../../../../src/modulos/entregas/aplicacao/casos-de-uso/entrega-raio-publica.caso-de-uso';
@@ -130,102 +129,11 @@ describe('EntregaRaioPublica (mapa do cliente no modo raio: RF16; p2, p5, p6, S6
     });
   });
 
-  describe('enderecoPorLocalizacao (p5)', () => {
-    it('endereço achado: devolve os campos para preencher a tela', async () => {
-      geo.respostaEnderecoDe = {
-        situacao: 'achado',
-        endereco: {
-          cep: '01001000',
-          logradouro: 'Praça da Sé',
-          numero: '12',
-          bairro: 'Sé',
-          cidade: 'São Paulo',
-          uf: 'SP',
-        },
-      };
-
-      const resposta = await entrega.enderecoPorLocalizacao('ana', ACHADO);
-
-      expect(enderecoPorLocalizacaoSchema.parse(resposta)).toEqual({
-        situacao: 'encontrado',
-        endereco: {
-          cep: '01001000',
-          logradouro: 'Praça da Sé',
-          numero: '12',
-          bairro: 'Sé',
-          cidade: 'São Paulo',
-          uf: 'SP',
-        },
-      });
-      expect(geo.pontosConsultados).toEqual([ACHADO]);
-    });
-
-    it('número fora do formato, CEP e UF inválidos e textos vazios viram null; espaços são aparados', async () => {
-      geo.respostaEnderecoDe = {
-        situacao: 'achado',
-        endereco: {
-          cep: '01001-000',
-          logradouro: '   ',
-          numero: '12A',
-          bairro: null,
-          cidade: ' São Paulo ',
-          uf: 'XX',
-        },
-      };
-
-      expect(await entrega.enderecoPorLocalizacao('ana', ACHADO)).toEqual({
-        situacao: 'encontrado',
-        endereco: {
-          cep: null,
-          logradouro: null,
-          numero: null,
-          bairro: null,
-          cidade: 'São Paulo',
-          uf: null,
-        },
-      });
-    });
-
-    it('número com 11 dígitos não cabe no contrato: null; com 10 passa', async () => {
-      const com = (numero: string) => ({
-        situacao: 'achado' as const,
-        endereco: {
-          cep: null,
-          logradouro: null,
-          numero,
-          bairro: null,
-          cidade: null,
-          uf: null,
-        },
-      });
-      geo.respostaEnderecoDe = com('12345678901');
-      expect(await entrega.enderecoPorLocalizacao('ana', ACHADO)).toMatchObject(
-        { endereco: { numero: null } },
-      );
-      geo.respostaEnderecoDe = com('1234567890');
-      expect(await entrega.enderecoPorLocalizacao('ana', ACHADO)).toMatchObject(
-        { endereco: { numero: '1234567890' } },
-      );
-    });
-
-    it('nada achado ou serviço fora do ar: nao_encontrado', async () => {
-      geo.respostaEnderecoDe = { situacao: 'nao_encontrado' };
-      expect(await entrega.enderecoPorLocalizacao('ana', ACHADO)).toEqual({
-        situacao: 'nao_encontrado',
-      });
-      geo.respostaEnderecoDe = { situacao: 'indisponivel' };
-      expect(await entrega.enderecoPorLocalizacao('ana', ACHADO)).toEqual({
-        situacao: 'nao_encontrado',
-      });
-    });
-  });
-
-  it('loja no modo bairro: MODO_ENTREGA_DIFERENTE nas três, sem consultar CEP nem mapa', async () => {
+  it('loja no modo bairro: MODO_ENTREGA_DIFERENTE nas duas, sem consultar CEP nem mapa', async () => {
     const codigos = await Promise.all(
       [
         entrega.consultarCep('beto', '11010000'),
         entrega.localizar('beto', ENDERECO),
-        entrega.enderecoPorLocalizacao('beto', ACHADO),
       ].map((chamada) =>
         chamada.then(
           () => 'sem erro',
@@ -234,9 +142,8 @@ describe('EntregaRaioPublica (mapa do cliente no modo raio: RF16; p2, p5, p6, S6
       ),
     );
 
-    expect(codigos).toEqual(Array(3).fill('MODO_ENTREGA_DIFERENTE'));
+    expect(codigos).toEqual(Array(2).fill('MODO_ENTREGA_DIFERENTE'));
     expect(ceps.consultados).toHaveLength(0);
     expect(geo.consultas).toHaveLength(0);
-    expect(geo.pontosConsultados).toHaveLength(0);
   });
 });

@@ -27,23 +27,6 @@ export const buscaPrecisa = (rua: number = 1, numero: number = 1): string =>
 
 export const buscaVazia = JSON.stringify({ results: [], query: {} });
 
-export const reversaCompleta = JSON.stringify({
-  results: [
-    {
-      housenumber: '100',
-      street: 'Praça da Sé',
-      suburb: 'Sé',
-      city: 'São Paulo',
-      state: 'São Paulo',
-      state_code: 'SP',
-      postcode: '01001-000',
-      country_code: 'br',
-      lat: PRACA_SE.latitude,
-      lon: PRACA_SE.longitude,
-    },
-  ],
-});
-
 export const rotaDe = (metros: number): string =>
   JSON.stringify({
     properties: { mode: 'drive' },

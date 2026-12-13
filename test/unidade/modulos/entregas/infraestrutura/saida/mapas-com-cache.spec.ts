@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 
 import type {
   GeocodificacaoEndereco,
-  ResultadoEnderecoDe,
   ResultadoLocalizacao,
 } from '../../../../../../src/modulos/entregas/aplicacao/portas/geocodificacao-endereco.porta';
 import type { MedicaoRota } from '../../../../../../src/modulos/entregas/aplicacao/portas/medicao-rota.porta';
@@ -18,15 +17,10 @@ const B = { latitude: -23.558451, longitude: -46.635021 };
 
 class GeocodificacaoFalsa implements GeocodificacaoEndereco {
   chamadas = 0;
-  reversas = 0;
   constructor(public resultado: ResultadoLocalizacao) {}
   localizar(): Promise<ResultadoLocalizacao> {
     this.chamadas += 1;
     return Promise.resolve(this.resultado);
-  }
-  enderecoDe(): Promise<ResultadoEnderecoDe> {
-    this.reversas += 1;
-    return Promise.resolve({ situacao: 'nao_encontrado' });
   }
 }
 
@@ -95,15 +89,6 @@ describe('cache da geocodificação (S6-16)', () => {
     });
     expect(await geo.localizar({ cidade: 'Santos' })).toEqual(ACHADO);
     expect(interna.chamadas).toBe(1);
-  });
-
-  it('o ponto do aparelho para endereço nunca é guardado', async () => {
-    const interna = new GeocodificacaoFalsa(ACHADO);
-    const geo = new GeocodificacaoComCache(interna, cache);
-    await geo.enderecoDe(A);
-    await geo.enderecoDe(A);
-    expect(interna.reversas).toBe(2);
-    expect(cache.itens.size).toBe(0);
   });
 
   it('Redis fora do ar: segue sem cache e registra erro sem dados', async () => {

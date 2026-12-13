@@ -8,7 +8,6 @@ import {
   buscaVazia,
   PRACA_DA_LIBERDADE,
   PRACA_SE,
-  reversaCompleta,
   rotaDe,
 } from '../../../../../apoio/respostas-geoapify';
 
@@ -102,35 +101,12 @@ describe('GeocodificacaoGeoapify', () => {
     }
   });
 
-  it('a reversa manda lat, lon e idioma, e converte', async () => {
-    const { busca: b, urls } = busca(200, reversaCompleta);
-    const resultado = await new GeocodificacaoGeoapify(CONFIG, b).enderecoDe(
-      PRACA_SE,
-    );
-    expect(resultado).toMatchObject({
-      situacao: 'achado',
-      endereco: { cidade: 'São Paulo', uf: 'SP' },
-    });
-    const url = new URL(urls[0]);
-    expect(url.pathname).toBe('/v1/geocode/reverse');
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      lat: '-23.55052',
-      lon: '-46.63331',
-      lang: 'pt',
-      format: 'json',
-      apiKey: 'CHAVE-FALSA-123',
-    });
-  });
-
   it.each([400, 401, 403, 429, 500, 503, 199, 300])(
     'status %i é indisponível, com log só do status',
     async (status) => {
       const { busca: b } = busca(status, buscaPrecisa());
       const geo = new GeocodificacaoGeoapify(CONFIG, b);
       expect(await geo.localizar({ cidade: 'Santos' })).toEqual({
-        situacao: 'indisponivel',
-      });
-      expect(await geo.enderecoDe(PRACA_SE)).toEqual({
         situacao: 'indisponivel',
       });
       expect(avisos).toHaveBeenCalledWith(

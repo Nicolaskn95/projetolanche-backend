@@ -4,10 +4,9 @@ import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 
 import { lerJson } from '../../../../compartilhado/http/ler-json';
-import { coordenadasSchema, type Coordenadas } from '../../../../contratos';
+import { coordenadasSchema } from '../../../../contratos';
 import type {
   GeocodificacaoEndereco,
-  ResultadoEnderecoDe,
   ResultadoLocalizacao,
 } from '../../aplicacao/portas/geocodificacao-endereco.porta';
 import { normalizarNomeLugar } from '../../dominio/nome-lugar';
@@ -53,11 +52,6 @@ export class GeocodificacaoComCache
     if (resultado.situacao !== 'indisponivel')
       await this.gravar(chave, resultado);
     return resultado;
-  }
-
-  /** Ponto do aparelho: dado pessoal, nunca guardado (S6-16). */
-  enderecoDe(coordenadas: Coordenadas): Promise<ResultadoEnderecoDe> {
-    return this.interna.enderecoDe(coordenadas);
   }
 
   private async ler(chave: string): Promise<ResultadoLocalizacao | null> {

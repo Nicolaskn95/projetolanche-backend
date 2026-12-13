@@ -1,7 +1,6 @@
 import {
   rotaCalcularEntregaRaio,
   rotaLocalizarEnderecoEntrega,
-  rotaObterEnderecoPorLocalizacao,
   type DefinicaoRota,
 } from '../../contratos';
 import { fabricaErro } from '../erros/erro-aplicacao';
@@ -19,7 +18,6 @@ export const LIMITE_REQUISICOES = { maximo: 10, janelaSegundos: 60 } as const;
 const MAXIMO_ROTAS_DE_MAPA = 30;
 const MAXIMO_POR_ROTA = new Map<DefinicaoRota, number>([
   [rotaLocalizarEnderecoEntrega, MAXIMO_ROTAS_DE_MAPA],
-  [rotaObterEnderecoPorLocalizacao, MAXIMO_ROTAS_DE_MAPA],
   [rotaCalcularEntregaRaio, MAXIMO_ROTAS_DE_MAPA],
 ]);
 

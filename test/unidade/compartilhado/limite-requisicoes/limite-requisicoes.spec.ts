@@ -2,7 +2,6 @@ import {
   rotaCalcularEntregaRaio,
   rotaEntrar,
   rotaLocalizarEnderecoEntrega,
-  rotaObterEnderecoPorLocalizacao,
   rotaSair,
 } from '../../../../src/contratos';
 import {
@@ -48,7 +47,6 @@ describe('conferirContagem (passa ou não passa)', () => {
 describe('maximoDaRota (S6-8)', () => {
   it('as três rotas de mapa do cliente aceitam 30 por minuto', () => {
     expect(maximoDaRota(rotaLocalizarEnderecoEntrega)).toBe(30);
-    expect(maximoDaRota(rotaObterEnderecoPorLocalizacao)).toBe(30);
     expect(maximoDaRota(rotaCalcularEntregaRaio)).toBe(30);
   });
 

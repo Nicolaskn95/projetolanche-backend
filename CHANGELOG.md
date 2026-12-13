@@ -10,10 +10,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - `whatsappConectado` na loja pública: o checkout só avisa das mensagens quando a loja está com o WhatsApp conectado (RNF09).
 
+### Removido
+
+- Rota `endereco-por-localizacao`: o cliente informa o CEP, e o serviço de mapas não é mais consultado pela posição do aparelho (RF16).
+
 ### Corrigido
 
-- "Usar minha localização" passa a trazer o CEP: o Geoapify o devolve com hífen e ele era descartado (RF16).
-- "Usar minha localização" não põe mais o nome da cidade no lugar do bairro (RF16).
 - Endereço só é tratado como exato no mapa com a rua e o número conferidos: rua inexistente ou endereço sem número passavam como exatos (RF16).
 - A distância da entrega por raio passa a ser a da rota mais curta, não a da mais rápida, que podia dar voltas e cobrar uma faixa acima (RF11).
 

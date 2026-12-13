@@ -5,7 +5,6 @@ import type { App } from 'supertest/types';
 import {
   calculoEntregaRaioSchema,
   consultaCepRaioSchema,
-  enderecoPorLocalizacaoSchema,
   localizacaoEnderecoLojaSchema,
   localizacaoEntregaSchema,
 } from '../../../../../../src/contratos';
@@ -70,7 +69,6 @@ describe('entrega por raio: mapa e cálculo (aplicação inteira, portas de mapa
     await painel.limpar(MODELO_ZONAS_ENTREGA);
     geo.consultas.length = 0;
     geo.respostasLocalizar = [{ situacao: 'indisponivel' }];
-    geo.respostaEnderecoDe = { situacao: 'indisponivel' };
     rota.chamadas = 0;
     rota.metros = null;
     ana = await painel.cadastrar('ana');
@@ -190,40 +188,6 @@ describe('entrega por raio: mapa e cálculo (aplicação inteira, portas de mapa
       });
     });
 
-    it('endereço pelas coordenadas: encontrado (número só dígitos, senão null) e nao_encontrado', async () => {
-      geo.respostaEnderecoDe = {
-        situacao: 'achado',
-        endereco: {
-          cep: '01310100',
-          logradouro: 'Avenida Paulista',
-          numero: '1000A',
-          bairro: 'Bela Vista',
-          cidade: 'São Paulo',
-          uf: 'SP',
-        },
-      };
-      let resposta = await post(`${BASE}/endereco-por-localizacao`, {
-        coordenadas: PAULISTA,
-      });
-      expect(enderecoPorLocalizacaoSchema.parse(resposta.body)).toEqual({
-        situacao: 'encontrado',
-        endereco: {
-          cep: '01310100',
-          logradouro: 'Avenida Paulista',
-          numero: null,
-          bairro: 'Bela Vista',
-          cidade: 'São Paulo',
-          uf: 'SP',
-        },
-      });
-
-      geo.respostaEnderecoDe = { situacao: 'indisponivel' };
-      resposta = await post(`${BASE}/endereco-por-localizacao`, {
-        coordenadas: PAULISTA,
-      });
-      expect(resposta.body).toEqual({ situacao: 'nao_encontrado' });
-    });
-
     it('cálculo: rota medida, contingência (rota fora do ar) e fora do raio sem chamar a rota', async () => {
       rota.metros = 2000;
       let resposta = await post(`${BASE}/calculo`, { pontoEntrega: PAULISTA });
@@ -262,7 +226,7 @@ describe('entrega por raio: mapa e cálculo (aplicação inteira, portas de mapa
       );
     });
 
-    it('loja no modo bairro: as cinco rotas respondem 409 MODO_ENTREGA_DIFERENTE', async () => {
+    it('loja no modo bairro: as rotas respondem 409 MODO_ENTREGA_DIFERENTE', async () => {
       await painel
         .chamar('put', '/entrega/modo', ana, { modoEntrega: 'bairro' })
         .expect(200);
@@ -270,9 +234,6 @@ describe('entrega por raio: mapa e cálculo (aplicação inteira, portas de mapa
       const respostas = [
         await request(app.getHttpServer()).get(`${BASE}/cep/01310100`),
         await post(`${BASE}/localizacao`, { endereco: ENDERECO_CLIENTE }),
-        await post(`${BASE}/endereco-por-localizacao`, {
-          coordenadas: PAULISTA,
-        }),
         await post(`${BASE}/calculo`, { pontoEntrega: PAULISTA }),
       ];
 
@@ -285,7 +246,6 @@ describe('entrega por raio: mapa e cálculo (aplicação inteira, portas de mapa
 
     it.each([
       ['localizacao', { endereco: ENDERECO_CLIENTE }],
-      ['endereco-por-localizacao', { coordenadas: PAULISTA }],
       ['calculo', { pontoEntrega: PAULISTA }],
     ])(
       'limite por IP em %s: 30 passam e a 31ª é 429 (S6-8)',
@@ -316,9 +276,6 @@ describe('entrega por raio: mapa e cálculo (aplicação inteira, portas de mapa
         .mockImplementation(guardar);
       try {
         await post(`${BASE}/calculo`, { pontoEntrega: PAULISTA });
-        await post(`${BASE}/endereco-por-localizacao`, {
-          coordenadas: PAULISTA,
-        });
         await post(`${BASE}/calculo`, {
           pontoEntrega: { latitude: 91, longitude: 0 },
         });

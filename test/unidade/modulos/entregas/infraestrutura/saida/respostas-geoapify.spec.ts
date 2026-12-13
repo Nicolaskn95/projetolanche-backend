@@ -1,6 +1,5 @@
 import {
   converterLocalizacao,
-  converterReversa,
   converterRota,
   NOME_DO_ESTADO,
 } from '../../../../../../src/modulos/entregas/infraestrutura/saida/respostas-geoapify';
@@ -8,7 +7,6 @@ import { UFS } from '../../../../../../src/contratos';
 import {
   buscaPrecisa,
   buscaVazia,
-  reversaCompleta,
   rotaDe,
 } from '../../../../../apoio/respostas-geoapify';
 
@@ -69,96 +67,6 @@ describe('conversão das respostas do Geoapify (S6-15)', () => {
       expect(converterLocalizacao(corpo)).toEqual({
         situacao: 'indisponivel',
       });
-    });
-  });
-
-  describe('geocodificação reversa', () => {
-    it('converte o endereço completo', () => {
-      expect(converterReversa(reversaCompleta)).toEqual({
-        situacao: 'achado',
-        endereco: {
-          cep: '01001000',
-          logradouro: 'Praça da Sé',
-          numero: '100',
-          bairro: 'Sé',
-          cidade: 'São Paulo',
-          uf: 'SP',
-        },
-      });
-    });
-
-    it('número com letra vira null; UF vem pelo nome do estado', () => {
-      const corpo = JSON.stringify({
-        results: [{ housenumber: '10A', state: 'Bahia' }],
-      });
-      expect(converterReversa(corpo)).toEqual({
-        situacao: 'achado',
-        endereco: {
-          cep: null,
-          logradouro: null,
-          numero: null,
-          bairro: null,
-          cidade: null,
-          uf: 'BA',
-        },
-      });
-    });
-
-    it.each([
-      ['01001-000', '01001000'],
-      ['01001000', '01001000'],
-      ['01001', null],
-      ['x01001-000', null],
-      ['01001-0001', null],
-    ])('CEP %s do provedor vira %s', (postcode, cep) => {
-      expect(
-        converterReversa(JSON.stringify({ results: [{ postcode }] })),
-      ).toMatchObject({ endereco: { cep } });
-    });
-
-    it('a cidade repetida no lugar do bairro não vale como bairro', () => {
-      const de = (campos: object) =>
-        converterReversa(
-          JSON.stringify({ results: [{ city: 'Sorocaba', ...campos }] }),
-        );
-      expect(de({ district: 'Sorocaba' })).toMatchObject({
-        endereco: { bairro: null, cidade: 'Sorocaba' },
-      });
-      expect(de({ district: 'Sorocaba', quarter: 'Q' })).toMatchObject({
-        endereco: { bairro: 'Q' },
-      });
-    });
-
-    it('bairro cai para distrito e depois para quarteirão', () => {
-      const de = (campos: object) =>
-        converterReversa(JSON.stringify({ results: [campos] }));
-      expect(de({ district: 'D', quarter: 'Q' })).toMatchObject({
-        endereco: { bairro: 'D' },
-      });
-      expect(de({ quarter: 'Q' })).toMatchObject({ endereco: { bairro: 'Q' } });
-    });
-
-    it('UF desconhecida (código ou nome) vira null', () => {
-      const corpo = JSON.stringify({
-        results: [{ state_code: 'XX', state: 'Outro lugar' }],
-      });
-      expect(converterReversa(corpo)).toMatchObject({
-        endereco: { uf: null },
-      });
-    });
-
-    it('campo com tipo errado vira null, sem derrubar a resposta', () => {
-      const corpo = JSON.stringify({ results: [{ city: 12, street: '  ' }] });
-      expect(converterReversa(corpo)).toMatchObject({
-        endereco: { cidade: null, logradouro: null },
-      });
-    });
-
-    it('vazio é não encontrado e ilegível é indisponível', () => {
-      expect(converterReversa(buscaVazia)).toEqual({
-        situacao: 'nao_encontrado',
-      });
-      expect(converterReversa('<html>')).toEqual({ situacao: 'indisponivel' });
     });
   });
 

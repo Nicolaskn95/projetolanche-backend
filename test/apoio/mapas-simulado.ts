@@ -8,7 +8,7 @@ export interface RespostaMapaSimulada {
 }
 
 /**
- * Provedor de mapas simulado na fronteira HTTP: responde por caminho (`/v1/geocode/search`, `/v1/geocode/reverse`,
+ * Provedor de mapas simulado na fronteira HTTP: responde por caminho (`/v1/geocode/search`,
  * `/v1/routing`) o que o teste definir e guarda as URLs recebidas (com `apiKey`).
  */
 export async function subirMapasSimulado() {

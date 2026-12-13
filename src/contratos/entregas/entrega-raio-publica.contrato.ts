@@ -13,7 +13,7 @@
  */
 import { z } from 'zod';
 
-import { cepSchema, centavosSchema, coordenadasSchema, ufSchema } from '../comum/primitivos';
+import { cepSchema, centavosSchema, coordenadasSchema } from '../comum/primitivos';
 import type { DefinicaoRota } from '../comum/rotas';
 import { parametrosLojaPublicaSchema } from '../cardapio/cardapio-publico.contrato';
 import { consultaCepPainelSchema } from '../lojas/lojas.contrato';
@@ -62,36 +62,6 @@ export const localizacaoEntregaSchema = z.discriminatedUnion('situacao', [
   z.object({ situacao: z.literal('aproximado'), coordenadas: coordenadasSchema }),
 ]);
 export type LocalizacaoEntrega = z.infer<typeof localizacaoEntregaSchema>;
-
-// ---------------------------------------------------------------------------
-// "Usar minha localização" → endereço (RF16; p5)
-// ---------------------------------------------------------------------------
-
-export const obterEnderecoPorLocalizacaoEntradaSchema = z.object({
-  coordenadas: coordenadasSchema,
-});
-export type ObterEnderecoPorLocalizacaoEntrada = z.infer<typeof obterEnderecoPorLocalizacaoEntradaSchema>;
-
-/**
- * Endereço achado para as coordenadas do aparelho (p5), só para preencher a tela; o cliente confere e completa.
- * Cada campo é `null` quando o serviço não o devolve. `numero` vem só com dígitos (outro formato vira `null`).
- */
-export const enderecoPorLocalizacaoSchema = z.discriminatedUnion('situacao', [
-  z.object({
-    situacao: z.literal('encontrado'),
-    endereco: z.object({
-      cep: cepSchema.nullable(),
-      logradouro: z.string().nullable(),
-      numero: z.string().regex(/^\d{1,10}$/).nullable(),
-      bairro: z.string().nullable(),
-      cidade: z.string().nullable(),
-      uf: ufSchema.nullable(),
-    }),
-  }),
-  /** Nada achado ou serviço fora do ar: o pino fica nas coordenadas do aparelho e o cliente digita o endereço. */
-  z.object({ situacao: z.literal('nao_encontrado') }),
-]);
-export type EnderecoPorLocalizacao = z.infer<typeof enderecoPorLocalizacaoSchema>;
 
 // ---------------------------------------------------------------------------
 // Cálculo da faixa (RF05, RF20; p4, p9, p15, p22)
@@ -143,19 +113,6 @@ export const rotaLocalizarEnderecoEntrega = {
     'requisições por IP (S6-8).',
   entrada: { parametros: parametrosLojaPublicaSchema, corpo: localizarEnderecoEntregaEntradaSchema },
   saida: { status: 200, corpo: localizacaoEntregaSchema },
-  erros: [...ERROS_ROTA_RAIO_PUBLICA, 'LIMITE_REQUISICOES'],
-} as const satisfies DefinicaoRota;
-
-export const rotaObterEnderecoPorLocalizacao = {
-  metodo: 'POST',
-  caminho: '/api/publico/lojas/:slug/entrega/raio/endereco-por-localizacao',
-  acesso: 'publico',
-  descricao:
-    'Converte as coordenadas do aparelho ("Usar minha localização") em endereço para preencher a tela (RF16, p5). ' +
-    'Não confirma a entrega nem calcula a taxa. Nada achado ou serviço fora do ar: `nao_encontrado`. As coordenadas ' +
-    'não são gravadas nem vão para log. Sujeita a limite de requisições por IP (S6-8).',
-  entrada: { parametros: parametrosLojaPublicaSchema, corpo: obterEnderecoPorLocalizacaoEntradaSchema },
-  saida: { status: 200, corpo: enderecoPorLocalizacaoSchema },
   erros: [...ERROS_ROTA_RAIO_PUBLICA, 'LIMITE_REQUISICOES'],
 } as const satisfies DefinicaoRota;
 

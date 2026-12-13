@@ -1,18 +1,13 @@
 import { Logger } from '@nestjs/common';
 
-import type { Coordenadas, Uf } from '../../../../contratos';
+import type { Uf } from '../../../../contratos';
 import type {
   GeocodificacaoEndereco,
-  ResultadoEnderecoDe,
   ResultadoLocalizacao,
 } from '../../aplicacao/portas/geocodificacao-endereco.porta';
 import type { EnderecoParaLocalizar } from '../../dominio/calculo-raio';
 import { ProvedorGeoapify } from './provedor-geoapify';
-import {
-  converterLocalizacao,
-  converterReversa,
-  NOME_DO_ESTADO,
-} from './respostas-geoapify';
+import { converterLocalizacao, NOME_DO_ESTADO } from './respostas-geoapify';
 
 const registro = new Logger('GeocodificacaoGeoapify');
 
@@ -62,22 +57,5 @@ export class GeocodificacaoGeoapify
       registro,
     );
     return corpo === null ? INDISPONIVEL : converterLocalizacao(corpo);
-  }
-
-  async enderecoDe({
-    latitude,
-    longitude,
-  }: Coordenadas): Promise<ResultadoEnderecoDe> {
-    const corpo = await this.chamar(
-      'Geocodificação',
-      '/v1/geocode/reverse',
-      [
-        ['lat', String(latitude)],
-        ['lon', String(longitude)],
-        ['lang', 'pt'],
-      ],
-      registro,
-    );
-    return corpo === null ? INDISPONIVEL : converterReversa(corpo);
   }
 }

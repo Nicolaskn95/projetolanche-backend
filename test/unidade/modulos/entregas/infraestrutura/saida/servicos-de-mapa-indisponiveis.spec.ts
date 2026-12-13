@@ -4,13 +4,10 @@ import { MedicaoRotaIndisponivel } from '../../../../../../src/modulos/entregas/
 const PONTO = { latitude: -23.55052, longitude: -46.63331 };
 
 describe('adaptadores "indisponível" dos serviços de mapas (URL vazia, S6-5)', () => {
-  it('a geocodificação responde indisponível nas duas direções', async () => {
+  it('a geocodificação responde indisponível', async () => {
     const geocodificacao = new GeocodificacaoIndisponivel();
 
     expect(await geocodificacao.localizar({ cidade: 'São Paulo' })).toEqual({
-      situacao: 'indisponivel',
-    });
-    expect(await geocodificacao.enderecoDe(PONTO)).toEqual({
       situacao: 'indisponivel',
     });
   });
